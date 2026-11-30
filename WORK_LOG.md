@@ -3,6 +3,16 @@
 Chronological record of merged PRs and closed issues, maintained by the Guide
 triage role. Newest first.
 
+## Entries
+
+### 2026-11-30
+
+- **PR #232**: chore(loom): resync installed Loom to v0.20.59
+
+### 2026-11-29
+
+- **PR #230**: chore: resync installed Loom surfaces
+
 ### 2026-11-24
 
 - **PR #206**: test: cap AC_GMIN at the measured-inert 1e-10 decade
