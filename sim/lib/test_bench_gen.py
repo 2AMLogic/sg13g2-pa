@@ -1,14 +1,16 @@
 """The shared write/`--check` driver must act on `--check` and on nothing else.
 
 `sim/lib/bench_gen.py` holds the one copy of the `klt sim` request skeleton and
-of the driver both bench generators gate their committed output with. Before
+of the driver every bench generator gates its committed output with. Before
 issue #111 there were two drivers, and the weaker one tested `"--check" in
 argv` by membership: any *other* argument fell through to the write branch, so a
 typo'd flag (`--chek`) rewrote the decks that `evidence/item9.json` and
 `attest/item9.json` content-hash -- a staleness gate that passes by overwriting
 the attested evidence. The tests below pin the strict behaviour, for the driver
-and for all three generators that now route through it, rather than restating
-it in a comment.
+and for all four generators that now route through it, rather than restating
+it in a comment. Issue #239 adds the roster guard at the end: a generator that
+joins `sim/` without joining `GENERATORS` is caught by name, the way
+`test_record_provenance.py` catches an unlisted record renderer.
 
 The request-skeleton tests pin the serialised key order, because the committed
 `*.request.json` files are content-hashed evidence: a reordered dict is a
@@ -17,6 +19,7 @@ changed file. No simulator or PDK is needed.
 import json
 import os
 import sys
+from functools import partial
 
 import pytest
 
@@ -27,14 +30,16 @@ import bench_gen as bg  # noqa: E402
 import gen_dut_benches as gdb  # noqa: E402
 from script_loader import load_script  # noqa: E402
 
-# the device and thermal generators live outside sim/lib/
+# the device, thermal and Monte Carlo pilot generators live outside sim/lib/
 GEN_BENCH_PY = os.path.join(REPO, "sim", "device-npn13g2", "gen_bench.py")
 THERMAL_BENCH_PY = os.path.join(REPO, "sim", "known-answer-thermal", "gen_bench.py")
+MC_PILOT_PY = os.path.join(REPO, "sim", "mc-pilot", "gen_mc_pilot.py")
 gen_bench = load_script("gen_bench", GEN_BENCH_PY)
 thermal_gen_bench = load_script("thermal_gen_bench", THERMAL_BENCH_PY)
+mc_pilot = load_script("gen_mc_pilot", MC_PILOT_PY)
 
-GENERATORS = [gen_bench, gdb, thermal_gen_bench]
-GENERATOR_IDS = ["gen_bench", "gen_dut_benches", "thermal_gen_bench"]
+GENERATORS = [gen_bench, gdb, thermal_gen_bench, mc_pilot]
+GENERATOR_IDS = ["gen_bench", "gen_dut_benches", "thermal_gen_bench", "gen_mc_pilot"]
 
 # Anything that is not exactly ["--check"]: a typo, a near-miss, a repeat, an
 # extra argument beside a valid one, a bare word, and the empty string.
@@ -118,7 +123,11 @@ def _thermal_paths():
     return [os.path.join(here, name) for name in thermal_gen_bench.files()]
 
 
-GENERATOR_PATHS = [_gen_bench_paths, _gdb_paths, _thermal_paths]
+def _mc_pilot_paths():
+    return [os.path.join(REPO, rel) for rel in mc_pilot.outputs()]
+
+
+GENERATOR_PATHS = [_gen_bench_paths, _gdb_paths, _thermal_paths, _mc_pilot_paths]
 
 
 @pytest.mark.parametrize("gen", GENERATORS, ids=GENERATOR_IDS)
@@ -195,6 +204,26 @@ def test_request_key_order_with_measurements_corners_extra_and_batch():
     assert req["batch"] == {"capacity_wait_s": bg.CAPACITY_WAIT_S}
 
 
+@pytest.mark.parametrize("measurements, keys", [
+    ([{"name": "m"}],
+     ["netlist", "models", "corners", "analysis", "monte_carlo", "measurements",
+      "options", "batch"]),
+    (None,
+     ["netlist", "models", "corners", "analysis", "monte_carlo", "options", "batch"]),
+], ids=["with_measurements", "without_measurements"])
+def test_request_key_order_with_monte_carlo(measurements, keys):
+    """The pilot's committed requests serialise ``monte_carlo`` straight after
+    ``analysis``, whether or not a measurements block sits between it and
+    ``options`` -- the key order the six ``sim/mc-pilot/*.request.json`` files
+    already on disk are hashed in."""
+    req = bg.request("n.spice", {"kind": "op"}, {"timeout_s": 1},
+                     process=["hbt_typ_stat"], temperature_c=[27],
+                     measurements=measurements, monte_carlo={"n": 2, "seed": 1},
+                     batch=True)
+    assert list(req) == keys
+    assert req["monte_carlo"] == {"n": 2, "seed": 1}
+
+
 def test_the_temperature_axis_is_a_list_even_when_given_a_tuple():
     """The generators pass tuples; the committed requests hold JSON lists."""
     req = bg.request("n.spice", {}, {}, process=("hbt_typ",), temperature_c=(-40, 27, 125))
@@ -205,9 +234,14 @@ def test_the_temperature_axis_is_a_list_even_when_given_a_tuple():
 @pytest.mark.parametrize("build", [
     gen_bench.dc_request, gen_bench.ft_request,
     gdb.psat_request, gdb.ac_gain_request, gdb.ac_stability_request,
-    thermal_gen_bench.thermal_request, thermal_gen_bench.thermal_neg_request],
+    thermal_gen_bench.thermal_request, thermal_gen_bench.thermal_neg_request,
+    partial(mc_pilot.dc_request, "stat"), partial(mc_pilot.dc_request, "mismatch"),
+    partial(mc_pilot.ac_request, "stat"), partial(mc_pilot.ac_request, "mismatch"),
+    mc_pilot.probe_scale_request, mc_pilot.probe_instances_request],
     ids=["dc_family", "ft", "psat", "ac_gain", "ac_stability",
-         "thermal", "thermal_neg"])
+         "thermal", "thermal_neg",
+         "mc_op_stat", "mc_op_mismatch", "mc_ac_stat", "mc_ac_mismatch",
+         "mc_probe_scale", "mc_probe_instances"])
 def test_every_generated_request_carries_the_shared_pdk_facts(build):
     req = build()
     assert req["models"] == {"pdk": bg.PDK_NAME}
@@ -219,9 +253,47 @@ def test_every_generated_request_carries_the_shared_pdk_facts(build):
 
 @pytest.mark.parametrize("src", ["sim/lib/gen_dut_benches.py",
                                  "sim/device-npn13g2/gen_bench.py",
-                                 "sim/known-answer-thermal/gen_bench.py"])
+                                 "sim/known-answer-thermal/gen_bench.py",
+                                 "sim/mc-pilot/gen_mc_pilot.py"])
 def test_neither_generator_retypes_a_constant_bench_gen_owns(src):
     """A PDK release that moves the corner library is one edit, in bench_gen.py."""
     text = open(os.path.join(REPO, src)).read()
     for literal in (bg.CORNER_LIB, bg.PDK_NAME, "capacity_wait_s"):
         assert literal not in text, f"{src} retypes {literal!r}; bench_gen.py owns it"
+
+
+# --- the generator roster ---------------------------------------------------
+
+
+def _sim_modules():
+    """Every module under sim/, except the tests (the same walk as
+    test_record_provenance.py's renderer roster)."""
+    for root, _dirs, files in os.walk(os.path.join(REPO, "sim")):
+        for fn in sorted(files):
+            if fn.endswith(".py") and not fn.startswith("test_"):
+                yield os.path.relpath(os.path.join(root, fn), REPO)
+
+
+def _generator_sources():
+    return [os.path.relpath(gen.__file__, REPO) for gen in GENERATORS]
+
+
+def test_the_generator_roster_names_every_module_that_imports_bench_gen():
+    """A new generator cannot join sim/ without joining GENERATORS (issue #239).
+
+    `sim/mc-pilot/gen_mc_pilot.py` landed after the three generators above and
+    open-coded its own request dicts for exactly as long as nothing checked this
+    roster: the retype guard passed only because it was never run against that
+    file. A source-substring check, not an import graph.
+    """
+    sources = _generator_sources()
+    unlisted = []
+    for rel in _sim_modules():
+        with open(os.path.join(REPO, rel)) as fh:
+            src = fh.read()
+        if ("import bench_gen" in src or "from bench_gen import" in src) \
+                and rel not in sources:
+            unlisted.append(rel)
+    assert not unlisted, (
+        "these modules use sim/lib/bench_gen.py but are missing from GENERATORS; "
+        f"add them so every guard above covers them: {unlisted}")
