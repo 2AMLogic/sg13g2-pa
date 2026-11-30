@@ -394,6 +394,36 @@ def _worst_stress(pts):
     return out
 
 
+def _tj_scope_md(what):
+    """DR 0004's scope statement for the `Tj` figures ``what`` names.
+
+    Every `Tj` this record quotes is a transient peak (`stress()` takes the max of
+    `ambient + v(x<inst>.t)` over the extraction window), and DR 0004 rules that
+    such a figure stays labelled **self-heating unverified (transient peak and
+    settling)** until a time-domain known-answer check exists: the
+    known-answer-thermal check runs an `op` analysis, which sets `cth` to zero and
+    so cannot see the peak's value or its settling. One function, so the
+    nominal-cell and PVT-matrix records cannot word it differently (issues #203,
+    #234).
+    """
+    return [
+        (f"{what}: **self-heating unverified (transient peak and settling)** per "
+         "DR 0004 (`spec/decision-records/0004-discharge-q4-thermal-node-check.md`). "
+         "What is checked: the self-heating thermal node every `Tj` figure here comes "
+         "from is **known-answer checked at DC** in `sim/known-answer-thermal/` "
+         "(issue #115; record `20261114-205927-00b692a`) -- the DC `rth` network, the "
+         "device-to-node power path, and that the 4-terminal node probed as "
+         "`v(x<inst>.t)` is the node the check drove -- DR 0004's **thermal-node "
+         "verified (DC)**."),
+        "",
+        ("What is **not** checked: `cth` or a thermal time constant, and with them "
+         "the figures' own values and their settling -- `Tj max C` is the peak of a "
+         "transient waveform, and through `cth·dΔT/dt + ΔT/rth = P(t)` both depend "
+         "on `cth`, which the check's `op` analysis sets to zero, so a wrong `cth` "
+         "would pass every check in the record."),
+    ]
+
+
 def verified_dut(rep, deck, netlist):
     """Tie the DUT bytes to the generated deck klt actually simulated."""
     content = deck.read_bytes()
@@ -574,6 +604,10 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
           f"| {pae_pct} | {s11} "
           f"| {stress_md} | {_rung_psat(red) or '--'} | {_rung_p1db(red) or '--'} "
           f"| {_rung_pae(red) or '--'} | {_rung_s11(c['s11_large_worst_db']) or '--'} |")
+    w("")
+    for ln in _tj_scope_md("The `Tj max C` column above and each cell's \"Worst stress\" "
+                           "bullet under Per-cell detail"):
+        w(ln)
     w("")
     w(f"Rungs are against the RATIFIED rows (Target / Fallback): Psat > "
       f"{sr.PSAT_TARGET_DBM:g} / > {sr.PSAT_FALLBACK_DBM:g} dBm; output P1dB > "

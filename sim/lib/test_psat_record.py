@@ -720,3 +720,42 @@ def test_a_matrix_report_grades_ratified_rows_per_cell(tmp_path):
     for rung in ("met", "fallback", "missed"):
         pass  # rungs are from rung(); the fallback count above pins the grading
     assert "worst cell over the matrix" in md.lower()
+
+
+# --- the matrix record's Tj figures carry DR 0004's label (issue #234) --------
+#
+# `stress()` takes Tj as the max of `ambient + v(x<inst>.t)` over the extraction
+# window, so the matrix's `Tj max C` column and each cell's "Worst stress" bullet
+# are transient-extracted figures. The known-answer-thermal check's `op` analysis
+# cannot cover those (DR 0004), so the record must label them rather than leave the
+# column unqualified.
+
+
+def test_the_matrix_record_labels_its_tj_figures_self_heating_unverified(tmp_path):
+    _rc, md, _doc = _matrix_render(tmp_path)
+    assert "**self-heating unverified (transient peak and settling)**" in md
+    assert "spec/decision-records/0004-discharge-q4-thermal-node-check.md" in md
+    assert "`cth`" in md
+    assert "peak of a transient" in md
+    # what IS checked, stated with its scope: the node at DC, never the column
+    assert "known-answer checked at DC" in md
+    assert "DC `rth` network" in md
+    assert "device-to-node power path" in md
+    assert "is the node the check drove" in md
+    assert "checked within that scope" not in md
+    assert "Read the `Tj` column as checked" not in md
+    # one statement, beside the per-cell table, naming both figures it covers
+    assert md.count("**self-heating unverified (transient peak and settling)**") == 1
+    table_block = md.split("## Per-cell figures", 1)[1].split("Rungs are against", 1)[0]
+    assert "**self-heating unverified (transient peak and settling)**" in table_block
+    assert "`Tj max C` column" in table_block
+    assert '"Worst stress" bullet' in table_block
+
+
+def test_the_nominal_cell_records_carry_no_matrix_tj_scope_statement(tmp_path):
+    """The statement qualifies the per-cell table and "Worst stress" bullets, which
+    only the matrix record has; the nominal-cell paths stay as they were."""
+    for variant in ("bare", "match"):
+        md, _doc = _render(str(tmp_path), variant)
+        assert '"Worst stress" bullet' not in md
+        assert "Per-cell detail" not in md
