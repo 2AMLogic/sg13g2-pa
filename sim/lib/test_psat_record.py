@@ -233,6 +233,34 @@ def test_the_matched_record_derives_ropt_and_cites_the_load_line_row(tmp_path):
     assert "+j1534" not in md and "0.12 %" not in md
 
 
+# --- every `Tj max C` column carries DR 0004's label, from one source (issue #237) --
+#
+# `stress()` takes Tj as the max of `ambient + v(x<inst>.t)` over the extraction
+# window on both nominal variants exactly as in the matrix, so all three record
+# paths carry the same scope statement and `_tj_scope_md` is its only source.
+
+TJ_LABEL = "**self-heating unverified (transient peak and settling)**"
+DR_0004 = "spec/decision-records/0004-discharge-q4-thermal-node-check.md"
+NOMINAL_TJ_WHAT = "The `Tj max C` column below"
+MATRIX_TJ_WHAT = ("The `Tj max C` column above and each cell's \"Worst stress\" "
+                  "bullet under Per-cell detail")
+
+
+def _assert_tj_scope(md, what):
+    """The record carries DR 0004's statement once, as `_tj_scope_md` renders it."""
+    assert md.count(TJ_LABEL) == 1
+    assert DR_0004 in md
+    assert "\n".join(PSAT._tj_scope_md(what)) in md
+
+
+def test_the_tj_scope_statement_has_one_source():
+    """The statement is written once, in `_tj_scope_md`; no record path keeps an
+    inline copy that could drift from it (issue #237)."""
+    src = Path(PSAT.__file__).read_text(encoding="utf-8")
+    assert src.count("def _tj_scope_md(") == 1
+    assert src.count("What is **not** checked") == 1
+
+
 def test_the_matched_record_states_the_tj_check_and_its_scope(tmp_path):
     """AC (#115, DR 0004): the node is checked at DC; the transient `Tj` peak is not.
 
@@ -240,6 +268,9 @@ def test_the_matched_record_states_the_tj_check_and_its_scope(tmp_path):
     `op` analysis cannot cover, so the record must carry DR 0004's successor label for
     it and must not tell the reader to read the column as checked."""
     md, _doc = _render(str(tmp_path), "match")
+    _assert_tj_scope(md, NOMINAL_TJ_WHAT)
+    stress_block = md.split("## Device stress", 1)[1].split("| Pavail dBm | Vce", 1)[0]
+    assert "\n".join(PSAT._tj_scope_md(NOMINAL_TJ_WHAT)) in stress_block
     assert "#115" in md
     assert "known-answer checked" in md
     assert "`sim/known-answer-thermal/`" in md
@@ -254,19 +285,22 @@ def test_the_matched_record_states_the_tj_check_and_its_scope(tmp_path):
     assert "`cth`" in md
     assert "peak of a transient" in md
     assert "settling" in md
-    assert "**self-heating unverified (transient peak and settling)**" in md
-    assert "spec/decision-records/0004-discharge-q4-thermal-node-check.md" in md
     assert "as checked within that scope" not in md
     assert "Read the `Tj` column as checked" not in md
 
 
-def test_the_bare_record_carries_no_tj_caveat(tmp_path):
-    """The caveat lives in the matched branch only; the bare record stays as it was."""
+def test_the_bare_record_carries_the_tj_scope_statement_too(tmp_path):
+    """Issue #237: `stress()` takes Tj the same way on the bare deck, and that deck's
+    thermal node is the same `v(xdut.xq1.t)` the DC check covers (both decks inline
+    one DUT and save that one probe), so its `Tj max C` column carries DR 0004's
+    label. What stays match-only is the `I_C` chip-boundary paragraph, which names
+    a node the bare deck does not have."""
     md, _doc = _render(str(tmp_path), "bare")
-    assert "known-answer-thermal" not in md
-    assert "self-heating unverified" not in md
-    assert "thermal-node verified" not in md
-    assert "DR 0004" not in md
+    _assert_tj_scope(md, NOMINAL_TJ_WHAT)
+    stress_block = md.split("## Device stress", 1)[1].split("| Pavail dBm | Vce", 1)[0]
+    assert "\n".join(PSAT._tj_scope_md(NOMINAL_TJ_WHAT)) in stress_block
+    assert "chip boundary" not in md
+    assert "Vbsense" not in md
 
 
 # --- the Conditions bullet must stay readable when the run is sharded ---------
@@ -756,8 +790,7 @@ def test_a_matrix_report_grades_ratified_rows_per_cell(tmp_path):
 
 def test_the_matrix_record_labels_its_tj_figures_self_heating_unverified(tmp_path):
     _rc, md, _doc = _matrix_render(tmp_path)
-    assert "**self-heating unverified (transient peak and settling)**" in md
-    assert "spec/decision-records/0004-discharge-q4-thermal-node-check.md" in md
+    _assert_tj_scope(md, MATRIX_TJ_WHAT)
     assert "`cth`" in md
     assert "peak of a transient" in md
     # what IS checked, stated with its scope: the node at DC, never the column
@@ -768,11 +801,8 @@ def test_the_matrix_record_labels_its_tj_figures_self_heating_unverified(tmp_pat
     assert "checked within that scope" not in md
     assert "Read the `Tj` column as checked" not in md
     # one statement, beside the per-cell table, naming both figures it covers
-    assert md.count("**self-heating unverified (transient peak and settling)**") == 1
     table_block = md.split("## Per-cell figures", 1)[1].split("Rungs are against", 1)[0]
-    assert "**self-heating unverified (transient peak and settling)**" in table_block
-    assert "`Tj max C` column" in table_block
-    assert '"Worst stress" bullet' in table_block
+    assert "\n".join(PSAT._tj_scope_md(MATRIX_TJ_WHAT)) in table_block
 
 
 def test_the_nominal_cell_records_carry_no_matrix_tj_scope_statement(tmp_path):
