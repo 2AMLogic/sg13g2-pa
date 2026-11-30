@@ -234,7 +234,11 @@ def test_the_matched_record_derives_ropt_and_cites_the_load_line_row(tmp_path):
 
 
 def test_the_matched_record_states_the_tj_check_and_its_scope(tmp_path):
-    """AC: the self-heating node is known-answer checked (issue #115), scope stated."""
+    """AC (#115, DR 0004): the node is checked at DC; the transient `Tj` peak is not.
+
+    `Tj max C` is the maximum of a transient waveform, which the known-answer check's
+    `op` analysis cannot cover, so the record must carry DR 0004's successor label for
+    it and must not tell the reader to read the column as checked."""
     md, _doc = _render(str(tmp_path), "match")
     assert "#115" in md
     assert "known-answer checked" in md
@@ -242,8 +246,27 @@ def test_the_matched_record_states_the_tj_check_and_its_scope(tmp_path):
     assert "20261114-205927-00b692a" in md   # the record that licensed the wording
     assert "v(x<inst>.t)" in md              # the node this record actually reads
     assert "Tj max C" in md                  # the column it qualifies is still there
-    assert "**not** `cth`" in md             # the verdict's scope
-    assert "as checked within that scope" in md
+    assert "known-answer checked at DC" in md
+    assert "DC `rth` network" in md
+    assert "device-to-node power path" in md
+    assert "is the node the check drove" in md
+    assert "**thermal-node verified (DC)**" in md
+    assert "`cth`" in md
+    assert "peak of a transient" in md
+    assert "settling" in md
+    assert "**self-heating unverified (transient peak and settling)**" in md
+    assert "spec/decision-records/0004-discharge-q4-thermal-node-check.md" in md
+    assert "as checked within that scope" not in md
+    assert "Read the `Tj` column as checked" not in md
+
+
+def test_the_bare_record_carries_no_tj_caveat(tmp_path):
+    """The caveat lives in the matched branch only; the bare record stays as it was."""
+    md, _doc = _render(str(tmp_path), "bare")
+    assert "known-answer-thermal" not in md
+    assert "self-heating unverified" not in md
+    assert "thermal-node verified" not in md
+    assert "DR 0004" not in md
 
 
 # --- the Conditions bullet must stay readable when the run is sharded ---------

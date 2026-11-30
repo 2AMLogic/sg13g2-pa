@@ -888,15 +888,22 @@ def main(argv):
           "the load current would under-report every `I_C` below with nothing raised.")
         w("")
         w("**The self-heating thermal node this `Tj max C` column comes from is "
-          "known-answer checked** in `sim/known-answer-thermal/` (issue #115; record "
+          "known-answer checked at DC** in `sim/known-answer-thermal/` (issue #115; record "
           "`20261114-205927-00b692a`): injected and device-driven power read back through "
           "the card's `rth` within 0.01 % / 0.1 %, the 4-terminal node this bench probes "
           "hierarchically (`v(x<inst>.t)`) agrees with the 5-terminal one to 1e-14 V, and "
-          "a `selft=0` control fails its grading as designed. The check's verdict is "
-          "scoped to the DC `rth` network and the device-to-node power path -- **not** "
-          "`cth` or a thermal time constant; `sim/known-answer/` separately validates the "
-          "large-signal extractor (power, P_DC, harmonics). Read the `Tj` column as "
-          "checked within that scope.")
+          "a `selft=0` control fails its grading as designed. What is checked: the DC "
+          "`rth` network, the device-to-node power path, and that the 4-terminal node probed "
+          "as `v(x<inst>.t)` is the node the check drove -- DR 0004's **thermal-node verified "
+          "(DC)**. What is **not** checked: `cth` or a thermal time constant, and with them "
+          "this column's own value and its settling -- `Tj max C` is the peak of a transient "
+          "waveform, and through `cth·dΔT/dt + ΔT/rth = P(t)` both depend on `cth`, which the "
+          "check's `op` analysis sets to zero, so a wrong `cth` would pass every check in "
+          "the record. Per DR 0004 "
+          "(`spec/decision-records/0004-discharge-q4-thermal-node-check.md`) the `Tj max C` "
+          "column is **self-heating unverified (transient peak and settling)** until a "
+          "time-domain known-answer check exists; `sim/known-answer/` separately validates "
+          "the large-signal extractor (power, P_DC, harmonics).")
         w("")
     w("| Pavail dBm | Vce pk V | Vce min V | Vcb pk V | Vbe pk V | Ic pk mA | Tj max C | outside window (Vce / Vbe / Ic / Tj) | label |")
     w("|---|---|---|---|---|---|---|---|---|")
