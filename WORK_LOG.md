@@ -7,6 +7,10 @@ triage role. Newest first.
 
 ### 2026-11-30
 
+- **PR #244**: docs: add the missing PR #134 entry to the 2026-11-30 work log
+- **PR #241**: refactor: route MC pilot requests via bench_gen.request, guard roster
+- **Issue #240** (closed): Record merged PR #134 in the November 30 work log
+- **Issue #239** (closed): Route gen_mc_pilot.py through bench_gen.request and add it to the test_bench_gen.py guard
 - **PR #236**: fix(sim): label psat PVT-matrix Tj figures self-heating unverified
 - **PR #235**: fix(sim): label the psat record's Tj max C column self-heating unverified (transient peak and settling)
 - **PR #134**: spec: record that DR 0001 Q4 (thermal-node known-answer check) is discharged
