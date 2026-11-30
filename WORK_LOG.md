@@ -7,6 +7,11 @@ triage role. Newest first.
 
 ### 2026-11-30
 
+- **PR #236**: fix(sim): label psat PVT-matrix Tj figures self-heating unverified
+- **PR #235**: fix(sim): label the psat record's Tj max C column self-heating unverified (transient peak and settling)
+- **Issue #234** (closed): sim(psat-sweep): PVT-matrix record's Tj max C column carries no self-heating label (DR 0004)
+- **Issue #203** (closed): sim(psat-sweep): align psat_record.py's Tj caveat with DR 0004's successor label (transient peak stays unverified)
+- **Issue #132** (closed): spec: record that DR 0001 Q4/D-2 (thermal-node known-answer check) is discharged
 - **PR #232**: chore(loom): resync installed Loom to v0.20.59
 
 ### 2026-11-29
