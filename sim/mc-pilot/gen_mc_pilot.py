@@ -153,38 +153,45 @@ def _mc(section_key, extra=None):
     return mc, section
 
 
-def _process(section):
-    return [{"name": section, "sections": [{"lib": bench_gen.CORNER_LIB, "section": section}]}]
+def _dc_options(timeout_s=UNIT_TIMEOUT_S):
+    return {"timeout_s": timeout_s, "keep_artifacts": True,
+            "ngspice_init": ["set numdgt=8"]}
 
 
 def dc_request(section_key):
     mc, section = _mc(section_key)
-    return {
-        "netlist": "mc_op.spice",
-        "models": {"pdk": bench_gen.PDK_NAME},
-        "corners": {"process": _process(section), "temperature_c": [gdb.TEMP_NOM_C]},
-        "analysis": {"kind": "op", "args": ""},
-        "monte_carlo": mc,
-        "measurements": dc_measurements(),
-        "options": {"timeout_s": UNIT_TIMEOUT_S, "keep_artifacts": True,
-                    "ngspice_init": ["set numdgt=8"]},
-        "batch": {"capacity_wait_s": bench_gen.CAPACITY_WAIT_S},
-        "remote": {"hosts": gdb.batch_hosts(N_SAMPLES, UNIT_TIMEOUT_S)},
-    }
+    req = bench_gen.request(
+        "mc_op.spice", {"kind": "op", "args": ""}, _dc_options(),
+        [section], [gdb.TEMP_NOM_C], monte_carlo=mc, measurements=dc_measurements(),
+        batch=True)
+    req["remote"] = {"hosts": gdb.batch_hosts(N_SAMPLES, UNIT_TIMEOUT_S)}
+    return req
 
 
 def ac_request(section_key):
     mc, section = _mc(section_key)
-    return {
-        "netlist": "mc_ac_gain.spice",
-        "models": {"pdk": bench_gen.PDK_NAME},
-        "corners": {"process": _process(section), "temperature_c": [gdb.TEMP_NOM_C]},
-        "analysis": {"kind": "ac", "args": f"lin 11 {gdb.BAND_LO_HZ:g} {gdb.BAND_HI_HZ:g}"},
-        "monte_carlo": mc,
-        "options": gdb._ac_options() | {"timeout_s": UNIT_TIMEOUT_S},
-        "batch": {"capacity_wait_s": bench_gen.CAPACITY_WAIT_S},
-        "remote": {"hosts": gdb.batch_hosts(N_SAMPLES, UNIT_TIMEOUT_S)},
-    }
+    req = bench_gen.request(
+        "mc_ac_gain.spice",
+        {"kind": "ac", "args": f"lin 11 {gdb.BAND_LO_HZ:g} {gdb.BAND_HI_HZ:g}"},
+        gdb._ac_options() | {"timeout_s": UNIT_TIMEOUT_S},
+        [section], [gdb.TEMP_NOM_C], monte_carlo=mc, batch=True)
+    req["remote"] = {"hosts": gdb.batch_hosts(N_SAMPLES, UNIT_TIMEOUT_S)}
+    return req
+
+
+def _probe_request(extra):
+    """A negative-control probe: the mismatch section's op request, run locally.
+
+    Built directly rather than by stripping ``batch`` and ``remote`` off
+    ``dc_request``: the pinned client refuses the probe before any draw, so it
+    never goes to the fleet and needs only a short per-unit timeout.
+    """
+    mc, section = _mc("mismatch", extra=extra)
+    req = bench_gen.request(
+        "mc_op.spice", {"kind": "op", "args": ""}, _dc_options(timeout_s=60),
+        [section], [gdb.TEMP_NOM_C], monte_carlo=mc, measurements=dc_measurements())
+    req["backend"] = "local"
+    return req
 
 
 def probe_scale_request():
@@ -192,15 +199,7 @@ def probe_scale_request():
     'switch the family's multiplicative mismatch off so every draw is identical'
     (sigma = 0); the expected effect at the pinned 0.9.0 client is a refusal
     naming the two-family curation (2AMLogic/klayout-tools#5486)."""
-    mc, section = _mc("mismatch", extra={"mismatch_scale": 0})
-    req = dc_request("mismatch")
-    req["monte_carlo"] = mc
-    req.pop("batch")
-    req.pop("remote")
-    req["backend"] = "local"
-    req["options"] = dict(req["options"])
-    req["options"]["timeout_s"] = 60
-    return req
+    return _probe_request({"mismatch_scale": 0})
 
 
 def probe_instances_request():
@@ -209,15 +208,7 @@ def probe_instances_request():
     every other instance's is shadowed off); expected effect at the pinned
     0.9.0 client is the same two-family refusal (the sg13g2 `mm_ok` gate is
     2AMLogic/klayout-tools#5487, completed upstream after the 0.9.0 pin)."""
-    mc, section = _mc("mismatch", extra={"instances": {"include": ["x1.xq1"]}})
-    req = dc_request("mismatch")
-    req["monte_carlo"] = mc
-    req.pop("batch")
-    req.pop("remote")
-    req["backend"] = "local"
-    req["options"] = dict(req["options"])
-    req["options"]["timeout_s"] = 60
-    return req
+    return _probe_request({"instances": {"include": ["x1.xq1"]}})
 
 
 def outputs():

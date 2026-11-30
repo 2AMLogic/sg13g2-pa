@@ -1,13 +1,13 @@
 """The `klt sim` request skeleton and the write/`--check` driver, declared once.
 
-The three bench generators in this repo -- `sim/lib/gen_dut_benches.py` (the
-DUT benches), `sim/device-npn13g2/gen_bench.py` (the single-device benches)
-and `sim/known-answer-thermal/gen_bench.py` (the thermal known-answer
-benches) -- emit `klt sim` requests against the same pinned PDK and gate
-their committed output the same way. The parts that are *not* bench-specific
-live here so a PDK pin bump that moves the corner library, or a change to the
-host's capacity-wait rule, is made in one place instead of in whichever
-generator happens to be run:
+The four bench generators in this repo -- `sim/lib/gen_dut_benches.py` (the
+DUT benches), `sim/device-npn13g2/gen_bench.py` (the single-device benches),
+`sim/known-answer-thermal/gen_bench.py` (the thermal known-answer benches) and
+`sim/mc-pilot/gen_mc_pilot.py` (the Monte Carlo pilot) -- emit `klt sim`
+requests against the same pinned PDK and gate their committed output the same
+way. The parts that are *not* bench-specific live here so a PDK pin bump that
+moves the corner library, or a change to the host's capacity-wait rule, is made
+in one place instead of in whichever generator happens to be run:
 
 * ``PDK_NAME``, ``CORNER_LIB``, ``CAPACITY_WAIT_S`` -- the pinned PDK facts
 * ``process_block(names)`` -- the ``corners.process`` entries for those sections
@@ -48,13 +48,14 @@ def process_block(names):
 
 
 def request(netlist, analysis, options, process, temperature_c,
-            measurements=None, corners_extra=None, batch=False):
+            measurements=None, corners_extra=None, batch=False, monte_carlo=None):
     """One `klt sim` request.
 
     ``process`` are section names for ``process_block``; ``corners_extra`` adds
     further corner axes (e.g. ``supply_v``) after ``temperature_c``. Pass
-    ``measurements`` only for a bench whose request carries `.meas` cards, and
-    ``batch=True`` for a grid that goes to the fleet.
+    ``measurements`` only for a bench whose request carries `.meas` cards,
+    ``monte_carlo`` only for a Monte Carlo request, and ``batch=True`` for a
+    grid that goes to the fleet.
 
     Key order matters: the committed request JSON is content-hashed evidence, so
     the insertion order below is the order those files are already serialised in.
@@ -67,6 +68,8 @@ def request(netlist, analysis, options, process, temperature_c,
         "corners": corners,
         "analysis": analysis,
     }
+    if monte_carlo is not None:
+        req["monte_carlo"] = monte_carlo
     if measurements is not None:
         req["measurements"] = measurements
     req["options"] = options
