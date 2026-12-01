@@ -5,6 +5,11 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-01
+
+- **PR #246**: fix(sim): label the load-line record with the study's recorded device size
+- **Issue #242** (closed): Use the recorded device size in load-line Markdown labels
+
 ### 2026-11-30
 
 - **PR #243**: fix(sim): label the bare-deck psat record's Tj max C column from the one scope-statement source
