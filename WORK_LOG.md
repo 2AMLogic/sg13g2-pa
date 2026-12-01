@@ -7,6 +7,8 @@ triage role. Newest first.
 
 ### 2026-11-30
 
+- **PR #243**: fix(sim): label the bare-deck psat record's Tj max C column from the one scope-statement source
+- **Issue #237** (closed): sim(psat-sweep): bare-deck record's Tj max C column carries no DR 0004 label, and the scope statement now has two source copies
 - **PR #244**: docs: add the missing PR #134 entry to the 2026-11-30 work log
 - **PR #241**: refactor: route MC pilot requests via bench_gen.request, guard roster
 - **Issue #240** (closed): Record merged PR #134 in the November 30 work log
