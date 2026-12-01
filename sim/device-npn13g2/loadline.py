@@ -204,6 +204,7 @@ def self_test():
 
 def render(d):
     """Markdown section (record) from a loadline JSON dict."""
+    nx_dev = d["assumptions"]["nx_dev"]
     L = ["", "## Analytic load-line (hand-checkable arithmetic, NOT simulated)", "",
          "Ideal resistive load, ideal sinusoid, class-A, **ideal passives, no output network**; "
          "fundamental only; no harmonic terminations modelled; efficiency not computed. "
@@ -219,7 +220,7 @@ def render(d):
     for mode in ("saturated", "fixed-nominal"):
         L += ["**Swing mode `%s`** (%s)" % (mode, d["assumptions"]["swing_modes"][mode]), "",
               "| Vcc nom | tol | Vcc | Vswing | Vce pk | Vce min | Vcb pk | verdict | window labels | "
-              "Pout/Nx (dBm) | Nx for +15 dBm | Nx=10 devices | Tj @125C amb |",
+              "Pout/Nx (dBm) | Nx for +15 dBm | Nx=%g devices | Tj @125C amb |" % nx_dev,
               "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for c in d["cells"]:
             if c["swing_mode"] != mode:
@@ -239,9 +240,10 @@ def render(d):
     r = d["recommendation"]
     L += ["## Recommendation (NOT ratified)", "",
           "%s" % r["status"], "",
-          "- Supply nominal: **%s V**; ~%s Nx units total (%s devices of Nx=10) for +15 dBm into the "
+          "- Supply nominal: **%s V**; ~%s Nx units total (%s devices of Nx=%g) for +15 dBm into the "
           "ideal load-line. Basis: %s." % (r.get("supply_nominal_v"), r.get("nx_total"),
-                                           r.get("devices_at_nx_dev"), r.get("basis", r.get("note"))),
+                                           r.get("devices_at_nx_dev"), nx_dev,
+                                           r.get("basis", r.get("note"))),
           "- Every spec row (Supply, Device flavour, Thermal) remains DRAFT; ratification needs a "
           "decision record and operator approval.", ""]
     return "\n".join(L)

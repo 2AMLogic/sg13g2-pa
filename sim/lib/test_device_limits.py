@@ -174,6 +174,51 @@ def test_ac_record_renders_the_committed_conditions_unchanged(record, tmp_path, 
             == _conditions_line(committed, "- Source and load:"))
 
 
+def _nx_labels(text):
+    """The rendered lines that name the device size: both table headings and the recommendation."""
+    return [ln for ln in text.splitlines()
+            if ln.startswith(("| Vcc nom", "- Supply nominal:"))]
+
+
+def test_loadline_labels_follow_the_recorded_device_size(tmp_path):
+    """A study run with `--nx-dev 5` must not be labelled with the default size (issue #242).
+
+    The study records the selected size in `assumptions.nx_dev` and counts devices at
+    that size; the renderer must read it back, or the record describes an array of a
+    different size than the one computed (22 devices "of Nx=10" for a 106-Nx need that
+    22 devices of Nx=5 satisfy).
+    """
+    study = tmp_path / "study.json"
+    assert LOADLINE.main(["--nx-dev", "5", "--out", str(study)]) == 0
+    with open(study) as fh:
+        d = json.load(fh)
+    assert d["assumptions"]["nx_dev"] == 5
+    assert (d["recommendation"]["nx_total"], d["recommendation"]["devices_at_nx_dev"]) == (106, 22)
+    text = LOADLINE.render(d)
+    labels = _nx_labels(text)
+    assert len(labels) == 3
+    assert all(h.endswith("| Nx=5 devices | Tj @125C amb |") for h in labels[:2])
+    assert "(22 devices of Nx=5)" in labels[2]
+    assert "Nx=10" not in text
+
+
+@pytest.mark.parametrize("record", sorted(glob.glob(os.path.join(
+    REPO, "sim/device-npn13g2/records/*.loadline.json"))), ids=os.path.basename)
+def test_loadline_renders_the_committed_device_size_labels_unchanged(record):
+    """At the default Nx=10 the labels render byte-identically to the append-only records.
+
+    Reading the size from `assumptions.nx_dev` must change how the labels are built and
+    not what they say at the default size. Only the label lines are compared: the
+    oldest record carries a later "Tool friction" section that no renderer writes.
+    """
+    with open(record) as fh:
+        rendered = _nx_labels(LOADLINE.render(json.load(fh)))
+    with open(record.replace(".loadline.json", ".md")) as fh:
+        committed = _nx_labels(fh.read())
+    assert len(committed) == 3
+    assert rendered == committed
+
+
 def test_window_bounds_are_ordered_and_minima_ranked():
     assert dl.VCE_WIN[0] < dl.VCE_WIN[1]
     assert dl.VBE_WIN[0] < dl.VBE_WIN[1]
