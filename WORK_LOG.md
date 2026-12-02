@@ -7,6 +7,10 @@ triage role. Newest first.
 
 ### 2026-12-02
 
+- **PR #272**: fix(sim): point AC runner headers at the DUT benches table
+- **PR #275**: fix: use mc_pilot.__file__ for the private-access test's source path
+- **Issue #271** (closed): Remove stale single-cell instructions from the AC gain and stability runners
+- **Issue #273** (closed): Fix the undefined MC_PILOT_PY reference blocking signoff on main
 - **PR #270**: test: derive the bench generator guards from GENERATORS and share one sim/ walk
 - **PR #269**: refactor: share public DUT deck and AC helpers with the MC pilot
 - **PR #266**: fix(sim): share the complex-vector sidecar reader so archived AC reports replay from a checkout
