@@ -19,6 +19,11 @@ stale number is caught here in review, not by a network call at render time.
 # ac-gain bench, large-signal in the psat sweep) below their rungs: #172.
 STABILITY_AND_MATCH = 172
 
+# The large-signal power rows -- output P1dB, Psat, peak PAE -- below their
+# rungs: #251.
+POWER_ROWS = 251
+
+
 def plural(n, word):
     """"1 cell" / "2 cells" -- the record's findings lines read as prose."""
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
