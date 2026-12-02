@@ -24,19 +24,18 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import ac_record as AC  # noqa: E402
 import gen_dut_benches as gdb  # noqa: E402
-
-
+import spec_rows as sr  # noqa: E402
 
 
 def _sidecar(path, s21_lin, s11_lin):
-    """A flat network's complex_vectors sidecar: S21/S11 constant over 11 points.
+    """A flat network's complex_vectors sidecar: S21/S11 constant over the sweep.
 
     ``v(s1) = 1`` (the AC EMF), ``v(in1) = (1 + s11)/2``,
     ``v(out1) = s21/2`` -- the voltage-ratio forms s_from_nodes reads. Port 2
     is the mirror image.
     """
-    n = 11
-    freq = [2.4e9 + i * 4.835e7 for i in range(n)]
+    freq = [2.41e9, 2.45e9, 2.49e9]
+    n = len(freq)
     data = {}
     for name, re, im in (("v(s1)", 1.0, 0.0), ("v(s2)", 1.0, 0.0),
                          ("v(in1)", (1 + s11_lin) / 2, 0.0),
@@ -51,7 +50,6 @@ def _sidecar(path, s21_lin, s11_lin):
 def _render(tmp_path, kind, corners):
     report = {"environment": {"backend": "test", "remote": "n/a"}, "corners": corners}
     rep_path = os.path.join(str(tmp_path), "report.json")
-    out_json = os.path.join(str(tmp_path), "rec.json")
     with open(rep_path, "w") as fh:
         json.dump(report, fh)
     buf = io.StringIO()
@@ -83,11 +81,46 @@ def test_a_matrix_gain_report_grades_each_cell(tmp_path):
     assert "PROVISIONAL: Supply row DRAFT" in md
     assert "2 of 27 declared cells" in md
     assert "`hbt_typ` / 27 C / 0.8 V" in md and "`hbt_wcs` / -40 C / 0.72 V" in md
+    assert "## Per-cell band results (3 points, 2410-2490 MHz)" in md.splitlines()
     table = md.split("## Per-cell band results", 1)[1]
     # gain column: both below 10 dB -> missed; S11: -10.5 dB met, -3.1 dB missed
     assert "| missed | missed |" in table
     assert "| missed | met |" in table
     assert "-6.02" in table and "-10.46" in table and "-3.10" in table
+
+
+def test_matrix_gain_heading_omits_band_when_all_grades_are_withheld(tmp_path):
+    rc, md = _render(tmp_path, "gain", [{"status": "error"}, {"status": "error"}])
+    assert rc == 1
+    assert "## Per-cell band results" in md.splitlines()
+
+
+def test_nominal_gain_reports_spec_targets(tmp_path, monkeypatch):
+    monkeypatch.setattr(sr, "GAIN_TARGET_DB", 17.5)
+    monkeypatch.setattr(sr, "S11_TARGET_DB", -12.5)
+    corners = _corners(tmp_path, [("hbt_typ", 27.0, 0.8, 0.5, 0.3)])
+    rc, md = _render(tmp_path, "gain", corners)
+    assert rc == 0
+    assert "(power gain > 17.5 dB, S11 < -12.5 dB)" in md
+
+
+@pytest.mark.parametrize(
+    ("threshold", "observation"),
+    [
+        (3.5, "mu > 3.5 at every point"),
+        (4.0, "mu <= 4 at one or more points"),
+    ],
+)
+def test_nominal_stability_observation_uses_spec_threshold(
+    tmp_path, monkeypatch, threshold, observation
+):
+    monkeypatch.setattr(sr, "MU_MIN", threshold)
+    # With zero reflections and S12 = S21 = 0.5, mu is exactly 4 at every point.
+    corners = _corners(tmp_path, [("hbt_typ", 27.0, 0.8, 0.5, 0.0)])
+    rc, md = _render(tmp_path, "stability", corners)
+    assert rc == 0
+    assert f"the pass metric is mu > {threshold:g})" in md
+    assert f"- observation (this cell only): {observation}." in md
 
 
 def test_a_matrix_stability_report_grades_each_cell(tmp_path):
@@ -139,14 +172,16 @@ def test_a_matrix_gain_report_links_each_finding_to_its_tracker(tmp_path):
     assert "#1" not in gain_line          # a row with no tracker is linked to nothing
 
 
-def test_a_matrix_stability_report_links_mu_to_its_tracker(tmp_path):
-    # s21 0.8, s11 0.3: min mu 0.82 < 1 (the flat network's closed-form mu);
-    # second cell same. Both missed -> the stability finding names #172.
-    cells = [("hbt_typ", 27.0, 0.8, 0.8, 0.3), ("hbt_bcs", 125.0, 0.88, 0.8, 0.3)]
+def test_a_matrix_stability_report_links_mu_to_its_tracker(tmp_path, monkeypatch):
+    # Both cells have mu = 1 / 0.9**2, above 1 but below the revised threshold.
+    monkeypatch.setattr(sr, "MU_MIN", 1.25)
+    cells = [("hbt_typ", 27.0, 0.8, 0.9, 0.0), ("hbt_bcs", 125.0, 0.88, 0.9, 0.0)]
     rc, md = _render(tmp_path, "stability", _corners(tmp_path, cells))
     assert rc == 0
+    assert "| mu > 1.25 |" in md
+    assert "mu > 1.25 (Edwards-Sinsky) is the pass metric" in md
     sec = md.split("## Findings and their trackers", 1)[1]
-    assert ("Stability (mu > 1): 2 cells below the rung (`missed`) "
+    assert ("Stability (mu > 1.25): 2 cells below the rung (`missed`) "
             "-- design iteration #172." in sec)
 
 
@@ -293,7 +328,7 @@ def test_a_relocated_nominal_report_replays_from_the_checkout(tmp_path):
     cells = [("hbt_typ", 27.0, 0.8, 6.32, 0.0032)]
     rc, md = _render_report("gain", _relocated(tmp_path / "gain", "gain", cells)[0])
     assert rc == 0
-    assert "## Band results (11 points," in md
+    assert "## Band results (3 points, 2410-2490 MHz)" in md.splitlines()
     assert (f"min S21 over band {20 * math.log10(6.32):.2f} dB, "
             f"worst S11 {20 * math.log10(0.0032):.2f} dB.") in md
     rc, md = _render_report("stability", _relocated(tmp_path / "stability", "stability", cells)[0])
