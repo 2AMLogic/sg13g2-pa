@@ -16,6 +16,7 @@ resubmit to exercise here.
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -492,7 +493,9 @@ AC_KLT_STUB = """#!/usr/bin/env bash
 # Stands in for `klt` for the AC driver: records its argv, writes a per-corner
 # ngspice.log under its -o directory, answers the three call shapes the driver
 # makes (a --dry-run unit expansion, a corner-matrix verdict, a sim report),
-# exits STUB_RC.
+# exits STUB_RC for the full submit; the two preflight calls (dry run, matrix
+# check) exit 0 unless STUB_DRY_DUP (duplicate corner id) / STUB_MATRIX_MISSING
+# (request lacks a tuple) ask them to fail.
 out=""
 prev=""
 dry=0
@@ -507,9 +510,19 @@ if [[ -n "${out}" && -n "${STUB_LOG:-}" ]]; then
   printf '%s' "${STUB_LOG}" > "${out}/tt/ngspice.log"
 fi
 if [[ "${1:-}" == "corner-matrix" ]]; then
+  if [[ -n "${STUB_MATRIX_MISSING:-}" ]]; then
+    printf '{"mode": "request", "matrix_size": 2, "observed_count": 1, "coverage_complete": null, "complete": false, "missing": ["stub/0.720V/-40C"], "extra": [], "duplicate": []}\\n'
+    exit 3
+  fi
   printf '{"mode": "stub", "matrix_size": 2, "observed_count": 2, "coverage_complete": true, "complete": true, "missing": [], "extra": [], "duplicate": []}\\n'
+  exit 0
 elif (( dry )); then
-  printf '{"status": "valid", "units": [{"corner_id": "stub/0.800V/27C"}, {"corner_id": "stub/0.720V/-40C"}]}\\n'
+  if [[ -n "${STUB_DRY_DUP:-}" ]]; then
+    printf '{"status": "valid", "units": [{"corner_id": "stub/0.800V/27C"}, {"corner_id": "stub/0.800V/27C"}]}\\n'
+  else
+    printf '{"status": "valid", "units": [{"corner_id": "stub/0.800V/27C"}, {"corner_id": "stub/0.720V/-40C"}]}\\n'
+  fi
+  exit 0
 else
   printf '{"status": "stub"}\\n'
 fi
@@ -558,7 +571,8 @@ class AcRun:
         return self._corners[kind]
 
 
-def run_ac(args, dir_kind="gain", rc=0, log=None, stale=False, record_rc=0):
+def run_ac(args, dir_kind="gain", rc=0, log=None, stale=False, record_rc=0,
+           extra_env=None):
     """Run `sim_run_ac_bench <args>` from sim/ac-<dir_kind>/ against the stubs.
 
     rc is the klt stub's exit status (0, what a clean `capture_only` run exits);
@@ -602,6 +616,7 @@ sim_run_ac_bench __ARGS__
                    ARGV_LOG=str(argv_log), RECORD_ARGV_LOG=str(record_argv_log),
                    STUB_RECORD_RC=str(record_rc))
         env.pop("STUB_DECK_STALE", None)
+        env.update(extra_env or {})
         if stale:
             env["STUB_DECK_STALE"] = "1"
         proc = _run_env(body, env)
@@ -665,11 +680,36 @@ def test_a_failing_corner_log_stops_the_record():
 
 
 def test_a_failed_submit_stops_the_record():
+    # The preflight calls succeed; only the full submit exits 1.
     r = run_ac("gain", rc=1)
     assert r.returncode == 1, (r.stdout, r.stderr)
+    assert _full_submits(r.argv) == 1, r.argv
     assert r.records("gain") == []
     assert r.record_argv == []
     assert "klt sim exited 1" in r.stderr
+
+
+def _full_submits(argv):
+    # `sim` appears once per klt sim call (dry run included).
+    return sum(1 for a in argv if a == "sim") - argv.count("--dry-run")
+
+
+def test_a_preflight_rejection_stops_the_runner_before_any_submit():
+    # A duplicate corner id (dry run) or a request missing a matrix tuple
+    # (corner-matrix request check) must exit 1 with no full submit and no
+    # record render: the backend never sees a rejected request.
+    for kind in ("gain", "stability"):
+        for knob in ("STUB_DRY_DUP", "STUB_MATRIX_MISSING"):
+            r = run_ac(kind, dir_kind=kind, extra_env={knob: "1"})
+            assert r.returncode == 1, (kind, knob, r.stdout, r.stderr)
+            assert _full_submits(r.argv) == 0, (kind, knob, r.argv)
+            assert r.records(kind) == [] and r.record_argv == [], (kind, knob)
+
+
+def test_a_valid_matrix_submits_exactly_once():
+    r = run_ac("gain")
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    assert _full_submits(r.argv) == 1, r.argv
 
 
 def test_a_stale_deck_stops_the_bench_before_it_submits():
@@ -709,3 +749,63 @@ def test_a_missing_kind_is_a_usage_error():
     assert r.returncode == 2, (r.stdout, r.stderr)
     assert "is required" in r.stderr
     assert r.argv == []
+
+
+# --- run_psat_sweep.sh --match ----------------------------------------------
+#
+# The matched Psat runner defers nothing before the submit either: a failed
+# preflight (duplicate corner id, request missing a matrix tuple) exits 1 with
+# no full `klt sim`. The real script runs in a temporary tree whose sim/env.sh
+# sources the real one and then replaces only the PDK/numpy/klt-resolution
+# preflights, so the real dry-run and matrix-check functions are exercised.
+
+PSAT_SH = ENV_SH.parent / "psat-sweep" / "run_psat_sweep.sh"
+
+
+def run_psat_match(extra_env=None):
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        bench = tmp / "sim" / "psat-sweep"
+        (tmp / "sim" / "lib").mkdir(parents=True)
+        (tmp / "design" / "netlist").mkdir(parents=True)
+        bench.mkdir()
+        (tmp / "sim" / "lib" / "gen_dut_benches.py").write_text(GEN_DECK_STUB)
+        (tmp / "design" / "netlist" / "sg13g2-pa.spice").write_text("* dut\n")
+        for name in ("psat_sweep_match.spice", "psat_sweep_match.request.json",
+                     "psat_sweep_match.pvt-matrix.json"):
+            (bench / name).write_text("{}\n")
+        (tmp / "sim" / "pvt-matrix.json").write_text("{}\n")
+        shutil.copy(PSAT_SH, bench / "run_psat_sweep.sh")
+        _write_stub(tmp / "klt-stub", AC_KLT_STUB)
+        (tmp / "sim" / "env.sh").write_text(
+            f'''source "{ENV_SH}"
+SIM_DIR="{tmp}/sim"; REPO_ROOT="{tmp}"; SIM_PDK_PROVENANCE_JSON=""
+sim_require_pdk() {{ SIM_SCRIPT_NAME="$1"; NGSPICE_VERSION=stub; }}
+sim_require_numpy() {{ :; }}
+sim_resolve_klt() {{ KLT_CMD=("{tmp}/klt-stub"); KLT_VERSION=klt-stub; }}
+''')
+        argv_log = tmp / "argv.log"
+        argv_log.touch()
+        env = dict(os.environ, ARGV_LOG=str(argv_log), STUB_LOG=CLEAN_LOG,
+                   RECORD_ARGV_LOG=str(tmp / "rec.log"))
+        env.update(extra_env or {})
+        proc = subprocess.run(["bash", str(bench / "run_psat_sweep.sh"), "--match"],
+                              capture_output=True, text=True, env=env, timeout=120)
+        records = sorted(p.name for p in (bench / "records").glob("*.md")) \
+            if (bench / "records").exists() else []
+        return proc, argv_log.read_text().splitlines(), records
+
+
+def test_a_psat_match_preflight_rejection_stops_before_any_submit():
+    for knob in ("STUB_DRY_DUP", "STUB_MATRIX_MISSING"):
+        proc, argv, records = run_psat_match({knob: "1"})
+        assert proc.returncode == 1, (knob, proc.stdout, proc.stderr)
+        assert _full_submits(argv) == 0, (knob, argv)
+        assert records == [], knob
+
+
+def test_a_valid_psat_match_matrix_submits_exactly_once():
+    proc, argv, _ = run_psat_match()
+    # The renderer (psat_record.py) is not stubbed, so the run may fail at the
+    # record step; the claim here is the submit count and that it got that far.
+    assert _full_submits(argv) == 1, (argv, proc.stderr)

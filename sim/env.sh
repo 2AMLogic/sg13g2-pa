@@ -515,12 +515,13 @@ sim_run_ac_bench() {
     --pathspec ":!sim/${dir}/records" --pathspec ":!sim/${dir}/corners"
   local failed=0
   # A matrix bench (27 cells): screen the per-unit corner ids and check the
-  # request against the declared matrix BEFORE the submit, and the finished
-  # report against it after. sim_run_* set failed=1 rather than exiting, so
-  # the gates below are what stop the record.
-  sim_dry_run_corner_ids "${bench}" || failed=1
+  # request against the declared matrix BEFORE the submit (a failure exits
+  # here: the backend never sees a rejected request), and the finished report
+  # against it after. sim_run_* set failed=1 rather than exiting, so the gate
+  # below is what stops the record.
+  sim_dry_run_corner_ids "${bench}" || exit 1
   sim_corner_matrix_check "${SIM_DIR}/pvt-matrix.json" request \
-      "${SCRIPT_DIR}/${bench}.request.json" "${bench}" || failed=1
+      "${SCRIPT_DIR}/${bench}.request.json" "${bench}" || exit 1
   # The backend is the host's (KLT_SIM_BACKEND=batch on the dispatch worker:
   # a 27-cell grid is fleet work); sim_run_one submits once -- the capacity
   # wait is the request's batch.capacity_wait_s -- and never reruns locally.
