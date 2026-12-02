@@ -5,6 +5,13 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-02
+
+- **PR #257**: fix(sim): take the worst cell in each row's own direction in the Psat matrix summary
+- **PR #255**: fix(sim): link power-row findings to their open design iteration
+- **Issue #256** (closed): Make the worst-cell aggregation explicit in the Psat matrix summary
+- **Issue #214** (closed): Successor design-iteration tracker for the large-signal power rows (P1dB / Psat / peak PAE) after #192 closed
+
 ### 2026-12-01
 
 - **PR #246**: fix(sim): label the load-line record with the study's recorded device size
