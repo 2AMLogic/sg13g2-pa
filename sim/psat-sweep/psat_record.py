@@ -485,21 +485,24 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
                       "worst_stress": _worst_stress(grp["points"]) if grp["points"] else None})
 
     # The row summary the README's failing-row list is drawn from: every row's
-    # worst cell (the spec binds the worst cell as the figure).
+    # worst cell (the spec binds the worst cell as the figure). Each row names
+    # its own worst-case direction: the `>` rows (Psat, output P1dB, peak PAE)
+    # are worst at the minimum, the `<` row (S11, in dB) at the maximum; a row
+    # no cell has a figure for stays null.
     def _fig(cell, key):
         return cell["reduction"] and cell["reduction"].get(key)
 
-    def _worst(key, agg):
+    def _worst(agg, pick):
         vals = [agg(c) for c in cells if agg(c) is not None]
-        return min(vals) if vals else None
+        return pick(vals) if vals else None
 
     row_summary = {}
     if cells:
         row_summary = {
-            "psat_worst_dbm": _worst("psat_dbm", lambda c: _fig(c, "psat_dbm")),
-            "p1db_worst_dbm": _worst("p1db_out_dbm", lambda c: _fig(c, "p1db_out_dbm")),
-            "pae_worst": _worst("peak_pae", lambda c: _fig(c, "peak_pae")),
-            "s11_large_worst_db": _worst(None, lambda c: c["s11_large_worst_db"]),
+            "psat_worst_dbm": _worst(lambda c: _fig(c, "psat_dbm"), min),
+            "p1db_worst_dbm": _worst(lambda c: _fig(c, "p1db_out_dbm"), min),
+            "pae_worst": _worst(lambda c: _fig(c, "peak_pae"), min),
+            "s11_large_worst_db": _worst(lambda c: c["s11_large_worst_db"], max),
         }
 
     json.dump({"record_id": rid, "variant": variant, "bench": bench["name"],

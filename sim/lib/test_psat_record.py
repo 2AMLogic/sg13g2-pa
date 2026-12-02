@@ -463,6 +463,63 @@ def test_an_all_met_matrix_record_links_nothing(tmp_path):
             and "#251" not in sec)
 
 
+# --- the matrix summary names the worst cell in each row's own direction (issue #256)
+#
+# The spec binds the worst cell as each row's figure, and "worst" is not one
+# direction: the `>` rows (Psat, output P1dB, peak PAE) are worst at the
+# minimum, the `<` row (S11) at the maximum. `row_summary` reduced every row
+# with `min`, so it reported the matrix's BEST input match as its worst. The
+# cells below put the worse match on the lower-power cell, so the S11 maximum
+# and the Psat minimum are the same cell: a summary taken in one direction for
+# every row, either direction, names the other cell's figure.
+
+
+def test_the_matrix_summary_takes_the_maximum_s11_and_the_minimum_psat(tmp_path):
+    worse_match = dict(ALL_MET, gains_db=[30] * 4, s11_ratio=0.5)   # S11 -3.01 dB
+    better_match = dict(ALL_MET, proc="hbt_wcs", s11_ratio=0.9)     # S11 -10.00 dB
+    md, doc = _findings_render(tmp_path, [worse_match, better_match])
+    (s11_a, psat_a, pae_a), (s11_b, psat_b, pae_b) = [
+        (c["s11_large_worst_db"], c["reduction"]["psat_dbm"], c["reduction"]["peak_pae"])
+        for c in doc["cells"]]
+    assert s11_a != s11_b and psat_a != psat_b and pae_a != pae_b
+    assert (s11_a > s11_b) == (psat_a < psat_b)      # one cell is worst on both rows
+    summary = doc["row_summary"]
+    assert summary["s11_large_worst_db"] == max(s11_a, s11_b)
+    assert summary["psat_worst_dbm"] == min(psat_a, psat_b)
+    assert summary["pae_worst"] == min(pae_a, pae_b)
+    assert summary["p1db_worst_dbm"] is None         # not reached in either cell
+    # The Markdown's summary line renders those same figures, and not the
+    # better match's S11.
+    line = next(ln for ln in md.splitlines() if "Worst cell over the matrix" in ln)
+    assert f"S11 large {max(s11_a, s11_b):.2f} dB" in line
+    assert f"S11 large {min(s11_a, s11_b):.2f} dB" not in line
+    assert f"Psat {min(psat_a, psat_b):.2f} dBm" in line
+    assert f"peak PAE {100 * min(pae_a, pae_b):.1f} %" in line
+    assert "output P1dB" not in line                 # a null row prints nothing
+
+
+def test_the_matrix_summary_stays_null_when_no_cell_has_a_figure(tmp_path):
+    """Every unit withheld by klt status: no cell has any figure, so every row's
+    worst cell stays null -- never a fabricated figure -- and the Markdown
+    prints no "Worst cell" line. A matrix no cell of which produced a point is
+    the one report that still renders but exits 1, so it cannot go through
+    `_findings_render` (which asserts rc 0)."""
+    corners = [{"corner_id": f"{proc}/pt0", "process": proc, "temperature_c": 27.0,
+                "supply_v": {"vamp": 1.0, "vcc": 0.8}, "status": "error"}
+               for proc in ("hbt_typ", "hbt_wcs")]
+    report = {"provenance": {"input": {"content_hash": MATCH_DECK_HASH}},
+              "environment": {"backend": "test", "remote": "n/a"}, "corners": corners}
+    out_json = os.path.join(str(tmp_path), "rec.json")
+    rc, md = _run_psat(report, os.path.join(str(tmp_path), "report.json"),
+                       out_json, "match", "rid-matrix")
+    assert rc == 1
+    doc = json.load(open(out_json))
+    assert [c["points"] for c in doc["cells"]] == [[], []]
+    assert doc["row_summary"] == {"psat_worst_dbm": None, "p1db_worst_dbm": None,
+                                  "pae_worst": None, "s11_large_worst_db": None}
+    assert "Worst cell over the matrix" not in md
+
+
 # --- a resumed sharded run describes the whole run, not the last round ------
 
 
