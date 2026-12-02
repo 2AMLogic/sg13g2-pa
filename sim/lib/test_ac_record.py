@@ -8,13 +8,13 @@ frequency -- so the per-cell numbers are closed-form and the assertions pin
 the grading, not the numerics of `sparams.py`. No simulator or PDK.
 """
 import contextlib
-import glob
 import io
 import json
 import math
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 
 import pytest
@@ -327,9 +327,8 @@ def _names_sidecars(report):
     (the two earliest reports of each bench predate the artifact and do not)."""
     with open(report) as fh:
         rep = json.load(fh)
-    return isinstance(rep, dict) and any(
-        c.get("status") == "pass" and (c.get("artifacts") or {}).get("complex_vectors")
-        for c in rep.get("corners", []))
+    return any(c["status"] == "pass" and (c.get("artifacts") or {}).get("complex_vectors")
+               for c in rep["corners"])
 
 
 def _figures(md):
@@ -339,22 +338,27 @@ def _figures(md):
             if ln.startswith(("|", "**Worst cell", "- min mu =")) or "min S21 over band" in ln]
 
 
-COMMITTED = [p for p in sorted(glob.glob(os.path.join(
-    REPO, "sim", "ac-*", "corners", "*", "*.report.json"))) if _names_sidecars(p)]
+def _committed_ac_reports():
+    paths = subprocess.check_output(
+        ["git", "ls-tree", "-r", "--name-only", "-z", "HEAD", "--",
+         "sim/ac-gain/corners", "sim/ac-stability/corners"], cwd=REPO, text=True)
+    return [Path(REPO) / p for p in paths.split("\0")
+            if Path(p).match("corners/*/*.report.json")]
 
 
-@pytest.mark.parametrize("report", COMMITTED, ids=lambda p: "/".join(p.split(os.sep)[-3:]))
+@pytest.mark.parametrize("report", _committed_ac_reports(), ids=lambda p: "/".join(p.parts[-3:]))
 def test_every_committed_ac_report_replays_from_the_checkout(report):
     """The issue's reproduction over the whole archive: every sidecar is recorded
     at its submit host's path, which no checkout has, and every report renders
     from the committed copies beside it -- reproducing the per-cell grades and
     figures of the committed record, nominal and PVT-matrix runs alike."""
-    kind = "gain" if f"{os.sep}ac-gain{os.sep}" in report else "stability"
+    if not _names_sidecars(report):
+        pytest.skip("Report has no complex-vector sidecars on passing corners")
+    kind = report.parents[2].name.removeprefix("ac-")
     rc, md = _render_report(kind, report)
     assert rc == 0, md
     assert md.startswith(f"# ac-{kind} record rid")
-    record = os.path.join(REPO, "sim", f"ac-{kind}", "records",
-                          os.path.basename(os.path.dirname(report)) + ".md")
+    record = report.parents[2] / "records" / (report.parent.name + ".md")
     figures = _figures(md)
     assert figures
     with open(record) as fh:

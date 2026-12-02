@@ -150,7 +150,7 @@ def ac_draws(report, report_path):
         art = (corner.get("artifacts") or {}).get("complex_vectors")
         if not art:
             continue
-        _, d = load_complex_vectors(art, report_path)
+        _, d = load_complex_vectors(art, report_path, require_run_dir=True)
         s = sp.s_from_nodes(d)  # the forward-driven copy X1: s21/s11
         out.append((float(np.min(sp.db20(s["s21"]))), float(np.max(sp.db20(s["s11"])))))
     return out

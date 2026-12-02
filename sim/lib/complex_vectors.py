@@ -21,7 +21,7 @@ import numpy as np
 REPORT_SUFFIX = ".report.json"
 
 
-def sidecar_path(artifact, report_path):
+def sidecar_path(artifact, report_path, *, require_run_dir=False):
     """Where ``artifact`` (a report's ``artifacts.complex_vectors`` string) is read
     from, for the report at ``report_path``.
 
@@ -29,24 +29,28 @@ def sidecar_path(artifact, report_path):
     klt report (``<run>.report.json``) must run through the ``<run>/``
     subtree: it is re-rooted beside the report and only that copy is read --
     the committed evidence, never whatever the submit host's path holds now.
-    Any other absolute reference is opened as recorded.
+    For other report names the AC renderer accepts direct paths. The pilot
+    sets ``require_run_dir`` to apply the run-directory check to every absolute path.
     """
     report_path = Path(report_path)
     sidecar = Path(artifact)
     if not sidecar.is_absolute():
         return report_path.parent / sidecar
-    run_dir = report_path.name.removesuffix(REPORT_SUFFIX)
-    if run_dir == report_path.name:
-        return sidecar
+    if require_run_dir:
+        run_dir = report_path.name.partition(REPORT_SUFFIX)[0]
+    else:
+        run_dir = report_path.name.removesuffix(REPORT_SUFFIX)
+        if run_dir == report_path.name:
+            return sidecar
     root = next((p for p in sidecar.parents if p.name == run_dir), None)
     if root is None:
         raise ValueError(f"{sidecar} is outside the {run_dir} run directory")
     return report_path.parent / run_dir / sidecar.relative_to(root)
 
 
-def load_complex_vectors(artifact, report_path):
+def load_complex_vectors(artifact, report_path, *, require_run_dir=False):
     """-> (freq_hz ndarray, {name: complex ndarray}) from the sidecar ``artifact`` names."""
-    with sidecar_path(artifact, report_path).open() as fh:
+    with sidecar_path(artifact, report_path, require_run_dir=require_run_dir).open() as fh:
         side = json.load(fh)
     freq = np.array(side["frequency_hz"], dtype=float)
     data = {name: np.array(v["real"], dtype=float) + 1j * np.array(v["imag"], dtype=float)

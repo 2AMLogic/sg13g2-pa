@@ -166,10 +166,7 @@ def test_the_sidecar_reader_is_the_shared_one():
     assert mpr.load_complex_vectors is complex_vectors.load_complex_vectors
 
 
-def test_ac_draws_reads_the_archives_copy_and_agrees_with_a_direct_path(tmp_path):
-    """Relocated archive, with the submit host having re-run the same run id since:
-    the draws come from the archive's own sidecars, and equal what the same
-    report gives when every sidecar is named by its path in the checkout."""
+def test_ac_draws_requires_an_archive_path_even_after_a_report_is_renamed(tmp_path):
     original = tmp_path / "submit-host"
     rep = _ac_report(original / "mc_ac_mismatch", "hbt_typ_mismatch", [17., 16.], [-1.5, -2.])
     _write(original / "mc_ac_mismatch.report.json", rep)
@@ -180,13 +177,16 @@ def test_ac_draws_reads_the_archives_copy_and_agrees_with_a_direct_path(tmp_path
     draws = mpr.ac_draws(mpr.load_run(path), path)
     assert [(round(a, 6), round(b, 6)) for a, b in draws] == [(17.0, -1.5), (16.0, -2.0)]
 
-    direct_rep = json.loads(json.dumps(rep))
-    for c in direct_rep["corners"]:
-        side = Path(c["artifacts"]["complex_vectors"])
-        c["artifacts"]["complex_vectors"] = str(checkout / side.relative_to(original))
-    direct = checkout / "direct.json"
-    _write(direct, direct_rep)
-    assert mpr.ac_draws(mpr.load_run(direct), direct) == draws
+    renamed = path.rename(checkout / "report.json")
+    with pytest.raises(ValueError, match=r"outside the report\.json run directory"):
+        mpr.ac_draws(mpr.load_run(renamed), renamed)
+
+    # A report-relative reference still identifies the archived draw after a rename.
+    for corner in rep["corners"]:
+        artifacts = corner["artifacts"]
+        artifacts["complex_vectors"] = str(Path(artifacts["complex_vectors"]).relative_to(original))
+    _write(renamed, rep)
+    assert mpr.ac_draws(mpr.load_run(renamed), renamed) == draws
 
 
 def test_the_pilot_and_the_ac_record_reduce_a_sidecar_to_the_same_figures(tmp_path):
