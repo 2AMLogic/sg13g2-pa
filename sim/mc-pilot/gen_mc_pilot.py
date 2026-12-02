@@ -79,14 +79,13 @@ SECTIONS = {
     "mismatch": ("hbt_typ_mismatch", "mismatch"),
 }
 
-# The collector-current vectors of X1's HBTs: the output array devices
-# (XQ1..XQ<n>, identically biased) and the diode-connected mirror reference
-# (XQref, a different operating point). <n> is the DUT netlist's, read through
-# gen_dut_benches.output_array() -- the count the psat record divides by -- so a
-# resized array resizes these measurements instead of leaving them stale.
+# ic1, ic2, ... measure the output devices in DUT netlist order. The
+# diode-connected mirror reference (XQref) has a different operating point.
 # ngspice needs the device-type prefix (`q.`) on a hierarchical device vector;
 # without it the vector does not resolve (probed for this issue, ngspice-47).
-OUTPUT_DEVICES = [f"xq{i}" for i in range(1, gdb.output_array()[0] + 1)]
+OUTPUT_DEVICES = gdb.output_array_devices()[0]
+if len(OUTPUT_DEVICES) < 2:
+    raise ValueError("Monte Carlo pilot requires at least two output devices for ic_diff_12")
 REFERENCE_DEVICE = "xqref"
 
 
@@ -205,12 +204,11 @@ def probe_scale_request():
 
 
 def probe_instances_request():
-    """`instances: {include: [x1.xq1]}`: the requested perturbation is 'gate
-    per-instance mismatch to X1's first output device only' (its agauss stays,
+    """Gate per-instance mismatch to X1's first output device only (its agauss stays,
     every other instance's is shadowed off); expected effect at the pinned
     0.9.0 client is the same two-family refusal (the sg13g2 `mm_ok` gate is
     2AMLogic/klayout-tools#5487, completed upstream after the 0.9.0 pin)."""
-    return _probe_request({"instances": {"include": ["x1.xq1"]}})
+    return _probe_request({"instances": {"include": [f"x1.{OUTPUT_DEVICES[0]}"]}})
 
 
 def outputs():

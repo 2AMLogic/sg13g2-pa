@@ -167,30 +167,38 @@ def test_the_model_file_digest_is_the_shared_one():
 
 
 def test_output_devices_are_the_dut_netlists_output_array():
-    """`XQ1..XQn` is read from the DUT netlist through
-    `gen_dut_benches.output_array()`, the count the psat record divides by -- not
-    a retyped fourteen that a resized array would leave behind."""
+    """The pilot and the psat record use the same DUT array size."""
     import gen_dut_benches as gdb
     n_devices, _nx = gdb.output_array()
-    assert mpr.gmp.OUTPUT_DEVICES == [f"xq{i}" for i in range(1, n_devices + 1)]
-    assert mpr.N_OUTPUT_DEVICES == n_devices
+    assert len(mpr.gmp.OUTPUT_DEVICES) == mpr.N_OUTPUT_DEVICES == n_devices
+
+
+def _pilot_with_devices(monkeypatch, tmp_path, names):
+    dut = tmp_path / "sg13g2-pa.spice"
+    dut.write_text(".subckt sg13g2-pa RFIN RFOUT VCC GND\n"
+                   "XQref VREF VREF GND GND npn13G2 Nx=10\n"
+                   + "".join(f"{name} COLL VB GND GND npn13G2 Nx=10\n" for name in names)
+                   + ".ends\n")
+    monkeypatch.setattr(mpr.gmp.gdb, "NETLIST", dut)
+    return load_script("_gen_mc_pilot_resized", "sim/mc-pilot/gen_mc_pilot.py")
 
 
 def test_a_resized_output_array_resizes_the_pilot_benches_and_the_record(
         monkeypatch, tmp_path, capsys):
-    """The array size is read, never retyped, on both sides of the bench.
-
-    Feed the generator a three-device DUT (the netlist read is the one seam,
-    `gdb.output_array()`): the op request's measurements, the deck header, the
-    record's per-device loops and its prose must all say three, or `--check`
-    stays green against a stale device list while the record keeps summing
-    fourteen currents."""
-    import gen_dut_benches as gdb
-    monkeypatch.setattr(gdb, "output_array", lambda text=None: (3, 10))
-    resized = load_script("_gen_mc_pilot_resized", "sim/mc-pilot/gen_mc_pilot.py")
-    assert resized.OUTPUT_DEVICES == ["xq1", "xq2", "xq3"]
-    assert [m["name"] for m in resized.dc_measurements()] == [
-        "ic1", "ic2", "ic3", "ic_total", "ic_diff_12", "ic_ref", "icc_vcc"]
+    """All four DC requests must measure the surviving instances in netlist order."""
+    resized = _pilot_with_devices(monkeypatch, tmp_path, ["XQ2", "XQ4", "XQ14"])
+    assert resized.OUTPUT_DEVICES == ["xq2", "xq4", "xq14"]
+    probe = resized.probe_instances_request()
+    assert probe["monte_carlo"]["instances"]["include"] == ["x1.xq2"]
+    vectors = [f"@q.x1.{dev}.qnpn13g2[ic]" for dev in ("xq2", "xq4", "xq14")]
+    for request in (resized.dc_request("stat"), resized.dc_request("mismatch"),
+                    resized.probe_scale_request(), probe):
+        measurements = {m["name"]: m["expr"] for m in request["measurements"]}
+        assert list(measurements) == [
+            "ic1", "ic2", "ic3", "ic_total", "ic_diff_12", "ic_ref", "icc_vcc"]
+        assert [measurements[key] for key in ("ic1", "ic2", "ic3")] == vectors
+        assert measurements["ic_total"] == " + ".join(vectors)
+        assert measurements["ic_diff_12"] == "ic1 - ic2"
     deck = resized.dc_deck()
     assert "One draw's 3 output currents" in deck
     assert "never divided by 3, which would erase" in deck
@@ -213,6 +221,11 @@ def test_a_resized_output_array_resizes_the_pilot_benches_and_the_record(
     out = json.loads(side.read_text())["dc_mismatch"]
     assert set(out["per_device"]) == {"ic1", "ic2", "ic3"}
     assert out["per_draw_device_spread"]["mean"] == pytest.approx(1.0e-4)
+
+
+def test_one_output_device_cannot_supply_the_pilot_pair(monkeypatch, tmp_path):
+    with pytest.raises(ValueError, match="at least two output devices"):
+        _pilot_with_devices(monkeypatch, tmp_path, ["XQ1"]).outputs()
 
 
 def test_section_names_come_from_the_generator_at_render_time(tmp_path, capsys, monkeypatch):
