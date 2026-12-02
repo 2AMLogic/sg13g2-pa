@@ -8,6 +8,8 @@ and the negative control's contract: a control that fails is the demonstration,
 a control that passes is broken. The measured values used are the committed
 run's (records/20261114-205927-00b692a.md), so the fixtures are real shapes.
 """
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -82,19 +84,19 @@ def _report(values, corner_status="pass", tmp_path=None):
     }
 
 
-def _render(tmp_path, report, mode="normal"):
+def _render(tmp_path, report=None, mode="normal"):
     """Run the recorder over a synthetic report; return (exit, record text)."""
-    out = tmp_path / ("out_" + mode)
+    out = tmp_path / ("out_empty" if report is None else "out_" + mode)
     out.mkdir(exist_ok=True)
     case = "thermal" if mode == "normal" else "thermal_neg"
-    (out / f"{case}.report.json").write_text(json.dumps(report))
+    if report is not None:
+        (out / f"{case}.report.json").write_text(json.dumps(report))
     prov = tmp_path / "prov.json"
     prov.write_text(json.dumps({
         "pinned_release_tag": "v0.3.0",
         "installed_release_raw": "0.3.0",
         "identity_route": "tarball-marker",
     }))
-    import io, contextlib
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         rc = RECORDER.main(["thermal_record.py", RECORD_ID, "00b692a", "0",
@@ -118,6 +120,37 @@ def test_pass_record_states_verdict_errors_and_tolerances(tmp_path):
     # diagnostics are read from the run's own log
     assert "The temperature limiting function received NaN." in md
     assert "--tolerate-recovered-gmin" in md
+
+
+def test_record_tracks_bench_constants(tmp_path, monkeypatch):
+    gb = RECORDER.gb
+    monkeypatch.setattr(gb, "PROCESS", "hbt_slow")
+    monkeypatch.setattr(gb, "TEMPERATURE_C", 85)
+    monkeypatch.setattr(gb, "TOL_INJ_REL", 2e-4)
+    monkeypatch.setattr(gb, "TOL_BIAS_REL", 3e-3)
+    monkeypatch.setattr(gb, "TOL_4T_ABS_V", 2.5e-6)
+    monkeypatch.setattr(gb, "NX_INJ", (1, 2, 4))
+    monkeypatch.setattr(gb, "I_INJ_A", (10e-3,))
+    monkeypatch.setattr(gb, "R_SHUNT_OHM", 2e9)
+
+    rc, normal = _render(tmp_path, _report(MEASURED, tmp_path=tmp_path))
+    assert rc == 0
+    rc, neg = _render(tmp_path, _report(NEG_MEASURED, "fail", tmp_path), mode="neg")
+    assert rc == 0
+    for md in (normal, neg):
+        assert "one corner (`hbt_slow`,\n85 C" in md
+        assert "Single corner `hbt_slow` at 85 C" in md
+        assert "Corner: `hbt_slow/novdd/85C`" in md
+        assert "| rel 0.02 % |" in md
+        assert "Rt t 0 R = 2e9" in md
+    assert "| rel 0.3 % |" in normal and "| abs 2.5e-06 V |" in normal
+    assert "0.3 % rather than 0.02 %" in normal and "abs 2.5 uV" in normal
+    assert "3 Nx (1, 2, 4) x 1 power\n  (10 mW)" in normal
+    assert "3 Nx x 1 power)" in neg and "I * 2e9" in neg
+    prose = " ".join(normal.split())
+    assert "1.63e-06 at Nx=4, 3.04e-06 at Nx=2, 5.68e-06 at Nx=1" in prose
+    assert "The 0.02 % injection tolerance" in prose
+    assert "margins ~100x and ~70x and ~40x" in prose
 
 
 def test_the_analytic_column_is_rth_not_a_retyped_constant(tmp_path):
@@ -166,19 +199,9 @@ def test_negative_control_that_passes_is_broken(tmp_path):
 
 
 def test_missing_report_fails_closed(tmp_path):
-    out = tmp_path / "out_empty"
-    out.mkdir()
-    prov = tmp_path / "prov.json"
-    prov.write_text(json.dumps({"pinned_release_tag": "v0.3.0",
-                                "installed_release_raw": "0.3.0",
-                                "identity_route": "tarball-marker"}))
-    import io, contextlib
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        rc = RECORDER.main(["thermal_record.py", RECORD_ID, "00b692a", "0",
-                            "klt 0.9.0", str(prov), str(out), "normal"])
+    rc, md = _render(tmp_path)
     assert rc == 1
-    assert "No usable report" in buf.getvalue()
+    assert "No usable report" in md
 
 
 def test_request_limits_track_the_generator():
