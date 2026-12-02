@@ -11,11 +11,15 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import finding_trackers as ft
 import gen_dut_benches as gdb  # noqa: E402
 import sparams as sp  # noqa: E402
+import spec_rows as sr
 from complex_vectors import load_complex_vectors  # noqa: E402
+from finding_trackers import line_md, units_md
 from provenance import commit_line  # noqa: E402
 from pvt_cells import cell_md, cell_of, rung  # noqa: E402
+
 # Every bench fact this record restates -- the nominal cell, the port impedances and the
 # S-parameter reference -- lives once in gen_dut_benches.py, which generates both AC
 # decks; the swept band is read back from the data. Nothing below is a retyped bench
@@ -37,6 +41,10 @@ def _fmt(x, n=2):
     return f"{x:.{n}f}"
 
 
+def _band_summary(freq):
+    return f"{len(freq)} points, {freq[0] / 1e6:g}-{freq[-1] / 1e6:g} MHz"
+
+
 def _port_z():
     """The port impedances as the record states them, from the deck generator.
 
@@ -52,14 +60,11 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
     """The PVT-matrix record (issue #173): one row per declared cell, graded
     against the RATIFIED rows, labelled provisional while the Supply row is
     DRAFT. Full per-frequency sweeps stay in the klt artifacts."""
-    import spec_rows as sr
-    import finding_trackers as ft
-    from finding_trackers import line_md, units_md
     rows, failures = [], []
     for c in rep["corners"]:
         cell = cell_of(c)
         if c.get("status") != "pass":
-            failures.append((cell, c.get("corner_id", "?"), c.get("status"), None))
+            failures.append((cell, c.get("corner_id", "?"), c.get("status")))
             continue
         freq, d = load_complex_vectors(c["artifacts"]["complex_vectors"], report_path)
         s = sp.s_from_nodes(d)
@@ -74,8 +79,7 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
     # disagree.
     gain_rungs, s11_rungs, mu_rungs = [], [], []
     bench_dir = "ac-gain" if kind == "gain" else "ac-stability"
-    w(f"# {'ac-gain' if kind == 'gain' else 'ac-stability'} record {rid} -- PVT matrix, "
-      f"{len(rep['corners'])} cells")
+    w(f"# {bench_dir} record {rid} -- PVT matrix, {len(rep['corners'])} cells")
     w("")
     w(f"**PROVISIONAL: Supply row DRAFT.** The {gdb.VCC_NOM_V:g} V nominal the "
       f"{gdb.PVT_VCC_V[0]:g}/{gdb.VCC_NOM_V:g}/{gdb.PVT_VCC_V[2]:g} V supply points hang "
@@ -108,7 +112,8 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
     w(f"- klt {klt_v}; {ng_v}; PDK per `sim/pdk.json`.")
     w("")
     if kind == "gain":
-        w("## Per-cell band results (11 points, 2400-2483.5 MHz)")
+        band = f" ({_band_summary(rows[0]['freq'])})" if rows else ""
+        w(f"## Per-cell band results{band}")
         w("")
         w("| Cell | min S21 dB | worst S11 dB | Power gain | S11 |")
         w("|---|---|---|---|---|")
@@ -137,7 +142,8 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
         w(f"## Per-cell stability, {rows[0]['freq'][0] / 1e6:.0f} MHz - "
           f"{rows[0]['freq'][-1] / 1e9:.0f} GHz" if rows else "## Per-cell stability")
         w("")
-        w("| Cell | min mu | at GHz | min k | max \\|delta\\| | max \\|S11\\| | max \\|S22\\| | mu > 1 |")
+        mu_rule = f"mu > {sr.MU_MIN:g}"
+        w(f"| Cell | min mu | at GHz | min k | max \\|delta\\| | max \\|S11\\| | max \\|S22\\| | {mu_rule} |")
         w("|---|---|---|---|---|---|---|---|")
         for r in rows:
             st, freq = r["st"], r["freq"]
@@ -150,7 +156,7 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
               f"| {st['max_abs_s11']:.4f} | {st['max_abs_s22']:.4f} "
               f"| {rg} |")
         w("")
-        w("mu > 1 (Edwards-Sinsky) is the pass metric at every point; k and |delta| are "
+        w(f"{mu_rule} (Edwards-Sinsky) is the pass metric at every point; k and |delta| are "
           "reported, not graded (k is ill-conditioned on low-S12 topologies). The spec's "
           "Fallback column for this row is \"same\" -- there is no relaxed rung. The "
           "spec binds the worst cell as the figure.")
@@ -162,7 +168,7 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
     if failures:
         w("## Cells with figures withheld")
         w("")
-        for cell, cid, status, _tracker in failures:
+        for cell, cid, status in failures:
             w(f"- {cell_md(cell)} (`{cid}`): klt status `{status}`, grade withheld.")
         w("")
     w("## Findings and their trackers")
@@ -174,11 +180,11 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
         fl = [line_md("Input match (S11)", s11_rungs, ft.STABILITY_AND_MATCH),
               line_md("Power gain", gain_rungs, None)]
     else:
-        fl = [line_md("Stability (mu > 1)", mu_rungs, ft.STABILITY_AND_MATCH,
+        fl = [line_md(f"Stability ({mu_rule})", mu_rungs, ft.STABILITY_AND_MATCH,
                       rung="the rung")]
-    error_counts = Counter((status, tracker) for _cell, _cid, status, tracker in failures)
-    for (status, tracker), count in error_counts.items():
-        fl.append(units_md(count, "cell", f"with grade withheld (klt status `{status}`)", tracker))
+    error_counts = Counter(status for _cell, _cid, status in failures)
+    for status, count in error_counts.items():
+        fl.append(units_md(count, "cell", f"with grade withheld (klt status `{status}`)", None))
     fl = [ln for ln in fl if ln]
     if not fl:
         fl = ["- No verdict falls below its rung and every cell was graded."]
@@ -230,7 +236,7 @@ def main(argv):
     w(f"- klt {klt_v}; {ng_v}; PDK per `sim/pdk.json`.")
     w("")
     if kind == "gain":
-        w(f"## Band results ({len(freq)} points, {freq[0] / 1e6:g}-{freq[-1] / 1e6:g} MHz)")
+        w(f"## Band results ({_band_summary(freq)})")
         w("")
         w("| f (MHz) | S21 (dB) | S11 (dB) | S22 (dB) |")
         w("|---|---|---|---|")
@@ -239,8 +245,8 @@ def main(argv):
               f"{_fmt(sp.db20(s['s22'][i]))} |")
         w("")
         w(f"Transducer gain = |S21|^2 with {gdb.RS_OHM:g} ohm source and {gdb.RL_OHM:g} ohm "
-          "load. Spec targets "
-          "(power gain > 15 dB, S11 < -10 dB) are reported against, not asserted: "
+          f"load. Spec targets (power gain > {sr.GAIN_TARGET_DB:g} dB, S11 < {sr.S11_TARGET_DB:g} dB) "
+          "are reported against, not asserted: "
           f"min S21 over band {_fmt(float(np.min(sp.db20(s['s21']))))} dB, "
           f"worst S11 {_fmt(float(np.max(sp.db20(s['s11']))))} dB.")
         w("The network is not matched -- the DUT's `Cin`/`Cblock`/`Lchoke` are placeholder parts "
@@ -251,14 +257,17 @@ def main(argv):
         w("")
         imin = int(np.argmin(st["mu"]))
         w(f"- min mu = {st['mu'][imin]:.4f} at {freq[imin] / 1e9:.4g} GHz "
-          f"(Edwards-Sinsky; the pass metric is mu > 1)")
+          f"(Edwards-Sinsky; the pass metric is mu > {sr.MU_MIN:g})")
         w(f"- min mu' = {float(np.min(st['mu_prime'])):.4f}")
         w(f"- min k = {float(np.min(st['k'])):.4g} (reported, not graded), "
           f"max |delta| = {float(np.max(st['abs_delta'])):.4g}")
         w(f"- negative-resistance check: max |S11| = {st['max_abs_s11']:.4f}, "
           f"max |S22| = {st['max_abs_s22']:.4f} (both must be < 1)")
         w(f"- points per decade: {len(freq) / np.log10(freq[-1] / freq[0]):.1f} (spec: >= 40)")
-        verdict = "mu > 1 at every point" if float(np.min(st["mu"])) > 1 else "mu <= 1 at one or more points"
+        if st["mu"][imin] > sr.MU_MIN:
+            verdict = f"mu > {sr.MU_MIN:g} at every point"
+        else:
+            verdict = f"mu <= {sr.MU_MIN:g} at one or more points"
         w(f"- observation (this cell only): {verdict}.")
         w("")
         w("| f (GHz) | mu | k | abs(delta) | S21 (dB) |")
