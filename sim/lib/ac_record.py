@@ -13,6 +13,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_dut_benches as gdb  # noqa: E402
 import sparams as sp  # noqa: E402
+from complex_vectors import load_complex_vectors  # noqa: E402
 from provenance import commit_line  # noqa: E402
 from pvt_cells import cell_md, cell_of, rung  # noqa: E402
 # Every bench fact this record restates -- the nominal cell, the port impedances and the
@@ -23,6 +24,9 @@ from pvt_cells import cell_md, cell_of, rung  # noqa: E402
 # The same rule covers the record's own provenance bullet: its commit half is
 # provenance.commit_line, the one place every sim/ renderer gets it from -- never
 # retyped here, so every record states its provenance identically.
+# And its sidecar: the complex_vectors.json lookup and decoding is
+# complex_vectors.load_complex_vectors, shared with the Monte Carlo pilot's AC
+# draw loop, so an archived report replays from a checkout through both.
 
 SPEC = "spec/target-spec.md (RATIFIED rows: Power gain, Input match, Stability small-signal)"
 
@@ -44,17 +48,7 @@ def _port_z():
     return f"{gdb.RS_OHM:g} ohm source, {gdb.RL_OHM:g} ohm load"
 
 
-def _load_complex_vectors(path):
-    """-> (freq_hz ndarray, {name: complex ndarray}) from klt's complex_vectors.json sidecar."""
-    with open(path) as fh:
-        side = json.load(fh)
-    freq = np.array(side["frequency_hz"], dtype=float)
-    data = {name: np.array(v["real"], dtype=float) + 1j * np.array(v["imag"], dtype=float)
-            for name, v in side["data"].items()}
-    return freq, data
-
-
-def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep):
+def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
     """The PVT-matrix record (issue #173): one row per declared cell, graded
     against the RATIFIED rows, labelled provisional while the Supply row is
     DRAFT. Full per-frequency sweeps stay in the klt artifacts."""
@@ -67,7 +61,7 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep):
         if c.get("status") != "pass":
             failures.append((cell, c.get("corner_id", "?"), c.get("status"), None))
             continue
-        freq, d = _load_complex_vectors(c["artifacts"]["complex_vectors"])
+        freq, d = load_complex_vectors(c["artifacts"]["complex_vectors"], report_path)
         s = sp.s_from_nodes(d)
         st = sp.stability(s)
         rows.append({"cell": cell, "freq": freq, "s": s, "st": st,
@@ -203,12 +197,12 @@ def main(argv):
     kind, rid, git_sha, dirty, klt_v, ng_v, report_path = argv[1:8]
     rep = json.load(open(report_path))
     if len(rep.get("corners", [])) != 1:
-        return _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep)
+        return _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path)
     corner = rep["corners"][0]
     if corner.get("status") != "pass":
         print(f"ac_record.py: corner status {corner.get('status')!r}", file=sys.stderr)
         return 1
-    freq, d = _load_complex_vectors(corner["artifacts"]["complex_vectors"])
+    freq, d = load_complex_vectors(corner["artifacts"]["complex_vectors"], report_path)
     s = sp.s_from_nodes(d)
     st = sp.stability(s)
     out = []

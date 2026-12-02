@@ -37,6 +37,7 @@ import gen_mc_pilot as gmp  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 import gen_dut_benches as gdb  # noqa: E402
 import sparams as sp  # noqa: E402
+from complex_vectors import load_complex_vectors  # noqa: E402
 from provenance import commit_line  # noqa: E402
 
 RUNS = (
@@ -137,7 +138,11 @@ def dc_draws(report):
 
 
 def ac_draws(report, report_path):
-    """[(min_s21_db, worst_s11_db)] per completed draw, from X1's port vectors."""
+    """[(min_s21_db, worst_s11_db)] per completed draw, from X1's port vectors.
+
+    The sidecar is read through the shared ``complex_vectors`` reader, which
+    re-roots klt's submit-host path at the archive's own copy beside the report
+    and keeps the shard job and corner directories (issue #265)."""
     out = []
     for corner in report.get("corners", []):
         if corner.get("status") != "pass":
@@ -145,19 +150,7 @@ def ac_draws(report, report_path):
         art = (corner.get("artifacts") or {}).get("complex_vectors")
         if not art:
             continue
-        # klt records absolute submit-host paths. The archive keeps the subtree
-        # named after the report, including the shard job and corner directories.
-        sidecar = Path(art)
-        if sidecar.is_absolute():
-            run_dir = report_path.name.split(".report.json")[0]
-            root = next((p for p in sidecar.parents if p.name == run_dir), None)
-            if root is None:
-                raise ValueError(f"{sidecar} is outside the {run_dir} run directory")
-            sidecar = Path(run_dir) / sidecar.relative_to(root)
-        with (report_path.parent / sidecar).open() as fh:
-            side = json.load(fh)
-        d = {k: np.array(v["real"], dtype=float) + 1j * np.array(v["imag"], dtype=float)
-             for k, v in side["data"].items()}
+        _, d = load_complex_vectors(art, report_path, require_run_dir=True)
         s = sp.s_from_nodes(d)  # the forward-driven copy X1: s21/s11
         out.append((float(np.min(sp.db20(s["s21"]))), float(np.max(sp.db20(s["s11"])))))
     return out
