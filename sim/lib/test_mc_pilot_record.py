@@ -18,7 +18,6 @@ device's vector, or that swapped the two sections' roles produces a different
 number rather than the same one. No simulator or PDK is needed.
 """
 import contextlib
-import importlib.util
 import io
 import json
 import os
@@ -29,32 +28,23 @@ import sys
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
+from script_loader import load_script  # noqa: E402
 
-def _load_mc_pilot_record():
-    spec = importlib.util.spec_from_file_location(
-        "mc_pilot_record", os.path.join(REPO, "sim", "mc-pilot", "mc_pilot_record.py"))
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules["mc_pilot_record"] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-mpr = _load_mc_pilot_record()
+mpr = load_script("mc_pilot_record", "sim/mc-pilot/mc_pilot_record.py")
 
 
 def _dc_report(section, per_draw_offsets, pair_delta):
-    """A synthetic op report: 14 devices, each draw moving each device by its
-    own offset (mismatch) or by one shared offset (process); `pair_delta` is an
-    extra systematic difference between ic1 and ic2 so a swapped or averaged
-    reduction is detectable."""
+    """A synthetic op report with as many output devices as each offset list
+    has, each draw moving each device by its own offset (mismatch) or by one
+    shared offset (process); `pair_delta` is an extra systematic difference
+    between ic1 and ic2 so a swapped or averaged reduction is detectable."""
     corners = []
     for k, offs in enumerate(per_draw_offsets):
         vals = {}
-        for i in range(1, 15):
-            vals[f"ic{i}"] = 1.0e-3 + offs[i - 1] + (pair_delta if i == 1 else 0.0)
+        for i, offset in enumerate(offs, start=1):
+            vals[f"ic{i}"] = 1.0e-3 + offset + (pair_delta if i == 1 else 0.0)
         vals["ic_total"] = sum(v for key, v in vals.items() if key.startswith("ic"))
         vals["ic_diff_12"] = vals["ic1"] - vals["ic2"]
         vals["ic_ref"] = 0.5e-3 + 0.01e-3 * k
@@ -164,6 +154,105 @@ def test_the_sidecar_reader_is_the_shared_one():
     """Not a private copy: the reader the ac-gain / ac-stability records use."""
     import complex_vectors
     assert mpr.load_complex_vectors is complex_vectors.load_complex_vectors
+
+
+def test_the_model_file_digest_is_the_shared_one():
+    """Not a private copy: the sha256 every other renderer's inventory uses."""
+    import provenance
+    assert mpr.sha is provenance.sha
+    assert not hasattr(mpr, "_sha256")
+
+
+# --- the bench facts are the generator's (issue #276) -----------------------
+
+
+def test_output_devices_are_the_dut_netlists_output_array():
+    """The pilot and the psat record use the same DUT array size."""
+    import gen_dut_benches as gdb
+    n_devices, _nx = gdb.output_array()
+    assert len(mpr.gmp.OUTPUT_DEVICES) == mpr.N_OUTPUT_DEVICES == n_devices
+
+
+def _pilot_with_devices(monkeypatch, tmp_path, names):
+    dut = tmp_path / "sg13g2-pa.spice"
+    dut.write_text(".subckt sg13g2-pa RFIN RFOUT VCC GND\n"
+                   "XQref VREF VREF GND GND npn13G2 Nx=10\n"
+                   + "".join(f"{name} COLL VB GND GND npn13G2 Nx=10\n" for name in names)
+                   + ".ends\n")
+    monkeypatch.setattr(mpr.gmp.gdb, "NETLIST", dut)
+    return load_script("_gen_mc_pilot_resized", "sim/mc-pilot/gen_mc_pilot.py")
+
+
+def test_a_resized_output_array_resizes_the_pilot_benches_and_the_record(
+        monkeypatch, tmp_path, capsys):
+    """All four DC requests must measure the surviving instances in netlist order."""
+    resized = _pilot_with_devices(monkeypatch, tmp_path, ["XQ2", "XQ4", "XQ14"])
+    assert resized.OUTPUT_DEVICES == ["xq2", "xq4", "xq14"]
+    probe = resized.probe_instances_request()
+    assert probe["monte_carlo"]["instances"]["include"] == ["x1.xq2"]
+    vectors = [f"@q.x1.{dev}.qnpn13g2[ic]" for dev in ("xq2", "xq4", "xq14")]
+    for request in (resized.dc_request("stat"), resized.dc_request("mismatch"),
+                    resized.probe_scale_request(), probe):
+        measurements = {m["name"]: m["expr"] for m in request["measurements"]}
+        assert list(measurements) == [
+            "ic1", "ic2", "ic3", "ic_total", "ic_diff_12", "ic_ref", "icc_vcc"]
+        assert [measurements[key] for key in ("ic1", "ic2", "ic3")] == vectors
+        assert measurements["ic_total"] == " + ".join(vectors)
+        assert measurements["ic_diff_12"] == "ic1 - ic2"
+    deck = resized.dc_deck()
+    assert "One draw's 3 output currents" in deck
+    assert "never divided by 3, which would erase" in deck
+    # The record imports gen_mc_pilot by name: hand it the resized generator.
+    monkeypatch.setitem(sys.modules, "gen_mc_pilot", resized)
+    record = load_script("_mc_pilot_record_resized", "sim/mc-pilot/mc_pilot_record.py")
+    assert record.N_OUTPUT_DEVICES == 3
+    path = _write(tmp_path / "op.json",
+                  _dc_report("hbt_typ_mismatch", [[0.0, 1.0e-4, 0.0]] * 2, 0.0))
+    side = tmp_path / "rec.json"
+    rc = record.main(["mc_pilot_record.py", "rid", "deadbee", "0", "klt 0.9.0", "ngspice-47",
+                      "--models-dir", str(tmp_path), "--json-out", str(side),
+                      "--run", f"dc_mismatch={path}"])
+    assert rc == 0
+    text = capsys.readouterr().out
+    assert "sum of the 3 device currents, never the supply current divided by 3" in text
+    assert "spread across the 3 identically biased output devices" in text
+    assert "Only the 4 HBTs are PDK devices" in text
+    assert "spread across the 14" not in text and "divided by 14" not in text
+    out = json.loads(side.read_text())["dc_mismatch"]
+    assert set(out["per_device"]) == {"ic1", "ic2", "ic3"}
+    assert out["per_draw_device_spread"]["mean"] == pytest.approx(1.0e-4)
+
+
+def test_one_output_device_cannot_supply_the_pilot_pair(monkeypatch, tmp_path):
+    with pytest.raises(ValueError, match="at least two output devices"):
+        _pilot_with_devices(monkeypatch, tmp_path, ["XQ1"]).outputs()
+
+
+def test_section_names_come_from_the_generator_at_render_time(tmp_path, capsys, monkeypatch):
+    """The record never retypes a cornerHBT.lib section name: rename one in
+    `gen_mc_pilot.SECTIONS` and every place the record names it follows -- the
+    conditions bullet, the runs table, the DC headings and the AC lines."""
+    monkeypatch.setattr(mpr.gmp, "SECTIONS", {
+        "stat": ("hbt_typ_stat_renamed", "process"),
+        "mismatch": ("hbt_typ_mismatch_renamed", "mismatch"),
+    })
+    rc = mpr.main(["mc_pilot_record.py", "rid", "deadbee", "0", "klt 0.9.0", "ngspice-47",
+                   "--models-dir", str(tmp_path), "--json-out", str(tmp_path / "j.json")])
+    assert rc == 0
+    text = capsys.readouterr().out
+    assert ("- Sections run separately: `hbt_typ_stat_renamed` (process-only: "
+            "`sg13g2_hbt_stat.lib` global gauss() multipliers, one draw common to every "
+            "instance) and `hbt_typ_mismatch_renamed` (`sg13g2_hbt_mod_mismatch.lib`: "
+            "per-instance `qarea=agauss(1, 0.1, mm_ok ? 1 : 0)`, `mm_ok=1` at default)") in text
+    # (runs-table "what varies", the DC headings' and AC lines' label)
+    for name, (what_section, what) in (
+            ("hbt_typ_stat_renamed", ("process-only section", "process-only")),
+            ("hbt_typ_mismatch_renamed", ("per-instance mismatch section", "per-instance"))):
+        assert f"| `{name}` ({what_section}) |" in text
+        assert f"### `{name}` ({what})" in text
+        assert f"- `{name}` ({what}): no completed draws." in text
+    assert "`hbt_typ_stat`" not in text and "`hbt_typ_mismatch`" not in text
+    assert {section for _, _, section, _ in mpr.RUNS} == {"stat", "mismatch"}
 
 
 def test_ac_draws_requires_an_archive_path_even_after_a_report_is_renamed(tmp_path):
