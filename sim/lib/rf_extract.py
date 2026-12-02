@@ -81,6 +81,14 @@ def resample_uniform(t, y, dt, t0, n_samples):
     return np.interp(grid, t, y)
 
 
+def format_max_step():
+    """Describe the raw time-step limit as a fraction of the RF period T."""
+    denominator = round(1 / MAX_STEP_FRAC)
+    if denominator > 0 and 1 / denominator == MAX_STEP_FRAC:
+        return f"T/{denominator}"
+    return f"{MAX_STEP_FRAC} T"
+
+
 def _check_grid(t, f0):
     period = 1.0 / f0
     if len(t) < 2 or np.any(np.diff(t) <= 0):
@@ -89,7 +97,7 @@ def _check_grid(t, f0):
     if worst > period * MAX_STEP_FRAC * (1 + TIME_RTOL):
         raise ExtractError(
             "STEP_TOO_COARSE",
-            f"max time step {worst:.4g} s exceeds T/{round(1 / MAX_STEP_FRAC)} "
+            f"max time step {worst:.4g} s exceeds {format_max_step()} "
             f"= {period * MAX_STEP_FRAC:.4g} s",
         )
 
