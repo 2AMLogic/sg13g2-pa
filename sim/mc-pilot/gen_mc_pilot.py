@@ -79,12 +79,14 @@ SECTIONS = {
     "mismatch": ("hbt_typ_mismatch", "mismatch"),
 }
 
-# The collector-current vectors of X1's 15 HBTs: the 14 output array devices
-# (XQ1..XQ14, identically biased) and the diode-connected mirror reference
-# (XQref, a different operating point). ngspice needs the device-type prefix
-# (`q.`) on a hierarchical device vector; without it the vector does not
-# resolve (probed for this issue, ngspice-47).
-OUTPUT_DEVICES = [f"xq{i}" for i in range(1, 15)]
+# The collector-current vectors of X1's HBTs: the output array devices
+# (XQ1..XQ<n>, identically biased) and the diode-connected mirror reference
+# (XQref, a different operating point). <n> is the DUT netlist's, read through
+# gen_dut_benches.output_array() -- the count the psat record divides by -- so a
+# resized array resizes these measurements instead of leaving them stale.
+# ngspice needs the device-type prefix (`q.`) on a hierarchical device vector;
+# without it the vector does not resolve (probed for this issue, ngspice-47).
+OUTPUT_DEVICES = [f"xq{i}" for i in range(1, gdb.output_array()[0] + 1)]
 REFERENCE_DEVICE = "xqref"
 
 
@@ -95,14 +97,14 @@ def device_ic(dev):
 def dc_measurements():
     """The op request's measurements, in declared order.
 
-    Per-device currents first (the thing being measured: one draw's 14 output
-    currents stay separate, and nothing divides the array current by 14 -- that
-    would erase the per-instance mismatch). `ic_total` and `ic_diff_12` then
-    read earlier measurements' names, so klt's own Monte Carlo rollup reports
-    their mean/stddev/quantiles tool-computed. `ic_diff_12` is the same-draw
-    difference between two identically biased output devices: it carries
-    mismatch but no common movement, which is what separates the two sections'
-    effects. `icc_vcc` cross-checks the sum against the supply branch.
+    Per-device currents first (the thing being measured: one draw's per-device
+    output currents stay separate, and nothing divides the array current by the
+    device count -- that would erase the per-instance mismatch). `ic_total` and
+    `ic_diff_12` then read earlier measurements' names, so klt's own Monte
+    Carlo rollup reports their mean/stddev/quantiles tool-computed. `ic_diff_12`
+    is the same-draw difference between two identically biased output devices:
+    it carries mismatch but no common movement, which is what separates the two
+    sections' effects. `icc_vcc` cross-checks the sum against the supply branch.
     """
     meas = [{"name": f"ic{i}", "expr": device_ic(dev), "unit": "A"}
             for i, dev in enumerate(OUTPUT_DEVICES, start=1)]
@@ -116,6 +118,7 @@ def dc_measurements():
 
 def dc_deck():
     """The DC operating-point deck: the DUT verbatim, at Vcc, RF-terminated."""
+    n_devices = len(OUTPUT_DEVICES)
     h = gdb.dut_header(
         "Monte Carlo pilot: quiescent operating point, per-device collector current "
         "(simulated bench, not a result; a PILOT on a design that does not meet its rows)",
@@ -125,8 +128,8 @@ def dc_deck():
             f"both are {gdb.RL_OHM:g} ohm, the RF terminations of the other benches.",
             "Per-device quiescent Ic is read from the model's own device vectors by the",
             "request's expr measurements (@q.x1.<dev>.qnpn13g2[ic]; ngspice-47 needs the",
-            "type prefix on a hierarchical device vector). One draw's 14 output currents",
-            "stay separate; the array current is never divided by 14, which would erase",
+            f"type prefix on a hierarchical device vector). One draw's {n_devices} output currents",
+            f"stay separate; the array current is never divided by {n_devices}, which would erase",
             "the per-instance mismatch being measured.",
             "Output network: IDEAL passives (Lchoke, Cblock, Cin in the DUT); Iref, Rb and",
             "the terminations are ideal and contribute no variation.",
