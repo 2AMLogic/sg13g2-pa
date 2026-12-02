@@ -7,6 +7,14 @@ triage role. Newest first.
 
 ### 2026-12-02
 
+- **PR #270**: test: derive the bench generator guards from GENERATORS and share one sim/ walk
+- **PR #269**: refactor: share public DUT deck and AC helpers with the MC pilot
+- **PR #266**: fix(sim): share the complex-vector sidecar reader so archived AC reports replay from a checkout
+- **PR #264**: refactor: share matched transient request assembly across drive grids
+- **Issue #268** (closed): Derive test_bench_gen guards from GENERATORS and share _sim_modules across sim/lib tests
+- **Issue #267** (closed): Share public DUT deck and AC helpers between gen_dut_benches.py and gen_mc_pilot.py
+- **Issue #265** (closed): Share the complex-vector reader so archived AC reports replay from a checkout
+- **Issue #263** (closed): Build both matched transient requests with one function
 - **PR #257**: fix(sim): take the worst cell in each row's own direction in the Psat matrix summary
 - **PR #255**: fix(sim): link power-row findings to their open design iteration
 - **Issue #256** (closed): Make the worst-cell aggregation explicit in the Psat matrix summary
