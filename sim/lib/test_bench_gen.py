@@ -345,8 +345,8 @@ def test_mc_pilot_makes_no_private_access_into_the_modules_it_imports():
     alias and a `from gen_dut_benches import _x` alike, and it does not trip
     on an object's own `thing._attr`.
     """
-    with open(MC_PILOT_PY) as fh:
-        tree = ast.parse(fh.read(), MC_PILOT_PY)
+    with open(mc_pilot.__file__) as fh:
+        tree = ast.parse(fh.read(), mc_pilot.__file__)
     modules = {alias.asname or alias.name.split(".")[0]
                for node in ast.walk(tree) if isinstance(node, ast.Import)
                for alias in node.names}
