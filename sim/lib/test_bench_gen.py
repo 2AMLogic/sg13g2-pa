@@ -11,8 +11,8 @@ and for all four generators that now route through it, rather than restating
 it in a comment. Issue #239 adds the roster guard at the end: a generator that
 joins `sim/` without joining `GENERATORS` is caught by name, the way
 `test_record_provenance.py` catches an unlisted record renderer. Issue #268
-makes that roster the one list: every guard below reads `GENERATORS`, so a
-generator joins every guard by joining it.
+makes that roster the one list for generator checks. The private-access check
+uses `sim_modules()` so it also covers record renderers and shared helpers.
 
 The request-skeleton tests pin the serialised key order, because the committed
 `*.request.json` files are content-hashed evidence: a reordered dict is a
@@ -292,7 +292,7 @@ def test_the_generator_roster_names_every_module_that_imports_bench_gen():
         f"add them so every guard above covers them: {unlisted}")
 
 
-# --- the pilot shares gen_dut_benches' public helpers (issue #267) ---------
+# --- public helpers shared across simulation modules ----------------------
 
 
 def test_mc_pilot_ac_request_takes_its_sweep_and_options_from_gen_dut_benches(monkeypatch):
@@ -337,16 +337,11 @@ def test_mc_pilot_op_deck_header_names_its_own_generator_and_keeps_the_dut_sha_l
                         f"{gdb.netlist_sha256()}, inlined verbatim below.")
 
 
-def test_mc_pilot_makes_no_private_access_into_the_modules_it_imports():
-    """`gen_mc_pilot.py` reaches into imported modules by their public names only.
-
-    It used to call `gdb._header`, `gdb._dut_block` and `gdb._ac_options`. An
-    AST walk, not a substring search: it sees `gdb._x` through any import
-    alias and a `from gen_dut_benches import _x` alike, and it does not trip
-    on an object's own `thing._attr`.
-    """
-    with open(mc_pilot.__file__) as fh:
-        tree = ast.parse(fh.read(), mc_pilot.__file__)
+@pytest.mark.parametrize("src", sorted(sim_modules()))
+def test_sim_module_uses_public_names_from_its_imports(src):
+    """Check both imported module aliases and direct imports of private names."""
+    with open(os.path.join(REPO, src)) as fh:
+        tree = ast.parse(fh.read(), src)
     modules = {alias.asname or alias.name.split(".")[0]
                for node in ast.walk(tree) if isinstance(node, ast.Import)
                for alias in node.names}
@@ -359,5 +354,5 @@ def test_mc_pilot_makes_no_private_access_into_the_modules_it_imports():
             private += [f"line {node.lineno}: from {node.module} import {alias.name}"
                         for alias in node.names if alias.name.startswith("_")]
     assert not private, (
-        "gen_mc_pilot.py reaches into a private name of a module it imports; "
+        f"{src} reaches into a private name of a module it imports; "
         f"promote the helper in its owner instead: {private}")

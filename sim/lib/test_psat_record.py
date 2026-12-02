@@ -198,6 +198,14 @@ def test_the_matched_record_states_the_terminations_and_refuses_the_comparison(t
     assert "different benches, not two measurements of one quantity" in md
 
 
+def test_the_matched_record_names_the_nominal_cell_from_the_bench(tmp_path, monkeypatch):
+    monkeypatch.setattr(gdb, "PROCESS_NOM", "hbt_wcs")
+    monkeypatch.setattr(gdb, "TEMP_NOM_C", -40)
+    monkeypatch.setattr(gdb, "VCC_NOM_V", 0.7)
+    md, _doc = _render(tmp_path, "match")
+    assert "it is one cell (`hbt_wcs`, -40 C, Vcc 0.7 V)" in md
+
+
 def test_the_matched_record_states_the_chip_boundary_and_the_ideality(tmp_path):
     """AC 3 and AC 11."""
     md, _doc = _render(str(tmp_path), "match")
@@ -309,9 +317,9 @@ def test_the_bare_record_carries_the_tj_scope_statement_too(tmp_path):
 def test_a_single_job_remote_block_is_printed_unchanged():
     """The bare bench does not shard, and its record's wording must not move."""
     one = {"provider": "aws-batch-fleet", "job_id": "klt-sim-abc", "region": "us-east-1"}
-    assert PSAT._remote_md(one) is one
-    assert PSAT._remote_md("n/a") == "n/a"
-    assert PSAT._remote_md({"fleet": []}) == {"fleet": []}
+    assert PSAT.remote_md(one) is one
+    assert PSAT.remote_md("n/a") == "n/a"
+    assert PSAT.remote_md({"fleet": []}) == {"fleet": []}
 
 
 def test_a_sharded_remote_block_is_summarized_not_dumped():
@@ -324,7 +332,7 @@ def test_a_sharded_remote_block_is_summarized_not_dumped():
     }
     fleet = [dict(shard, job_id=f"klt-sim-{k:04x}", elapsed_seconds=30 + k)
              for k in range(10)]
-    out = PSAT._remote_md({"fleet": fleet})
+    out = PSAT.remote_md({"fleet": fleet})
     assert isinstance(out, str)
     assert "10 fleet shards" in out
     assert "elapsed 30-39 s" in out
@@ -571,7 +579,7 @@ def test_a_resumed_sharded_run_reports_whole_run_provenance(tmp_path):
                    "2026-11-21T12:00:05Z", "2026-11-21T12:05:05Z")
     _write_receipt(run, "psat_sweep_match", second[2],
                    "2026-11-21T12:00:10Z", None)                  # never completed
-    out = PSAT._sharded_run_md("rid", run, "psat_sweep_match", None,
+    out = PSAT._sharded_run_md("rid", run, "psat_sweep_match",
                                {"fleet": [{"job_id": second[0]}],
                                 "unlaunched_shards": 65, "resumable": True})
     assert "declares 10 shards per attempt" in out
@@ -588,7 +596,7 @@ def test_a_resumed_sharded_run_reports_whole_run_provenance(tmp_path):
 
 def test_missing_provenance_evidence_is_named_not_papered_over(tmp_path):
     run = _run_dir(tmp_path)
-    out = PSAT._sharded_run_md("rid", run, "psat_sweep_match", None,
+    out = PSAT._sharded_run_md("rid", run, "psat_sweep_match",
                                {"fleet": [{"job_id": "klt-sim-0000"}]})
     assert "declared shards per attempt unknown" in out
     assert "no submit stderr found" in out
@@ -599,7 +607,7 @@ def test_a_sharded_run_without_resumes_says_so(tmp_path):
     run = _run_dir(tmp_path, declared=3)
     _write_round_stderr(run / "psat_sweep_match.stderr", ["klt-sim-0000", "klt-sim-0001"],
                         launched=["klt-sim-0000"])
-    out = PSAT._sharded_run_md("rid", run, "psat_sweep_match", None, {"fleet": []})
+    out = PSAT._sharded_run_md("rid", run, "psat_sweep_match", {"fleet": []})
     assert "only the initial submit log is available" in out
     assert "initial: 2 submitted, 1 launch logged" in out
     assert "1 distinct launched job ID" in out
@@ -641,7 +649,7 @@ def test_the_round_local_wall_clock_uses_launch_stamps_when_submit_stamps_are_ab
               "client_launched_at": "2026-11-21T15:54:31Z",
               "client_status_terminal_at": "2026-11-21T16:00:31Z",
               "elapsed_seconds": 30}]
-    out = PSAT._remote_md({"fleet": fleet})
+    out = PSAT.remote_md({"fleet": fleet})
     assert "360 s" in out
     assert "first evidenced submit or launch" in out
     assert "round-local" in out
@@ -676,8 +684,7 @@ def test_the_committed_matched_run_provenance_matches_its_artifacts():
     rep = json.load(open(os.path.join(COMMITTED_MATCH_RUN, "psat_sweep_match.report.json")))
     remote = rep["environment"]["remote"]
     out = PSAT._sharded_run_md("20261121-003533-b2746d0-match", COMMITTED_MATCH_RUN,
-                               "psat_sweep_match",
-                               Path(REPO, "sim/psat-sweep/psat_sweep_match.request.json"), remote)
+                               "psat_sweep_match", remote)
     assert "dry-run manifest (`hosts`) declares 261 shards per attempt" in out
     assert "8 identified attempts" in out
     counts = [(293, 91), (261, 99), (261, 83), (261, 64), (261, 102), (261, 165),
@@ -691,7 +698,7 @@ def test_the_committed_matched_run_provenance_matches_its_artifacts():
     assert "55457 s" in out and "no completion timestamp for 34 receipt-backed jobs" in out
     assert "38 of 39 final-fleet entries carry `client_submitted_at`" in out
     assert "launch-to-completion" in out
-    loc = PSAT._remote_md(remote)
+    loc = PSAT.remote_md(remote)
     assert "39 fleet shards in this report's final round (round-local)" in loc
     assert "478 s" in loc
 
