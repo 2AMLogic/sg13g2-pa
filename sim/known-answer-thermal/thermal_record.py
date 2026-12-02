@@ -21,7 +21,9 @@ that passes is broken and says so). Stdlib only; run with -I.
 """
 import json
 import os
+import re
 import sys
+import textwrap
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import importlib.util  # noqa: E402
@@ -56,28 +58,31 @@ def measured_by_name(rep):
     return out
 
 
+def percent(fraction):
+    return f"{fraction * 100:g} %"
+
+
 def graded_rows(m, declared):
-    """Every graded check the request declares: (name, quantity, analytic,
-    tolerance str, kind, tol). Rows are the spec entries gen_bench grades that
-    this deck's request declares, so the negative control (which declares the
-    injections only) renders no phantom rows."""
+    """Render the checks the request declares. The negative control declares
+    only injections, so its table contains only injection rows."""
     rows = []
     for nx in gb.NX_INJ:
         for i in gb.I_INJ_A:
             name = gb.inj_name(nx, i)
             rows.append((name, "V(t) at Nx=%d, P = %g W injected" % (nx, i),
-                         i * rth(nx), "rel 0.01 %", "rel", gb.TOL_INJ_REL))
+                         i * rth(nx), "rel", gb.TOL_INJ_REL))
     rows.append(("rth_meas",
                  "V(t)/P, biased Nx=%d (Vce %g V, Vbe %g V): rth"
                  % (gb.BIAS_NX, gb.BIAS_VCE_V, gb.BIAS_VBE_V),
-                 rth(gb.BIAS_NX), "rel 0.1 %", "rel", gb.TOL_BIAS_REL))
+                 rth(gb.BIAS_NX), "rel", gb.TOL_BIAS_REL))
     rows.append(("vt4_minus_vt5",
                  "v(x4t.t) - v(t5b), 4-terminal vs 5-terminal at the same bias",
-                 0.0, "abs 1e-06 V", "abs", gb.TOL_4T_ABS_V))
+                 0.0, "abs", gb.TOL_4T_ABS_V))
     out = []
-    for name, quantity, analytic, tol_s, kind, tol in rows:
+    for name, quantity, analytic, kind, tol in rows:
         if name not in declared:
             continue
+        tol_s = f"rel {percent(tol)}" if kind == "rel" else f"abs {tol:g} V"
         m_ = m.get(name)
         if m_ is None or m_["value"] is None:
             out.append((name, quantity, analytic, None, None, tol_s, "FAIL (no measured value)"))
@@ -123,6 +128,21 @@ def log_notes(rep):
     return notes
 
 
+def shunt_notes(shunt):
+    losses = {nx: rth(nx) / (rth(nx) + gb.R_SHUNT_OHM) for nx in reversed(gb.NX_INJ)}
+    readings = ", ".join(f"{loss:.2e} at Nx={nx}" for nx, loss in losses.items())
+    # Quote approximate margins to one significant digit in ordinary decimal notation.
+    margins = [float(f"{gb.TOL_INJ_REL / loss:.1g}") for loss in losses.values()]
+    margin_text = " and ".join(f"~{margin:g}x" for margin in margins)
+    return [
+        f"- Each subckt ends with `Rt t 0 R = {shunt}`, so the node sees `rth || {shunt}`",
+        textwrap.fill(f"and every reading sits low by `-rth/{shunt}` relative ({readings}). "
+                      f"The {percent(gb.TOL_INJ_REL)} injection tolerance absorbs that systematic on",
+                      width=79, initial_indent="  ", subsequent_indent="  ", break_on_hyphens=False),
+        f"  purpose (margins {margin_text}), so passing it is by design, not luck.",
+    ]
+
+
 def main(argv):
     rid, git_sha, dirty, klt_ver, prov_path, out_dir, mode = argv[1:8]
     if mode not in CASE:
@@ -133,8 +153,8 @@ def main(argv):
     rep = load(out_dir, case)
     L = [f"# npn13G2 thermal-node {LABEL[mode]}: record {rid}", "",
          "**Simulated** (ngspice via `klt sim`), one PDK device bench: the VBIC card's",
-         "self-heating thermal node is exercised directly, at one corner (`hbt_typ`,",
-         "27 C; the card's `rth` carries no process or temperature coefficient, so one",
+         f"self-heating thermal node is exercised directly, at one corner (`{gb.PROCESS}`,",
+         f"{gb.TEMPERATURE_C} C; the card's `rth` carries no process or temperature coefficient, so one",
          "corner is the whole PVT information this check can carry). This is the",
          "known-answer check DR 0001 Q4 deferred (D-2), not a design result.", ""]
 
@@ -189,50 +209,53 @@ def main(argv):
         bias_ic = m.get("ic_bias", {}).get("value")
         bias_p = m.get("p_bias", {}).get("value")
         diff4 = m.get("vt4_minus_vt5", {}).get("value")
+        # Match the card's compact exponent spelling (e.g. 1e9).
+        shunt = re.sub(r"e\+0?", "e", f"{gb.R_SHUNT_OHM:g}")
+        power_count = len(gb.I_INJ_A)
+        powers = f"{power_count} power{'s' if power_count != 1 else ''}"
+        corner = (f"- Single corner `{gb.PROCESS}` at {gb.TEMPERATURE_C} C, "
+                  "`--backend local` (one unit; no batch\n  submit).")
         if mode == "neg":
             L += ["## Bench", "",
                   "- `thermal_neg.spice` repeats the injection cases of `thermal.spice`",
-                  "  (idle 5-terminal `npn13G2_5t`, 2 Nx x 2 powers) with `selft=0` on every",
+                  f"  (idle 5-terminal `npn13G2_5t`, {len(gb.NX_INJ)} Nx x {powers}) with `selft=0` on every",
                   "  instance: the card's `rth` collapses to 0 and only the subckt's own",
-                  "  `Rt t 0 R = 1e9` shunt remains, so each node reads `I * 1e9`. Its grading",
+                  f"  `Rt t 0 R = {shunt}` shunt remains, so each node reads `I * {shunt}`. Its grading",
                   "  reuses the positive request's limits, so a PASS here would mean the",
                   "  positive check cannot detect a dead thermal network.",
-                  "- Single corner `hbt_typ` at 27 C, `--backend local` (one unit; no batch",
-                  "  submit)."]
+                  corner]
         elif bias_ic is not None and bias_p is not None:
+            sizes = ", ".join(str(nx) for nx in gb.NX_INJ)
+            power_levels = ", ".join(f"{i * 1e3:g} mW" for i in gb.I_INJ_A)
             L += ["## Bench", "",
                   "- `thermal.spice` instantiates the 5-terminal `npn13G2_5t` subcircuit",
                   "  (ports `c b e bn t`). The injection cases hold the device idle (all",
                   "  signal terminals grounded) and drive a known constant current into",
-                  "  the thermal node, where amperes are watts, at 2 Nx (1, 4) x 2 powers",
-                  "  (1 mW, 10 mW). The biased case runs the device at its own operating",
+                  f"  the thermal node, where amperes are watts, at {len(gb.NX_INJ)} Nx ({sizes}) x {powers}",
+                  f"  ({power_levels}). The biased case runs the device at its own operating",
                   "  point (Vce %g V, Vbe %g V, Nx=%d: Ic %g A, P %g W reconstructed from"
                   % (gb.BIAS_VCE_V, gb.BIAS_VBE_V, gb.BIAS_NX, bias_ic, bias_p),
                   "  the terminal voltages and currents) and grades `V(t)/P` against",
                   "  `rth(%d)`." % gb.BIAS_NX,
-                  "- The biased row is graded at 0.1 % rather than 0.01 %: its P comes from",
+                  (f"- The biased row is graded at {percent(gb.TOL_BIAS_REL)} rather than "
+                   f"{percent(gb.TOL_INJ_REL)}: its P comes from"),
                   "  the simulation's own terminal V and I, which is not bit-identical to the",
                   "  model's internal power, so this row is a self-consistency check on the",
                   "  device-to-node power path, not a known answer in the injection sense.",
                   "- The 4-terminal case instantiates `npn13G2` (ports `c b e bn`) at the",
                   "  same bias and probes its internal thermal node hierarchically as",
                   "  `v(x4t.t)` -- the node `sim/psat-sweep/psat_record.py` reads. Agreement",
-                  "  with the 5-terminal case is graded at abs 1 uV" +
+                  f"  with the 5-terminal case is graded at abs {gb.TOL_4T_ABS_V * 1e6:g} uV" +
                   ("; measured %+.3e V, so the verdict transfers to the device instance"
                    % diff4 if diff4 is not None
                    else "") + ". If they ever disagreed beyond that, this record's verdict",
                   "  would NOT transfer to `sim/psat-sweep`.",
-                  "- Each subckt ends with `Rt t 0 R = 1e9`, so the node sees `rth || 1e9`",
-                  "  and every reading sits low by `-rth/1e9` relative (%.2e at Nx=4, %.2e"
-                  % (rth(4) / (rth(4) + gb.R_SHUNT_OHM), rth(1) / (rth(1) + gb.R_SHUNT_OHM)),
-                  "  at Nx=1). The 0.01 % injection tolerance absorbs that systematic on",
-                  "  purpose (margins ~30x and ~9x), so passing it is by design, not luck.",
+                  *shunt_notes(shunt),
                   "- Analysis `op` with graded `measurements`: `klt` grades the check itself",
                   "  and its exit code gates; no waveform post-processing and no settling",
                   "  question (an `op` solve has no transient). `cth` is therefore not",
                   "  exercised anywhere in this record.",
-                  "- Single corner `hbt_typ` at 27 C, `--backend local` (one unit; no batch",
-                  "  submit)."]
+                  corner]
         L += ["", "## Solver diagnostics (read from this run's ngspice log)", ""]
         L += log_notes(rep)
         L += ["", "## Scope of the verdict", "",
@@ -250,7 +273,7 @@ def main(argv):
           "verified against `sim/pdk.json` by `sim_require_pdk`",
           f"- `klt`: `{klt_ver}`; backend `local` (single corner)",
           f"- Engine actually used: `{engine}`",
-          "- Corner: `hbt_typ/novdd/27C`", "",
+          f"- Corner: `{gb.PROCESS}/novdd/{gb.TEMPERATURE_C}C`", "",
           "### Decks, requests and model inputs (sha256)", ""]
     hashed = [f"{case}.spice", f"{case}.request.json", "gen_bench.py"]
     for fn in hashed:
