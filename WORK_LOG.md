@@ -7,6 +7,8 @@ triage role. Newest first.
 
 ### 2026-12-02
 
+- **PR #278**: refactor(sim): single-source mc-pilot array size and section names
+- **Issue #276** (closed): Single-source mc-pilot section names, array size, sha256 helper, and test loader
 - **PR #272**: fix(sim): point AC runner headers at the DUT benches table
 - **PR #275**: fix: use mc_pilot.__file__ for the private-access test's source path
 - **Issue #271** (closed): Remove stale single-cell instructions from the AC gain and stability runners
