@@ -93,7 +93,7 @@ def stress(t, s, ex, ambient_c, ic_sense):
     return out
 
 
-def _remote_md(remote):
+def remote_md(remote):
     """The `remote` block for the record's Conditions bullet.
 
     A single-job submit is printed whole, as it always has been. A **sharded** one
@@ -229,13 +229,10 @@ def _artifact(path):
     return record if isinstance(record, dict) else {}
 
 
-def _sharded_run_md(rid, run_dir, bench, request_path, remote):
+def _sharded_run_md(rid, run_dir, bench, remote):
     """Describe the run using only the artifacts saved alongside its report."""
     run = Path(run_dir)
-    saved_request = run / f"{bench}.request.json"
-    if request_path and Path(request_path).resolve().parent == run.resolve():
-        saved_request = Path(request_path)
-    request_remote = _artifact(saved_request).get("remote")
+    request_remote = _artifact(run / f"{bench}.request.json").get("remote")
     declared = request_remote.get("hosts") if isinstance(request_remote, dict) else None
     source = "saved request (`remote.hosts`)"
     if declared is None:
@@ -440,7 +437,7 @@ def verified_dut(rep, deck, netlist):
 
 
 def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
-                  cell_order, by_cell, out_json, run_dir=None, request_path=None):
+                  cell_order, by_cell, out_json, run_dir=None):
     """The PVT-matrix record (issue #173): one reduction per cell, per-cell
     ratified-row verdicts, per-cell breakdown/window labels -- all provisional
     while the Supply row is DRAFT. ``run_dir`` (issue #194)
@@ -573,11 +570,11 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
     w(commit_line(git_sha, dirty))
     w(f"- klt {klt_v}; {ng_v}; PDK per `sim/pdk.json`.")
     w(f"- Backend: `{rep.get('environment', {}).get('backend', 'see report')}`; "
-      f"remote: `{_remote_md(rep.get('environment', {}).get('remote', 'n/a'))}`.")
+      f"remote: `{remote_md(rep.get('environment', {}).get('remote', 'n/a'))}`.")
     _remote = rep.get("environment", {}).get("remote")
     if (run_dir and isinstance(_remote, dict)
             and isinstance(_remote.get("fleet"), list)):
-        w(f"- {_sharded_run_md(rid, run_dir, bench['name'], request_path, _remote)}")
+        w(f"- {_sharded_run_md(rid, run_dir, bench['name'], _remote)}")
     w("")
     w("## Per-cell figures and ratified-row verdicts")
     w("")
@@ -788,7 +785,8 @@ def main(argv):
           "and by that same spec row a real off-chip network's loss is **not counted as the "
           "chip's**, so none is modelled here. The **Target** cell (50 ohm, *on-chip* output "
           "match) stays **unevidenced** while DR 0001 D-1 is open. **This is not a pass/fail "
-          "claim** for any row: it is one cell (`hbt_typ`, 27 C, Vcc 0.8 V), and Psat, P1dB and "
+          f"claim** for any row: it is one cell (`{gdb.PROCESS_NOM}`, {gdb.TEMP_NOM_C:g} C, "
+          f"Vcc {gdb.VCC_NOM_V:g} V), and Psat, P1dB and "
           "Peak PAE bind every PVT cell with the worst cell as the figure (T1 item 5). "
           "Topology DR 0003 is PROPOSED, Supply is DRAFT.")
     w("")
@@ -811,7 +809,7 @@ def main(argv):
     w(f"- klt {klt_v}; {ng_v}; PDK per `sim/pdk.json`; "
       "known-answer check of the extractor: `sim/known-answer/` (run before DUT records).")
     w(f"- Backend: `{rep.get('environment', {}).get('backend', 'see report')}`; "
-      f"remote job: `{_remote_md(rep.get('environment', {}).get('remote', 'n/a'))}`.")
+      f"remote job: `{remote_md(rep.get('environment', {}).get('remote', 'n/a'))}`.")
     w("")
     if net is not None:
         ll = net["loadline_cell"]
@@ -872,7 +870,7 @@ def main(argv):
         w("")
         w("**The harmonic terminations are therefore no longer the labelled ideal-50-ohm "
           "default** -- the collector sees "
-          f"{gdb._z_md(net, '2 f0')} at 2 f0 and {gdb._z_md(net, '3 f0')} at 3 f0. "
+          f"{gdb.z_md(net, '2 f0')} at 2 f0 and {gdb.z_md(net, '3 f0')} at 3 f0. "
           "`spec/target-spec.md` (\"Harmonic terminations\") permits a bench to change them "
           "provided it says so, and then binds the record: **P_out and PAE under different "
           "terminations are not compared.** So the Psat, P1dB, PAE, H2 and H3 below are "

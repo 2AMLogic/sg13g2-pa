@@ -56,16 +56,14 @@ import gen_dut_benches as gdb  # noqa: E402
 import rf_extract as rx  # noqa: E402
 from provenance import commit_line  # noqa: E402
 from pvt_cells import cell_md  # noqa: E402
-from psat_record import _remote_md, extract_corners, label, verified_dut  # noqa: E402
+from psat_record import extract_corners, label, remote_md, verified_dut  # noqa: E402
 
 # `reduce_sweep`'s default reference width: the median gain of this many lowest-drive
 # points. The renderer reads the reference actually used from the matrix record's own
 # reduction; the recomputation below is a cross-check against this default.
 LINEAR_POINTS = 3
 
-# The Output P1dB row's interpolation limit (spec; also rf_extract.STEP_P1DB_DB). The
-# bracket check reads the matrix record's measured P_in step, so the limit is restated
-# here only to label the comparison.
+# Use the extractor's measured P_in step limit for both the bracket check and its label.
 P1DB_BRACKET_LIMIT_DB = rx.STEP_P1DB_DB
 
 
@@ -205,8 +203,9 @@ def render(rid, git_sha, dirty, klt_v, ng_v, rep, matrix, out_json, dut):
       "level. The committed matched grid cannot reach that region: klt's corner-id "
       "encoding rounds supply-axis values to three decimals, so below ~10 mV of "
       "source amplitude no <= 1 dB spaced drive grid keeps one bucket per point "
-      "(klayout-tools#5870's collision class), and the grid stops at -36.0 dBm "
-      "available -- roughly 8-16 dB below each cell's compression. This probe runs "
+      "(klayout-tools#5870's collision class), and the grid stops at "
+      f"{gdb.drive_grid_match_dbm()[0]:.1f} dBm available -- roughly 8-16 dB "
+      "below each cell's compression. This probe runs "
       f"the committed matched deck (`{bench['name']}.spice`, klt input "
       f"`{dut['deck_content_hash']}`) under a sparse low-drive axis "
       f"({gdb.P1DBREF_PROBE_GRID_DBM[0]:g}..{gdb.P1DBREF_PROBE_GRID_DBM[-1]:g} dBm "
@@ -221,21 +220,22 @@ def render(rid, git_sha, dirty, klt_v, ng_v, rep, matrix, out_json, dut):
     w("")
     w("## Conditions")
     w("")
-    w(f"- Probe request `sim/psat-sweep/{gdb.P1DBREF_PROBE_REQUEST_REL.split('/')[-1]}` "
+    w(f"- Probe request `{gdb.P1DBREF_PROBE_REQUEST_REL}` "
       f"on deck `sim/psat-sweep/{bench['name']}.spice` (unchanged); {len(points)} of "
       f"{len(points) + len(failures)} units extracted across {len(rows)} of "
       f"{n_cells} declared cells.")
     w(f"- {bench['load_md']} {bench['terminations_md']}")
     w("- Source, P_in accounting and PAE integration: identical to the matrix bench "
-      "(sine EMF behind 50 ohm at 2.44175 GHz; drive = available power; P_in from "
-      "measured input V and I). The probe reports no PAE and no Psat: 4 dB steps "
+      f"(sine EMF behind {gdb.RS_OHM:g} ohm at {gdb.F0_HZ / 1e9:g} GHz; "
+      "drive = available power; P_in from measured input V and I). "
+      "The probe reports no PAE and no Psat: 4 dB steps "
       "bracket no compression and `reduce_sweep` is never run on these points.")
     w(f"- Deficit model: g(P_in) = g0 - c*P_in, least squares over each cell's probe "
       "points (a second-order compressor's deficit is linear in drive power).")
     w(commit_line(git_sha, dirty))
     w(f"- klt {klt_v}; {ng_v}; PDK per `sim/pdk.json`.")
     w(f"- Backend: `{rep.get('environment', {}).get('backend', 'see report')}`; "
-      f"remote: `{_remote_md(rep.get('environment', {}).get('remote', 'n/a'))}`.")
+      f"remote: `{remote_md(rep.get('environment', {}).get('remote', 'n/a'))}`.")
     w("")
     w("## Per-cell reference verification")
     w("")
@@ -264,11 +264,12 @@ def render(rid, git_sha, dirty, klt_v, ng_v, rep, matrix, out_json, dut):
     w("")
     if bad_brackets:
         w(f"**Bracket violations**: {', '.join(cell_md(r['cell']) for r in bad_brackets)} "
-          "have a measured crossing step above 0.5 dB.")
+          f"have a measured crossing step above {P1DB_BRACKET_LIMIT_DB:g} dB.")
+    elif max_step is not None:
+        w("**Bracket**: every cell's measured crossing step is within the "
+          f"{P1DB_BRACKET_LIMIT_DB:g} dB interpolation limit (max {max_step:.3f} dB).")
     else:
-        w(f"**Bracket**: every cell's measured crossing step is within the 0.5 dB "
-          f"interpolation limit (max {max_step:.3f} dB)." if max_step is not None else
-          "**Bracket**: no reduced cell to check.")
+        w("**Bracket**: no reduced cell to check.")
     if max_eps is not None:
         w("")
         w(f"**Reference validity**: the largest reference error over the probed cells "

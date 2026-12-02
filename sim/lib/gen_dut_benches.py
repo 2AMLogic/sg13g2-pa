@@ -717,14 +717,15 @@ def psat_bench(variant="bare"):
         "terminations_md": (
             "**Harmonic terminations are NOT the labelled ideal-50-ohm default: the "
             "output network sets them.** The collector sees "
-            f"{_z_md(net, '2 f0')} at 2 f0 and {_z_md(net, '3 f0')} at 3 f0. Per "
+            f"{z_md(net, '2 f0')} at 2 f0 and {z_md(net, '3 f0')} at 3 f0. Per "
             "`spec/target-spec.md` (\"Harmonic terminations\"), a bench that changes "
             "them says so and its P_out or PAE **is not compared** with a run under "
             "other terminations."),
     }
 
 
-def _z_md(net, label):
+def z_md(net, label):
+    """Format the collector impedance for a labelled frequency in the match network."""
     for lab, _f, _z_rfout, z_coll in match_impedances(net):
         if lab == label:
             return f"{z_coll.real:.2f} {z_coll.imag:+.2f}j ohm"

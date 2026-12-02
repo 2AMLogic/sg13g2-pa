@@ -53,13 +53,13 @@ def _probe_report(tmp_path):
             "provenance": {"input": {"content_hash": MATCH_DECK_HASH}}}
 
 
-def _matrix_record(g_ref=G_REF_DB, refused=False, pin_dbm=None, gains=None, stored=None):
+def _matrix_record(g_ref=G_REF_DB, refused=False, stored=None):
     """A one-cell committed matrix record: three flat reference points, then a
     1 dB crossing pair with a 0.4 dB measured step and slope 0.5 dB/dB.
     ``stored`` overrides the reduction's ``gain_linear_db`` independently of the
     points, to test the cross-check that catches a disagreeing record."""
-    pin = pin_dbm or [-43.0, -42.9, -42.8, -32.2, -31.8, -31.4, -30.0]
-    gs = gains or [g_ref, g_ref, g_ref, 19.3, 19.1, 18.9, 18.5]
+    pin = [-43.0, -42.9, -42.8, -32.2, -31.8, -31.4, -30.0]
+    gs = [g_ref, g_ref, g_ref, 19.3, 19.1, 18.9, 18.5]
     def pt(p, g):
         return {"p_in_w": 1e-3 * 10 ** (p / 10.0),
                 "p_out_w": 1e-3 * 10 ** ((p + g) / 10.0),
@@ -155,6 +155,7 @@ def test_a_refused_matrix_cell_still_reports_probe_numbers(tmp_path):
     assert a["epsilon_db"] is None          # no committed reference to compare with
     assert a["p1db_out_bias_db"] is None
     assert a["fit"]["g0_db"] == pytest.approx(G0_DB, abs=1e-9)
+    assert "**Bracket**: no reduced cell to check." in md
     assert "| -- |" in md or "|  -- |" in md
 
 
@@ -167,14 +168,29 @@ def test_a_disagreeing_stored_reference_flags_the_cross_check(tmp_path):
     assert "cross-check FAILED" in md
 
 
-def test_a_coarse_bracket_step_is_flagged(tmp_path):
-    """Step above the row's 0.5 dB interpolation limit must not print as legal."""
-    pin = [-43.0, -42.9, -42.8, -32.2, -31.8, -31.0, -30.0]
-    gains = [G_REF_DB, G_REF_DB, G_REF_DB, 19.3, 19.1, 18.9, 18.5]
-    rc, md, doc = _render(str(tmp_path), _matrix_record(pin_dbm=pin, gains=gains))
+def test_probe_conditions_and_bracket_limit_follow_the_bench(tmp_path, monkeypatch):
+    monkeypatch.setattr(gdb, "RS_OHM", 75)
+    monkeypatch.setattr(gdb, "F0_HZ", 2.5e9)
+    monkeypatch.setattr(gdb, "drive_grid_match_dbm", lambda: [-38.5, -38.0])
+    monkeypatch.setattr(gdb, "P1DBREF_PROBE_REQUEST_REL", "sim/alternate/probe.request.json")
+    monkeypatch.setattr(PR, "P1DB_BRACKET_LIMIT_DB", 0.6)
+    rc, md, _doc = _render(tmp_path, _matrix_record())
+    assert rc == 0
+    assert "sine EMF behind 75 ohm at 2.5 GHz" in md
+    assert "the grid stops at -38.5 dBm available" in md
+    assert "Probe request `sim/alternate/probe.request.json`" in md
+    assert "within the 0.6 dB interpolation limit" in md
+
+
+def test_a_coarse_bracket_step_is_flagged(tmp_path, monkeypatch):
+    """A violation reports the same limit the bracket was checked against."""
+    monkeypatch.setattr(PR, "P1DB_BRACKET_LIMIT_DB", 0.35)
+    rc, md, doc = _render(tmp_path, _matrix_record())
+    assert rc == 0
     a = doc["cells"][0]["analysis"]
     assert a["bracket"]["step_ok"] is False
     assert "Bracket violations" in md
+    assert "above 0.35 dB" in md
 
 
 def test_the_quiescent_operating_point_is_reported(tmp_path):
