@@ -17,9 +17,12 @@ DIFFERENT value, so a reducer that averaged the array before differencing
 device's vector, or that swapped the two sections' roles produces a different
 number rather than the same one. No simulator or PDK is needed.
 """
+import contextlib
 import importlib.util
+import io
 import json
 import os
+from pathlib import Path
 import shutil
 import sys
 
@@ -152,6 +155,63 @@ def test_ac_draws_reads_forward_copy_s21_s11_after_relocation(tmp_path):
     assert abs(draws[0][0] - 17.0) < 1e-6   # min in-band S21, dB
     assert abs(draws[0][1] - (-1.5)) < 1e-6  # worst in-band S11, dB
     assert abs(draws[1][0] - 16.0) < 1e-6
+
+
+# --- the sidecar reader is the shared one (issue #265) -----------------------
+
+
+def test_the_sidecar_reader_is_the_shared_one():
+    """Not a private copy: the reader the ac-gain / ac-stability records use."""
+    import complex_vectors
+    assert mpr.load_complex_vectors is complex_vectors.load_complex_vectors
+
+
+def test_ac_draws_reads_the_archives_copy_and_agrees_with_a_direct_path(tmp_path):
+    """Relocated archive, with the submit host having re-run the same run id since:
+    the draws come from the archive's own sidecars, and equal what the same
+    report gives when every sidecar is named by its path in the checkout."""
+    original = tmp_path / "submit-host"
+    rep = _ac_report(original / "mc_ac_mismatch", "hbt_typ_mismatch", [17., 16.], [-1.5, -2.])
+    _write(original / "mc_ac_mismatch.report.json", rep)
+    checkout = tmp_path / "fresh-checkout"
+    shutil.move(original, checkout)
+    path = checkout / "mc_ac_mismatch.report.json"
+    _ac_report(original / "mc_ac_mismatch", "hbt_typ_mismatch", [9., 8.], [-9., -8.])
+    draws = mpr.ac_draws(mpr.load_run(path), path)
+    assert [(round(a, 6), round(b, 6)) for a, b in draws] == [(17.0, -1.5), (16.0, -2.0)]
+
+    direct_rep = json.loads(json.dumps(rep))
+    for c in direct_rep["corners"]:
+        side = Path(c["artifacts"]["complex_vectors"])
+        c["artifacts"]["complex_vectors"] = str(checkout / side.relative_to(original))
+    direct = checkout / "direct.json"
+    _write(direct, direct_rep)
+    assert mpr.ac_draws(mpr.load_run(direct), direct) == draws
+
+
+def test_the_pilot_and_the_ac_record_reduce_a_sidecar_to_the_same_figures(tmp_path):
+    """Both renderers read a sidecar through the one reader: the pilot's per-draw
+    (min S21, worst S11) is the pair the AC gain record prints as its band figures.
+
+    The sidecar is the two-port shape the AC record's `stability()` needs (port 2
+    mirrored), laid out as the archive keeps a run: the report beside the subtree
+    named after it."""
+    from test_ac_record import _sidecar
+    import ac_record as AC
+    side = tmp_path / "ac_gain" / "hbt_typ_novdd_27C" / "complex_vectors.json"
+    side.parent.mkdir(parents=True)
+    _sidecar(str(side), 10 ** (17.0 / 20), 10 ** (-1.5 / 20))
+    report = _write(tmp_path / "ac_gain.report.json",
+                    {"corners": [{"corner_id": "hbt_typ/novdd/27C", "status": "pass",
+                                  "artifacts": {"complex_vectors": str(side)}}]})
+    [draw] = mpr.ac_draws(mpr.load_run(report), Path(report))
+    assert abs(draw[0] - 17.0) < 1e-6 and abs(draw[1] - (-1.5)) < 1e-6
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = AC.main(["ac_record.py", "gain", "rid", "deadbee", "0",
+                      "klt 0.9.1", "ngspice-47", report])
+    assert rc == 0
+    assert f"min S21 over band {draw[0]:.2f} dB, worst S11 {draw[1]:.2f} dB." in buf.getvalue()
 
 
 def test_probe_capture_parses_envelope_among_noise(tmp_path):

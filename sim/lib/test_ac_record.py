@@ -8,11 +8,16 @@ frequency -- so the per-cell numbers are closed-form and the assertions pin
 the grading, not the numerics of `sparams.py`. No simulator or PDK.
 """
 import contextlib
+import glob
 import io
 import json
 import math
 import os
+from pathlib import Path
+import shutil
 import sys
+
+import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -211,3 +216,146 @@ def test_an_errored_corner_with_a_null_supply_is_named_not_crashed(tmp_path):
     withheld = md.split("## Cells with figures withheld", 1)[1]
     assert f"`hbt_wcs` / 125 C / {gdb.VCC_NOM_V:g} V" in withheld
     assert "klt status `error`, grade withheld" in withheld
+
+
+# --- archived reports replay from a checkout (issue #265) ---------------------
+
+RID = "20261202-000000-deadbee"
+
+
+def _archived_run(run, cells):
+    """A run as `sim_run_one` writes it and the archive keeps it: the report
+    `<run>/ac_<kind>.report.json` beside the subtree named after it, the shard
+    job and corner directories inside, each sidecar named by its submit-host
+    path. -> the report path."""
+    corners = []
+    for i, (proc, temp, vcc, s21, s11) in enumerate(cells):
+        corner = gdb.klt_corner_id(proc, {"vcc": vcc}, temp)
+        side = run / "ac_gain" / f"klt-sim-{i:012x}" / corner / "complex_vectors.json"
+        side.parent.mkdir(parents=True)
+        _sidecar(str(side), s21, s11)
+        corners.append({"corner_id": corner, "process": proc, "temperature_c": temp,
+                        "status": "pass", "supply_v": {"vcc": vcc},
+                        "artifacts": {"complex_vectors": str(side)}})
+    run.mkdir(parents=True, exist_ok=True)
+    report = run / "ac_gain.report.json"
+    report.write_text(json.dumps(
+        {"environment": {"backend": "test", "remote": "n/a"}, "corners": corners}))
+    return report
+
+
+def _render_report(kind, report_path):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = AC.main(["ac_record.py", kind, "rid", "deadbee", "0",
+                      "klt 0.9.1", "ngspice-47", str(report_path)])
+    return rc, buf.getvalue()
+
+
+def _relocated(tmp_path, kind, cells):
+    """A run recorded on the submit host, then the whole tree moved to a fresh
+    checkout (what `git clone` gives a reader). -> (the relocated report, the
+    same report with every sidecar named by its path in the checkout)."""
+    submit_host = tmp_path / "submit-host"
+    report = _archived_run(submit_host / "sim" / f"ac-{kind}" / "corners" / RID, cells)
+    checkout = tmp_path / "fresh-checkout"
+    shutil.move(str(submit_host), checkout)
+    moved = checkout / report.relative_to(submit_host)
+    rep = json.loads(moved.read_text())
+    for c in rep["corners"]:
+        side = Path(c["artifacts"]["complex_vectors"])
+        c["artifacts"]["complex_vectors"] = str(checkout / side.relative_to(submit_host))
+    direct = moved.parent / "direct.json"
+    direct.write_text(json.dumps(rep))
+    return moved, direct
+
+
+def test_a_relocated_matrix_gain_report_replays_from_the_checkout(tmp_path):
+    cells = [("hbt_typ", 27.0, 0.8, 0.5, 0.3), ("hbt_wcs", -40.0, 0.72, 1.0, 0.7)]
+    rc, md = _render_report("gain", _relocated(tmp_path, "gain", cells)[0])
+    assert rc == 0
+    assert "grades 2 of 27 declared cells" in md
+    table = md.split("## Per-cell band results", 1)[1]
+    assert "| missed | met |" in table
+    assert "-6.02" in table and "-10.46" in table and "-3.10" in table
+    assert "**Worst cell over the matrix**: min S21 -6.02 dB, worst S11 -3.10 dB." in md
+
+
+def test_a_relocated_matrix_stability_report_replays_from_the_checkout(tmp_path):
+    cells = [("hbt_typ", 27.0, 0.8, 0.8, 0.3), ("hbt_bcs", 125.0, 0.88, 0.8, 0.3)]
+    rc, md = _render_report("stability", _relocated(tmp_path, "stability", cells)[0])
+    assert rc == 0
+    assert "| mu > 1 |" in md and "**Worst cell over the matrix**" in md
+    assert "`hbt_bcs` / 125 C / 0.88 V" in md
+
+
+def test_a_relocated_nominal_report_replays_from_the_checkout(tmp_path):
+    cells = [("hbt_typ", 27.0, 0.8, 6.32, 0.0032)]
+    rc, md = _render_report("gain", _relocated(tmp_path / "gain", "gain", cells)[0])
+    assert rc == 0
+    assert "## Band results (11 points," in md
+    assert (f"min S21 over band {20 * math.log10(6.32):.2f} dB, "
+            f"worst S11 {20 * math.log10(0.0032):.2f} dB.") in md
+    rc, md = _render_report("stability", _relocated(tmp_path / "stability", "stability", cells)[0])
+    assert rc == 0
+    assert "- min mu = " in md and "| f (GHz) | mu | k | abs(delta) | S21 (dB) |" in md
+
+
+@pytest.mark.parametrize("kind", ["gain", "stability"])
+def test_the_archive_lookup_and_a_direct_path_render_the_same_record(tmp_path, kind):
+    """The numerical agreement the lookup must not touch: the relocated report,
+    read through the archive lookup, renders byte-identically to the same
+    report with every sidecar named by its path in the checkout."""
+    cells = [("hbt_typ", 27.0, 0.8, 6.32, 0.0032), ("hbt_wcs", -40.0, 0.72, 0.5, 0.3)]
+    moved, direct = _relocated(tmp_path, kind, cells)
+    rc_lookup, md_lookup = _render_report(kind, moved)
+    rc_direct, md_direct = _render_report(kind, direct)
+    assert (rc_lookup, rc_direct) == (0, 0)
+    assert md_lookup == md_direct
+    for proc, temp, vcc, _s21, _s11 in cells:   # both cells graded from the archive's copies
+        assert f"`{proc}` / {temp:g} C / {vcc:g} V" in md_lookup
+
+
+def test_the_sidecar_reader_is_the_shared_one():
+    """Not a private copy: the reader the pilot's AC draw loop uses as well."""
+    import complex_vectors
+    assert AC.load_complex_vectors is complex_vectors.load_complex_vectors
+
+
+def _names_sidecars(report):
+    """A committed report that names complex-vector sidecars on a passing corner
+    (the two earliest reports of each bench predate the artifact and do not)."""
+    with open(report) as fh:
+        rep = json.load(fh)
+    return isinstance(rep, dict) and any(
+        c.get("status") == "pass" and (c.get("artifacts") or {}).get("complex_vectors")
+        for c in rep.get("corners", []))
+
+
+def _figures(md):
+    """The per-cell grades and figures of a record: its table rows and the band /
+    worst-cell lines that restate them."""
+    return [ln for ln in md.splitlines()
+            if ln.startswith(("|", "**Worst cell", "- min mu =")) or "min S21 over band" in ln]
+
+
+COMMITTED = [p for p in sorted(glob.glob(os.path.join(
+    REPO, "sim", "ac-*", "corners", "*", "*.report.json"))) if _names_sidecars(p)]
+
+
+@pytest.mark.parametrize("report", COMMITTED, ids=lambda p: "/".join(p.split(os.sep)[-3:]))
+def test_every_committed_ac_report_replays_from_the_checkout(report):
+    """The issue's reproduction over the whole archive: every sidecar is recorded
+    at its submit host's path, which no checkout has, and every report renders
+    from the committed copies beside it -- reproducing the per-cell grades and
+    figures of the committed record, nominal and PVT-matrix runs alike."""
+    kind = "gain" if f"{os.sep}ac-gain{os.sep}" in report else "stability"
+    rc, md = _render_report(kind, report)
+    assert rc == 0, md
+    assert md.startswith(f"# ac-{kind} record rid")
+    record = os.path.join(REPO, "sim", f"ac-{kind}", "records",
+                          os.path.basename(os.path.dirname(report)) + ".md")
+    figures = _figures(md)
+    assert figures
+    with open(record) as fh:
+        assert figures == _figures(fh.read())
