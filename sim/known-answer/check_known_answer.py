@@ -139,18 +139,24 @@ def main(argv):
         "",
         "## Extraction settings (spec defaults)",
         "",
-        "- Load: 50 ohm resistor (sine_50, sine_h3), 100 ohm (dc_load), 75 ohm (sine_75, the",
-        "  negative control); source 50 ohm behind a 1 V sine at f0 = 1 GHz (sine decks).",
+        (
+            f"- Load: {CASES['sine_50']['rl']:g} ohm resistor (sine_50, sine_h3), "
+            f"{CASES['dc_load']['rl']:g} ohm (dc_load), {CASES['sine_75']['rl']:g} ohm (sine_75, the"
+        ),
+        f"  negative control); source 50 ohm behind a 1 V sine at f0 = {F0 / 1e9:g} GHz (sine decks).",
         "- Drive: fixed 1 V source amplitude (one point, not a sweep); input power from the",
         "  measured source-port V and I.",
         "- Harmonic terminations: the default, an ideal resistor at 2 f0 and 3 f0 (the same",
         "  resistor at every frequency); labelled as the default, not a bench choice.",
         "- Passives: ideal. Nothing here characterises an inductor or any PDK model.",
-        "- Transient: `tran 2.5p 150n` (T/400, 150 RF periods; the spec asks for <= T/200 and",
-        "  >= 100 periods); uniform-grid resample at 400 points per period, trapezoid rule.",
-        "- Settling: 0.01 dB (P_out) / 0.1 % (supply current), 10 consecutive periods before",
+        f"- Transient: `tran 2.5p 150n` (T/400, 150 RF periods; the spec asks for <= T/{round(1 / rx.MAX_STEP_FRAC)} and",
+        f"  >= {rx.MIN_PERIODS} periods); uniform-grid resample at {rx.GRID_PER_PERIOD} points per period, trapezoid rule.",
+        (
+            f"- Settling: {rx.SETTLE_POWER_DB:g} dB (P_out) / {rx.SETTLE_CURRENT_REL * 100:g} % "
+            f"(supply current), {rx.SETTLE_RUN} consecutive periods before"
+        ),
         "  the window and throughout it.",
-        "- Window: 20 integer RF periods (the last 20 of the trace); rectangular coherent DFT;",
+        f"- Window: {rx.DEFAULT_WINDOW} integer RF periods (the last {rx.DEFAULT_WINDOW} of the trace); rectangular coherent DFT;",
         "  P_k = 1/2 Re(V_k I_k*); PAE = (P_out - P_in)/P_DC, fundamentals for P_out and P_in.",
     ]
     if any_res:

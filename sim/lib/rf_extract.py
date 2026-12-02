@@ -89,7 +89,9 @@ def _check_grid(t, f0):
     if worst > period * MAX_STEP_FRAC * (1 + TIME_RTOL):
         raise ExtractError(
             "STEP_TOO_COARSE",
-            f"max time step {worst:.4g} s exceeds T/200 = {period * MAX_STEP_FRAC:.4g} s")
+            f"max time step {worst:.4g} s exceeds T/{round(1 / MAX_STEP_FRAC)} "
+            f"= {period * MAX_STEP_FRAC:.4g} s",
+        )
 
 
 def period_means(t, y, f0, periods, t0=None, per_period=GRID_PER_PERIOD):
@@ -147,7 +149,10 @@ def check_settled(p_out_means, supply_current_means, n_window=DEFAULT_WINDOW):
     start = n - n_window
     first = start - SETTLE_RUN
     if first < 0:
-        raise ExtractError("TOO_FEW_PERIODS", "no room for the settling run before the window")
+        raise ExtractError(
+            "TOO_FEW_PERIODS",
+            f"{n} periods cannot hold a {n_window}-period window plus the settling run",
+        )
     for k in range(first, n - 1):
         if not _power_change_ok(p_out_means[k], p_out_means[k + 1]):
             raise ExtractError(
@@ -155,22 +160,26 @@ def check_settled(p_out_means, supply_current_means, n_window=DEFAULT_WINDOW):
         for j, cur in enumerate(supply_current_means):
             if not _rel_change_ok(cur[k], cur[k + 1], SETTLE_CURRENT_REL):
                 raise ExtractError(
-                    "UNSETTLED", f"supply {j} current changes by more than 0.1 % between periods {k} and {k + 1}")
+                    "UNSETTLED",
+                    f"supply {j} current changes by more than "
+                    f"{SETTLE_CURRENT_REL * 100:g} % between periods {k} and {k + 1}",
+                )
     return start
 
 
-def _phasor(y, harmonic, n_window, per_period):
+def _phasor(y, harmonic, per_period):
     """Peak phasor of harmonic k over the window: (2/NT) int y e^{-jkwt} dt."""
-    m = len(y) - 1  # samples per window = n_window * per_period
+    m = len(y) - 1  # number of intervals across the window
     ph = np.exp(-2j * np.pi * harmonic * np.arange(m + 1) / per_period)
     integrand = y * ph
     area = _trapz(integrand, dx=1.0)
     return 2.0 * area / m
 
 
-def _harmonic_power(v, i, harmonic, n_window, per_period):
-    return 0.5 * (_phasor(v, harmonic, n_window, per_period)
-                  * np.conj(_phasor(i, harmonic, n_window, per_period))).real
+def _harmonic_power(v, i, harmonic, per_period):
+    v_k = _phasor(v, harmonic, per_period)
+    i_k = _phasor(i, harmonic, per_period)
+    return 0.5 * (v_k * np.conj(i_k)).real
 
 
 def extract(t, f0, v_load, i_load, supplies, v_in=None, i_in=None,
@@ -204,7 +213,7 @@ def extract(t, f0, v_load, i_load, supplies, v_in=None, i_in=None,
     p_means = period_means(t, p_inst, f0, total, per_period=per_period)
     cur_means = [period_means(t, np.asarray(i, float), f0, total, per_period=per_period)
                  for _, i in supplies]
-    start = check_settled(p_means, cur_means, n_period_guard(n_periods, total))
+    start = check_settled(p_means, cur_means, n_periods)
 
     period = 1.0 / f0
     dt = period / per_period
@@ -213,9 +222,9 @@ def extract(t, f0, v_load, i_load, supplies, v_in=None, i_in=None,
     grid = lambda y: resample_uniform(t, np.asarray(y, float), dt, t_win, m + 1)  # noqa: E731
 
     vl, il = grid(v_load), grid(i_load)
-    p_out = _harmonic_power(vl, il, 1, n_periods, per_period)
+    p_out = _harmonic_power(vl, il, 1, per_period)
     if v_in is not None:
-        p_in = _harmonic_power(grid(v_in), grid(i_in), 1, n_periods, per_period)
+        p_in = _harmonic_power(grid(v_in), grid(i_in), 1, per_period)
     else:
         p_in = 0.0
     p_dc = 0.0
@@ -224,7 +233,7 @@ def extract(t, f0, v_load, i_load, supplies, v_in=None, i_in=None,
 
     h = {}
     for k in (2, 3):
-        pk = _harmonic_power(vl, il, k, n_periods, per_period)
+        pk = _harmonic_power(vl, il, k, per_period)
         h[k] = db10(pk / p_out) if p_out > ZERO_FLOOR and pk > ZERO_FLOOR else None
     return {
         "f0_hz": f0,
@@ -240,12 +249,6 @@ def extract(t, f0, v_load, i_load, supplies, v_in=None, i_in=None,
         "h2_dbc": h[2],
         "h3_dbc": h[3],
     }
-
-
-def n_period_guard(n_periods, total):
-    if n_periods + SETTLE_RUN > total:
-        raise ExtractError("TOO_FEW_PERIODS", f"{total} periods cannot hold a {n_periods}-period window plus the settling run")
-    return n_periods
 
 
 def _trapz_mean(y, dt, m):
