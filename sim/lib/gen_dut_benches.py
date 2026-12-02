@@ -456,8 +456,21 @@ def netlist_sha256():
 
 # One output-array device: an npn13G2 instance on the shared COLL/VB nodes. The bias
 # reference (XQref, on VREF) is deliberately not matched.
-_ARRAY_DEVICE_RE = re.compile(r"^X\S+\s+COLL\s+VB\s+GND\s+GND\s+npn13G2\s+Nx=(\d+)\s*$",
+_ARRAY_DEVICE_RE = re.compile(r"^(X\S+)\s+COLL\s+VB\s+GND\s+GND\s+npn13G2\s+Nx=(\d+)\s*$",
                               re.IGNORECASE | re.MULTILINE)
+
+
+def output_array_devices(text=None):
+    """Return the lowercase instance names in netlist order and their common Nx."""
+    devices = _ARRAY_DEVICE_RE.findall(netlist_text() if text is None else text)
+    if not devices:
+        raise ValueError("no npn13G2 instance on the shared COLL/VB nodes "
+                         f"(expected the output array in {NETLIST})")
+    nxs = {int(nx) for _, nx in devices}
+    if len(nxs) != 1:
+        raise ValueError(f"output array mixes Nx values {sorted(nxs)} in {NETLIST}; "
+                         "per-device stress is not well defined")
+    return [name.lower() for name, _ in devices], nxs.pop()
 
 
 def output_array(text=None):
@@ -468,14 +481,8 @@ def output_array(text=None):
     ValueError when the netlist has no such array or mixes Nx values, so the record
     fails loudly instead of being graded against a stale divisor.
     """
-    nxs = [int(m) for m in _ARRAY_DEVICE_RE.findall(netlist_text() if text is None else text)]
-    if not nxs:
-        raise ValueError("no npn13G2 instance on the shared COLL/VB nodes "
-                         f"(expected the output array in {NETLIST})")
-    if len(set(nxs)) != 1:
-        raise ValueError(f"output array mixes Nx values {sorted(set(nxs))} in {NETLIST}; "
-                         "per-device stress is not well defined")
-    return len(nxs), nxs[0]
+    devices, nx = output_array_devices(text)
+    return len(devices), nx
 
 
 # The DUT's on-chip DC block, between RFOUT and the collector. The matched network

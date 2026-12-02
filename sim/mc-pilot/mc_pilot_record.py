@@ -14,7 +14,7 @@ not yet meet its ratified rows: the record is a pilot's feasibility evidence
 for the PROPOSED decision record ``0005-statistical-rows.md``, never a yield
 claim and never a pass/fail claim.
 
-Bench facts (sample count, seed, section names, the 15 device vector names)
+Bench facts (sample count, seed, section names, the per-device vector names)
 come from ``gen_mc_pilot.py`` -- the same module that generates the decks and
 requests -- so the record cannot fall behind the decks that produced it (same
 rule as ``sim/lib/ac_record.py``). Derived statistics use numpy with the
@@ -23,7 +23,6 @@ quoted for ``ic_total``/``ic_diff_12``/``ic_ref`` are klt's own Monte Carlo
 rollup from the report, not recomputed here.
 """
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -38,17 +37,19 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import gen_dut_benches as gdb  # noqa: E402
 import sparams as sp  # noqa: E402
 from complex_vectors import load_complex_vectors  # noqa: E402
-from provenance import commit_line  # noqa: E402
+from provenance import commit_line, sha  # noqa: E402
 
 RUNS = (
-    # (key, request filename, section label, what varies)
-    ("dc_stat", "mc_op_stat.request.json", "hbt_typ_stat", "process-only section"),
-    ("dc_mismatch", "mc_op_mismatch.request.json", "hbt_typ_mismatch",
+    # (key, request filename, SECTIONS key, what varies)
+    ("dc_stat", "mc_op_stat.request.json", "stat", "process-only section"),
+    ("dc_mismatch", "mc_op_mismatch.request.json", "mismatch",
      "per-instance mismatch section"),
-    ("ac_stat", "mc_ac_stat.request.json", "hbt_typ_stat", "process-only section"),
-    ("ac_mismatch", "mc_ac_mismatch.request.json", "hbt_typ_mismatch",
+    ("ac_stat", "mc_ac_stat.request.json", "stat", "process-only section"),
+    ("ac_mismatch", "mc_ac_mismatch.request.json", "mismatch",
      "per-instance mismatch section"),
 )
+RUN_SECTION = {key: section_key for key, _, section_key, _ in RUNS}
+N_OUTPUT_DEVICES = len(gmp.OUTPUT_DEVICES)
 
 MODEL_FILES = (
     "cornerHBT.lib",
@@ -68,12 +69,9 @@ def _fmt(x, n=4):
     return f"{x:.{n}g}" if x is not None else "unavailable"
 
 
-def _sha256(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 16), b""):
-            h.update(chunk)
-    return h.hexdigest()
+def section_label(section_key):
+    """The section's ``cornerHBT.lib`` name in backticks, from ``gmp.SECTIONS``."""
+    return f"`{gmp.SECTIONS[section_key][0]}`"
 
 
 def load_run(path):
@@ -170,8 +168,9 @@ def stats(values):
 
 
 def per_draw_device_spread(draws):
-    """max-min across the 14 output devices, one value per draw."""
-    cols = np.array([[d[f"ic{i}"] for i in range(1, 15)] for d in draws], dtype=float)
+    """max-min across the output devices, one value per draw."""
+    cols = np.array([[d[f"ic{i}"] for i in range(1, N_OUTPUT_DEVICES + 1)] for d in draws],
+                    dtype=float)
     return (cols.max(axis=1) - cols.min(axis=1)).tolist()
 
 
@@ -266,7 +265,7 @@ def main(argv):
     client = args.klt_version.split()[-1] if args.klt_version.strip() else "unreported"
     runner_versions = sorted({str(e.get("runner_klt_version") or "unreported") for e in fleet})
     client_versions = sorted({str(e.get("client_klt_version") or "unreported") for e in fleet})
-    model_hashes = {name: _sha256(os.path.join(args.models_dir, name))
+    model_hashes = {name: sha(os.path.join(args.models_dir, name))
                     for name in MODEL_FILES
                     if os.path.isfile(os.path.join(args.models_dir, name))}
 
@@ -287,10 +286,10 @@ def main(argv):
       "to the attested `sim/ac-gain/ac_gain.spice`, the DC deck is the same DUT inlined verbatim)")
     w(f"- Requested n={gmp.N_SAMPLES} per run, seed {gmp.SEED} (klt derives each draw's "
       "seeds from it; the same requests reproduce the same draws), one corner per section")
-    w("- Sections run separately: `hbt_typ_stat` (process-only: `sg13g2_hbt_stat.lib` global "
-      "gauss() multipliers, one draw common to every instance) and `hbt_typ_mismatch` "
-      "(`sg13g2_hbt_mod_mismatch.lib`: per-instance `qarea=agauss(1, 0.1, mm_ok ? 1 : 0)`, "
-      "`mm_ok=1` at default)")
+    w(f"- Sections run separately: {section_label('stat')} (process-only: "
+      "`sg13g2_hbt_stat.lib` global gauss() multipliers, one draw common to every instance) "
+      f"and {section_label('mismatch')} (`sg13g2_hbt_mod_mismatch.lib`: per-instance "
+      "`qarea=agauss(1, 0.1, mm_ok ? 1 : 0)`, `mm_ok=1` at default)")
     w(commit_line(args.git_sha, args.dirty))
     w(f"- Submitting client {args.klt_version}, local simulator {args.ngspice_version}, "
       "PDK per `sim/pdk.json`.")
@@ -324,9 +323,9 @@ def main(argv):
     w("")
     w("| run | request | section | status | remote |")
     w("|---|---|---|---|---|")
-    for key, request, section, what in RUNS:
-        line, n_req, n_done, job, _ = summaries[key]
-        w(f"| {key} | `{request}` | `{section}` ({what}) "
+    for key, request, section_key, what in RUNS:
+        line, _, _, job, _ = summaries[key]
+        w(f"| {key} | `{request}` | {section_label(section_key)} ({what}) "
           f"| {line} | {job or '-'} |")
     w("")
     refused = [k for k, s in summaries.items() if s[4] is None]
@@ -381,7 +380,8 @@ def main(argv):
         variation = "No within-array spread was observed in the completed mismatch draws."
     else:
         # Static device offsets alone do not demonstrate random mismatch.
-        pair_offsets = [[d[f"ic{i}"] - d["ic1"] for i in range(2, 15)] for d in mm]
+        pair_offsets = [[d[f"ic{i}"] - d["ic1"] for i in range(2, N_OUTPUT_DEVICES + 1)]
+                        for d in mm]
         if np.any(np.ptp(pair_offsets, axis=0) > 0):
             variation = "Yes, from completed draws. Within-array current differences vary across draws."
         else:
@@ -439,9 +439,9 @@ def main(argv):
     # --- DC distributions --------------------------------------------------
     w("## DC operating point: quiescent collector current (per device and total)")
     w("")
-    for key, label in (("dc_stat", "`hbt_typ_stat` (process-only)"),
-                       ("dc_mismatch", "`hbt_typ_mismatch` (per-instance)")):
+    for key, what in (("dc_stat", "process-only"), ("dc_mismatch", "per-instance")):
         draws = dc.get(key, [])
+        label = f"{section_label(RUN_SECTION[key])} ({what})"
         w(f"### {label}")
         w("")
         if not draws:
@@ -451,18 +451,20 @@ def main(argv):
         tot = stats([d["ic_total"] for d in draws])
         ref = stats([d["ic_ref"] for d in draws])
         vcc = stats([-d["icc_vcc"] for d in draws])
-        w(f"- Total output-array quiescent Ic (sum of the 14 device currents, never the "
-          f"supply current divided by 14): {_sigma_line('ic_total', tot, 'A')}")
+        w(f"- Total output-array quiescent Ic (sum of the {N_OUTPUT_DEVICES} device currents, "
+          f"never the supply current divided by {N_OUTPUT_DEVICES}): "
+          f"{_sigma_line('ic_total', tot, 'A')}")
         w(f"- Mirror reference device Ic (diode-connected `XQref`, a different operating "
           f"point, tracked separately): {_sigma_line('ic_ref', ref, 'A')}")
         w(f"- Supply current `-i(vcc)` (cross-check; = array + reference + `Iref` path): "
           f"{_sigma_line('icc_vcc', vcc, 'A')}")
         spread = stats(per_draw_device_spread(draws))
-        w(f"- Same-draw spread across the 14 identically biased output devices "
-          f"(max-min per draw): {_sigma_line('spread', spread, 'A')}")
+        w(f"- Same-draw spread across the {N_OUTPUT_DEVICES} identically biased output "
+          f"devices (max-min per draw): {_sigma_line('spread', spread, 'A')}")
         w(f"- Same-draw pair difference `ic1-ic2`: "
           f"{_sigma_line('ic_diff_12', stats([d['ic_diff_12'] for d in draws]), 'A')}")
-        per_dev = {f"ic{i}": stats([d[f"ic{i}"] for d in draws]) for i in range(1, 15)}
+        per_dev = {f"ic{i}": stats([d[f"ic{i}"] for d in draws])
+                   for i in range(1, N_OUTPUT_DEVICES + 1)}
         device_stats = []
         for name, values in per_dev.items():
             sigma = values["stddev_sample"]
@@ -493,9 +495,9 @@ def main(argv):
     w(f"11 points over the band ({gdb.BAND_LO_HZ:g}-{gdb.BAND_HI_HZ:g} Hz, the committed "
       "ac-gain sweep); per draw the minimum in-band S21 and the worst (highest) in-band S11:")
     w("")
-    for key, label in (("ac_stat", "`hbt_typ_stat` (process-only)"),
-                       ("ac_mismatch", "`hbt_typ_mismatch` (per-instance)")):
+    for key, what in (("ac_stat", "process-only"), ("ac_mismatch", "per-instance")):
         draws = ac.get(key, [])
+        label = f"{section_label(RUN_SECTION[key])} ({what})"
         if not draws:
             w(f"- {label}: no completed draws.")
             continue
@@ -516,7 +518,8 @@ def main(argv):
     w("- Sample sigma requires at least two usable draws. Its approximate relative "
       "standard error under normal sampling is 1/sqrt(2(n-1)), about 7% for 100 draws.")
     w("- The passives and the bias source are ideal: the resistor/capacitor statistical "
-      "sections of the PDK reach nothing in this netlist. Only the 15 HBTs are PDK devices.")
+      "sections of the PDK reach nothing in this netlist. Only the "
+      f"{N_OUTPUT_DEVICES + 1} HBTs are PDK devices.")
     w("- The AC deck carries a second DUT copy (X2, reverse excitation); its devices also "
       "draw mismatch, but S21/S11 above read the forward copy X1 only.")
     w("- Self-heating is on (card default); the operating point is the DUT's own mirror.")
