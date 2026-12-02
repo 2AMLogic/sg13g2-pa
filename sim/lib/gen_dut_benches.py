@@ -333,6 +333,21 @@ def _crossed_units(axis):
     return units
 
 
+def _psat_match_request(grid):
+    """Build the matched transient request for every PVT cell at each drive level."""
+    axis = drive_supply_axis(grid)
+    n_units = assert_pvt_corner_ids_distinct(_crossed_units(axis))
+    req = _matrix_request(
+        f"{PSAT_MATCH_NAME}.spice",
+        {"kind": "tran", "args": f"{TRAN_STEP_S * 1e12:.6g}p {TRAN_STOP_S * 1e9:.6g}n"},
+        {"timeout_s": PSAT_MATCH_TIMEOUT_S, "keep_artifacts": True, "waveforms": True,
+         "capture_only": True, "save_mode": "netlist"},
+        corners_extra={"supply_v": axis},
+    )
+    req["remote"] = {"hosts": batch_hosts(n_units, PSAT_MATCH_TIMEOUT_S)}
+    return req
+
+
 def p1dbref_probe_request():
     """The P1dB linear-reference probe request (issue #192): every declared PVT
     cell x the sparse low-drive grid, on the committed matched deck.
@@ -341,17 +356,7 @@ def p1dbref_probe_request():
     (it is the same per-unit transient); it is NOT a declared-matrix bench, so
     it gets no `klt corner-matrix` gate -- its coverage is the probe grid, and
     its record states both."""
-    axis = drive_supply_axis(P1DBREF_PROBE_GRID_DBM)
-    n_units = assert_pvt_corner_ids_distinct(_crossed_units(axis))
-    req = _matrix_request(
-        "psat_sweep_match.spice",
-        {"kind": "tran", "args": f"{TRAN_STEP_S * 1e12:.6g}p {TRAN_STOP_S * 1e9:.6g}n"},
-        {"timeout_s": PSAT_MATCH_TIMEOUT_S, "keep_artifacts": True, "waveforms": True,
-         "capture_only": True, "save_mode": "netlist"},
-        corners_extra={"supply_v": axis},
-    )
-    req["remote"] = {"hosts": batch_hosts(n_units, PSAT_MATCH_TIMEOUT_S)}
-    return req
+    return _psat_match_request(P1DBREF_PROBE_GRID_DBM)
 
 
 def klt_corner_id(process, supply_v, temperature_c):
@@ -628,6 +633,7 @@ def _dut_block():
 
 
 PSAT_VARIANTS = ("bare", "match")
+PSAT_MATCH_NAME = "psat_sweep_match"
 
 
 def _eng(x):
@@ -675,7 +681,7 @@ def psat_bench(variant="bare"):
     net = match_network()
     return {
         "variant": "match",
-        "name": "psat_sweep_match",
+        "name": PSAT_MATCH_NAME,
         "suffix": "-match",
         # P_out and the harmonics come from the 50 ohm resistor's OWN V and I (the spec's
         # "DFT of the load voltage/current"); `I_C` comes from the chip boundary.
@@ -942,11 +948,11 @@ def psat_request(variant="bare"):
         # spend 27 x 72 more fleet units evidencing no judged row. Its
         # nominal-cell run remains the item-9 cold start and the termination
         # the matched record's figures are explicitly NOT compared against.
-        grid, timeout_s, hosts = drive_grid_dbm(), 1800, None
-        req = _request(
+        grid = drive_grid_dbm()
+        return _request(
             f"{b['name']}.spice",
             {"kind": "tran", "args": f"{TRAN_STEP_S * 1e12:.6g}p {TRAN_STOP_S * 1e9:.6g}n"},
-            {"timeout_s": timeout_s, "keep_artifacts": True, "waveforms": True,
+            {"timeout_s": 1800, "keep_artifacts": True, "waveforms": True,
              "capture_only": True, "save_mode": "netlist"},
             corners_extra={"supply_v": {
                 "vamp": [round(amp_v(p), 9) for p in grid],
@@ -954,33 +960,7 @@ def psat_request(variant="bare"):
             }},
             batch=True,
         )
-    else:
-        # The matched bench carries the whole PVT matrix: the drive axis crossed
-        # with the supply points (drive_supply_axis), 27 cells x 106 drive
-        # points = 2862 units. ONE axis feeds both the corner-id screen and
-        # the request, so the units checked are exactly the units submitted.
-        # Screen the per-unit corner ids BEFORE anything is built or
-        # submitted: klt names a unit by its corner id and rounds supply
-        # values to three decimals, so close values collapse
-        # (klayout-tools#5870) -- here that would silently merge two (cell,
-        # drive) pairs into one unit and one artifact directory.
-        axis = drive_supply_axis(drive_grid_match_dbm())
-        n_units = assert_pvt_corner_ids_distinct(_crossed_units(axis))
-        timeout_s = PSAT_MATCH_TIMEOUT_S
-        # Every shard stays inside the fleet's whole-job ceiling
-        # (units/shard x timeout + overhead <= 3600 s), so the 2862-unit grid
-        # is 261 jobs, not one job the ceiling would kill.
-        hosts = batch_hosts(n_units, timeout_s)
-        req = _matrix_request(
-            f"{b['name']}.spice",
-            {"kind": "tran", "args": f"{TRAN_STEP_S * 1e12:.6g}p {TRAN_STOP_S * 1e9:.6g}n"},
-            {"timeout_s": timeout_s, "keep_artifacts": True, "waveforms": True,
-             "capture_only": True, "save_mode": "netlist"},
-            corners_extra={"supply_v": axis},
-        )
-    if hosts is not None:
-        req["remote"] = {"hosts": hosts}
-    return req
+    return _psat_match_request(drive_grid_match_dbm())
 
 
 # The six port vectors `sparams.s_from_nodes` reads. Declared once, as both
