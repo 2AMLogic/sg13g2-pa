@@ -64,7 +64,8 @@ sim_begin_record --suffix "${SUFFIX}" --pathspec sim --pathspec design --pathspe
 failed=0
 # The matched variant is the PVT-matrix bench (issue #173): screen the per-unit
 # corner ids (klt collapses close supply values, klayout-tools#5870) and check
-# the request against the declared drive-crossed matrix BEFORE the submit, and
+# the request against the declared drive-crossed matrix BEFORE the submit (a
+# failure exits here, before dispatch), and
 # the finished report against it after. The bare variant stays nominal-only
 # (no declared matrix; its cold start is the item-9 run).
 if [[ "${VARIANT}" == match ]]; then
@@ -73,9 +74,9 @@ if [[ "${VARIANT}" == match ]]; then
   if [[ "$1" == --candidate ]]; then
     printf '%s\n' "$2" > "${OUT}/inputs/candidate.txt"
   fi
-  sim_dry_run_corner_ids "${BENCH}" || failed=1
+  sim_dry_run_corner_ids "${BENCH}" || exit 1
   sim_corner_matrix_check "${SCRIPT_DIR}/psat_sweep_match.pvt-matrix.json" request \
-      "${SCRIPT_DIR}/${BENCH}.request.json" "${BENCH}" || failed=1
+      "${SCRIPT_DIR}/${BENCH}.request.json" "${BENCH}" || exit 1
 fi
 # The corner statuses gate (psat_record.py, sim_gate_logs). sim_run_one submits
 # once -- the capacity wait is the request's batch.capacity_wait_s -- never
