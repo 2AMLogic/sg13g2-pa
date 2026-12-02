@@ -54,9 +54,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))          # psat_r
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 import gen_dut_benches as gdb  # noqa: E402
 import rf_extract as rx  # noqa: E402
+from batch_provenance import remote_md  # noqa: E402
 from provenance import commit_line  # noqa: E402
 from pvt_cells import cell_md  # noqa: E402
-from psat_record import extract_corners, label, remote_md, verified_dut  # noqa: E402
+from psat_record import extract_corners, label, verified_dut  # noqa: E402
 
 # `reduce_sweep`'s default reference width: the median gain of this many lowest-drive
 # points. The renderer reads the reference actually used from the matrix record's own
