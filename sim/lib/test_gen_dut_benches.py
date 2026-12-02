@@ -443,6 +443,20 @@ def test_batch_hosts_refuses_a_timeout_no_sharding_can_rescue():
         gdb.batch_hosts(10, gdb.BATCH_MAX_JOB_S)
 
 
+def test_batch_hosts_fits_a_bound_equal_to_the_ceiling_in_one_job():
+    """The ceiling is inclusive: two units whose bound equals it share one host."""
+    timeout = (gdb.BATCH_MAX_JOB_S - gdb.BATCH_JOB_OVERHEAD_S) / 2
+    assert gdb.batch_hosts(2, timeout) == 1
+    assert gdb.batch_hosts(3, timeout) == 2
+
+
+@pytest.mark.parametrize("timeout", [0, -60])
+def test_batch_hosts_refuses_a_nonpositive_timeout(timeout):
+    """Zero or negative seconds per unit gives a job no finite capacity (issue #279)."""
+    with pytest.raises(ValueError, match="per_unit_timeout_s must be positive"):
+        gdb.batch_hosts(10, timeout)
+
+
 def test_the_matched_request_carries_the_matrix_and_the_bare_one_stays_nominal():
     """The matched bench is the PVT-matrix bench (issue #173); the bare deck's
     figures are not comparable with it (its harmonic terminations differ), so it

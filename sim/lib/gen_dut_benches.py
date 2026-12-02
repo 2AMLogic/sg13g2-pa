@@ -273,10 +273,17 @@ def batch_hosts(unit_count, per_unit_timeout_s):
     Deriving it here rather than writing a number keeps `remote.hosts` tracking the grid
     length: adding drive points cannot quietly push a shard past the ceiling, where every
     unit of an over-running job is reported ``batch_job_timeout``.
+
+    A job's unit capacity is that bound solved for ``units``,
+    ``floor((ceiling - overhead) / timeout)``. A nonpositive timeout has no such
+    capacity, so it is refused rather than divided by.
     """
-    per_job = 0
-    while ((per_job + 1) * per_unit_timeout_s + BATCH_JOB_OVERHEAD_S) <= BATCH_MAX_JOB_S:
-        per_job += 1
+    if per_unit_timeout_s <= 0:
+        raise ValueError(
+            f"per_unit_timeout_s must be positive, got {per_unit_timeout_s:g}s: a zero or "
+            f"negative timeout gives a job no finite unit capacity against the fleet's "
+            f"{BATCH_MAX_JOB_S:g}s whole-job ceiling")
+    per_job = math.floor((BATCH_MAX_JOB_S - BATCH_JOB_OVERHEAD_S) / per_unit_timeout_s)
     if per_job < 1:
         raise ValueError(
             f"a single unit's bound ({per_unit_timeout_s:g}s + "
