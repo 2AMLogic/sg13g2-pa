@@ -1,4 +1,5 @@
-"""Test-only helper: import a repo script (not a package) by path.
+"""Test-only helpers: import a repo script (not a package) by path, and walk
+the non-test modules under ``sim/``.
 
 Scripts outside ``sim/lib/`` (summarizers, bench generators, record renderers)
 are not importable by name, so the unit tests load them by repo-relative path.
@@ -19,3 +20,19 @@ def load_script(name, relpath):
     sys.modules[name] = mod
     spec.loader.exec_module(mod)
     return mod
+
+
+def sim_modules(exclude=()):
+    """Every non-test module under ``sim/``, as repo-relative paths.
+
+    The one walk behind every roster guard -- which modules import ``bench_gen``
+    or ``provenance``, or define the PVT cell helpers -- so two guards cannot
+    walk ``sim/`` differently. ``exclude`` names repo-relative paths to leave
+    out, typically the module that owns the thing the guard is about.
+    """
+    for root, _dirs, files in os.walk(os.path.join(REPO, "sim")):
+        for fn in sorted(files):
+            if fn.endswith(".py") and not fn.startswith("test_"):
+                rel = os.path.relpath(os.path.join(root, fn), REPO)
+                if rel not in exclude:
+                    yield rel

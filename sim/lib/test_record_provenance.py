@@ -32,6 +32,10 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 SIM = os.path.join(REPO, "sim")
 sys.path.insert(0, HERE)
 import provenance  # noqa: E402
+from script_loader import sim_modules  # noqa: E402
+
+# The one module the sim/ walk leaves out: provenance.py owns the bullet.
+OWNER = os.path.join("sim", "lib", "provenance.py")
 
 # The literal forms a provenance bullet has ever taken in this repo: the shared one
 # provenance.commit_line emits, and the retyped one issue #119 removed.
@@ -50,22 +54,10 @@ RENDERERS = (
 )
 
 
-def _sim_modules():
-    """Every module under sim/, except provenance.py itself and the tests."""
-    for root, _dirs, files in os.walk(SIM):
-        for fn in sorted(files):
-            if not fn.endswith(".py") or fn.startswith("test_"):
-                continue
-            rel = os.path.relpath(os.path.join(root, fn), REPO)
-            if rel == os.path.join("sim", "lib", "provenance.py"):
-                continue
-            yield rel
-
-
 def test_the_provenance_bullet_literal_lives_only_in_provenance_py():
     """A renderer must call commit_line, never retype what it returns."""
     offenders = []
-    for rel in _sim_modules():
+    for rel in sim_modules(exclude=(OWNER,)):
         with open(os.path.join(REPO, rel)) as fh:
             src = fh.read()
         for i, line in enumerate(src.splitlines(), 1):
@@ -90,7 +82,7 @@ def test_the_renderer_roster_names_every_module_that_imports_provenance():
     A source-substring check, like the rest of this file -- not an import graph.
     """
     unlisted = []
-    for rel in _sim_modules():
+    for rel in sim_modules(exclude=(OWNER,)):
         with open(os.path.join(REPO, rel)) as fh:
             src = fh.read()
         if ("import provenance" in src or "from provenance import" in src) \

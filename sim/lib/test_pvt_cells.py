@@ -29,6 +29,7 @@ sys.path.insert(0, HERE)
 import gen_dut_benches as gdb  # noqa: E402
 import pvt_cells  # noqa: E402
 from finding_trackers import line_md  # noqa: E402
+from script_loader import sim_modules  # noqa: E402
 
 OWNER = os.path.join("sim", "lib", "pvt_cells.py")
 HELPERS = ("cell_of", "cell_md", "rung")
@@ -36,14 +37,6 @@ COPIED_NAMES = set(HELPERS) | {"_" + name for name in HELPERS}
 SIDECARS = sorted(
     path for path in glob.glob(os.path.join(SIM, "psat-sweep", "records", "*.json"))
     if not path.endswith((".pdk-provenance.json", ".dut.json")))
-
-
-def _sim_modules():
-    """Every module under sim/ except the tests, as repo-relative paths."""
-    for root, _dirs, files in os.walk(SIM):
-        for fn in sorted(files):
-            if fn.endswith(".py") and not fn.startswith("test_"):
-                yield os.path.relpath(os.path.join(root, fn), REPO)
 
 
 def _function_names(rel):
@@ -63,7 +56,7 @@ def test_the_helpers_are_defined_only_in_pvt_cells_py():
     cannot reintroduce a copy without joining this guard.
     """
     copies = []
-    for rel in _sim_modules():
+    for rel in sim_modules():
         if rel == OWNER:
             continue
         for name in sorted(_function_names(rel) & COPIED_NAMES):
