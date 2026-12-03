@@ -57,7 +57,7 @@ N_UNITS, NX = gdb.output_array()   # output-array devices sharing COLL/VB, and t
 IC_MAX_PER_DEVICE = IC_WIN_PER_NX * NX
 
 
-def stress(t, s, ex, ambient_c, ic_sense):
+def stress(t, s, ex, ambient_c, ic_sense, tj_sense):
     """Peaks and window fractions over the extraction's integer-period window.
 
     ``ic_sense`` names the trace carrying the current leaving RFOUT into whatever is
@@ -66,6 +66,12 @@ def stress(t, s, ex, ambient_c, ic_sense):
     that current; through an output network it is not (a shunt branch takes part of it),
     so the bench declares the node and this never guesses it. Getting it wrong would
     move every `Ic pk mA` and `frac_ic_outside` with nothing raised.
+
+    ``tj_sense`` names the trace carrying the representative array device's
+    self-heating temperature rise -- the bench's ``tj_rise_v``, derived from the first
+    name `output_array_devices()` returns and the same key the deck's `.save` line is
+    built from (issue #305). Keeping a literal instance name here would ask the
+    waveform for a device a renamed DUT no longer has.
     """
     t0 = ex["window_start_s"]
     t1 = t0 + ex["window_periods"] / F0
@@ -73,7 +79,7 @@ def stress(t, s, ex, ambient_c, ic_sense):
     vc = s["v(xdut.coll)"][m]
     vb = s["v(xdut.vb)"][m]
     ic = (s["i(l.xdut.lchoke)"][m] - s[ic_sense][m]) / N_UNITS
-    tj_rise = s["v(xdut.xq1.t)"][m]
+    tj_rise = s[tj_sense][m]
     vcb = vc - vb
     tj = ambient_c + tj_rise
     frac = lambda mask: float(np.mean(mask))   # noqa: E731  (uniform-ish step; reported as sample fraction)
@@ -507,7 +513,8 @@ def extract_corners(rep, bench):
             ex = {k: (float(v) if isinstance(v, (np.floating,)) else v) for k, v in ex.items()}
             ex["p_avail_dbm"] = rx.dbm(pav)
             ex["s11_large_db"] = 10 * math.log10(max(1 - ex["p_in_w"] / pav, 1e-12))
-            ex["stress"] = stress(t, s, ex, c.get("temperature_c", 27), bench["ic_sense_i"])
+            ex["stress"] = stress(t, s, ex, c.get("temperature_c", 27), bench["ic_sense_i"],
+                                  bench["tj_rise_v"])
             ex["corner_id"] = cid
             ex["cell"] = cell
             points.append(ex)

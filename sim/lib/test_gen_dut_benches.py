@@ -275,7 +275,7 @@ def test_the_matched_deck_saves_both_the_boundary_and_the_load_nodes():
     """
     bare, match = gdb.psat_bench("bare"), gdb.psat_bench("match")
     saved = _save_set(gdb.psat_deck("match"))
-    for key in ("p_out_v", "p_out_i", "ic_sense_i"):
+    for key in ("p_out_v", "p_out_i", "ic_sense_i", "tj_rise_v"):
         assert match[key] in saved, f"{match[key]} ({key}) missing from the matched .save"
     # The two senses really are different traces here, and the same one in the bare deck.
     assert match["ic_sense_i"] != match["p_out_i"]
@@ -352,6 +352,63 @@ def test_outputs_carries_both_psat_variants():
     assert "sim/psat-sweep/psat_sweep.request.json" in paths
     assert "sim/psat-sweep/psat_sweep_match.spice" in paths
     assert "sim/psat-sweep/psat_sweep_match.request.json" in paths
+
+
+# --- the thermal vector follows the first output-array device (issue #305) ---
+#
+# Both decks save the self-heating temperature node of ONE representative array
+# device, and `psat_record.stress()` looks the same trace up again. The instance
+# name used to be typed three times; it is now derived once from the first name
+# `output_array_devices()` returns and declared on the bench as `tj_rise_v`, so
+# the `.save` lines and the reducer's lookup cannot name different devices. The
+# committed DUT's first device is XQ1, so its decks do not move a byte (the
+# byte-identity test above and `--check`); a renamed first device must move both.
+
+
+def _renamed_dut(tmp_path, first="XQoutA"):
+    """The committed DUT with ONLY its first array device renamed (issue #305's repro)."""
+    text = gdb.netlist_text().replace("XQ1 COLL VB", f"{first} COLL VB", 1)
+    alt = tmp_path / f"dut-{first.lower()}.spice"
+    alt.write_text(text)
+    return alt
+
+
+def test_tj_rise_v_is_the_first_output_array_device_in_netlist_order():
+    assert gdb.tj_rise_v(_array(3, 8)) == "v(xdut.xq1.t)"
+    # Netlist order, not alphabetical -- and never the bias reference.
+    text = ("XQz COLL VB GND GND npn13G2 Nx=10\n"
+            "XQa COLL VB GND GND npn13G2 Nx=10\n"
+            "XQref VREF VREF GND GND npn13G2 Nx=10\n")
+    assert gdb.tj_rise_v(text) == "v(xdut.xqz.t)"
+    assert "xqref" not in gdb.tj_rise_v(text)
+
+
+@pytest.mark.parametrize("variant", list(gdb.PSAT_VARIANTS))
+def test_each_deck_saves_the_benchs_thermal_vector(variant):
+    """The committed DUT's first device is XQ1, so the vector is the probe both
+    committed decks already save, and it is in each deck's `.save` set."""
+    bench = gdb.psat_bench(variant)
+    assert bench["tj_rise_v"] == gdb.tj_rise_v() == "v(xdut.xq1.t)"
+    assert bench["tj_rise_v"] in _save_set(gdb.psat_deck(variant))
+
+
+@pytest.mark.parametrize("variant", list(gdb.PSAT_VARIANTS))
+def test_a_renamed_first_device_moves_each_decks_saved_thermal_vector(tmp_path, monkeypatch,
+                                                                      variant):
+    """Issue #305: with the first array device renamed, each deck inlines no XQ1
+    instance at all, so a `.save` line still asking for `v(xdut.xq1.t)` names a
+    device the deck does not have. The bench declares the vector and the `.save`
+    line is built from it."""
+    monkeypatch.setattr(gdb, "NETLIST", _renamed_dut(tmp_path))
+    bench = gdb.psat_bench(variant)
+    deck = gdb.psat_deck(variant)
+    assert bench["tj_rise_v"] == "v(xdut.xqouta.t)"
+    saved = _save_set(deck)
+    assert bench["tj_rise_v"] in saved
+    assert "v(xdut.xq1.t)" not in saved
+    # The saved probe names a device the inlined DUT really has.
+    assert "XQoutA COLL VB GND GND npn13G2 Nx=10" in deck.split("* ---- DUT", 1)[1]
+    assert "\nXQ1 " not in deck
 
 
 # --- The matched drive grid and its batch sharding ---
