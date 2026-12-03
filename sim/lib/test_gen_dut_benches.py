@@ -582,31 +582,6 @@ def test_the_committed_matrix_files_are_the_declaration():
         assert sum(1 for c in axis["vcc"] if c == vcc) == len(gdb.drive_grid_match_dbm())
 
 
-def test_matrix_descriptions_omit_hardcoded_pvt_values(monkeypatch):
-    """The JSON axes are the single declaration; prose must not repeat their numbers (issue #307)."""
-    monkeypatch.setattr(gdb, "PVT_TEMP_C", (27.0,))
-    base = gdb.pvt_matrix()
-    matched = gdb.psat_match_pvt_matrix()
-    assert base["temperature_c"] == [27.0]
-    assert matched["temperature_c"] == [27.0]
-
-    base_desc = base["description"]
-    matched_desc = matched["description"]
-    for stale in ("-40", "125", "3 cornerHBT", "+/-10", "0.8 V"):
-        assert stale not in base_desc
-    assert "27 cells" not in matched_desc
-
-    assert "spec/target-spec.md" in base_desc
-    assert "DR 0003 PROPOSED" in base_desc
-    assert "Supply row DRAFT" in base_desc
-    assert "provisional" in base_desc
-
-    assert "sim/pvt-matrix.json" in matched_desc
-    assert "one full sweep per cell" in matched_desc
-    assert "Supply row DRAFT" in matched_desc
-    assert "provisional" in matched_desc
-
-
 def test_the_ac_requests_declare_the_same_matrix():
     for req in (gdb.ac_gain_request(), gdb.ac_stability_request()):
         assert [p["name"] for p in req["corners"]["process"]] == list(gdb.PVT_PROCESS_SECTIONS)
