@@ -7,6 +7,8 @@ triage role. Newest first.
 
 ### 2026-12-03
 
+- **PR #314**: fix(sim): byte-compare generated decks in the bench freshness check
+- **Issue #313** (closed): Remove newline normalization from the bench generator freshness check
 - **PR #309**: refactor(sim): drop duplicated PVT values from matrix descriptions
 - **Issue #307** (closed): Remove hard-coded PVT values from generated matrix descriptions
 - **PR #306**: fix: derive the Psat thermal probe from the first output-array device
