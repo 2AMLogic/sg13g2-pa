@@ -25,6 +25,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import sys
 
 import numpy as np
@@ -56,8 +57,14 @@ VCC = gdb.VCC_NOM_V
 I_VCC = -0.210         # ngspice sign: delivered = -i(vcc)
 
 
-def _waveform(path, *, v_out=V_OUT_A, v_outl=V_OUTL_A, v_in=0.1):
-    """A settled steady-state trace carrying every node both variants may ask for."""
+def _waveform(path, *, v_out=V_OUT_A, v_outl=V_OUTL_A, v_in=0.1,
+              tj_key="v(xdut.xq1.t)", tj_rise=0.6):
+    """A settled steady-state trace carrying every node both variants may ask for.
+
+    ``tj_key``/``tj_rise`` put the representative device's temperature rise on
+    whatever trace the bench declares (issue #305); the default is the committed
+    DUT's, the first array device's self-heating node.
+    """
     n = N_PER * PER_STEP + 1
     t = np.arange(n) / (F0 * PER_STEP)
     s = np.sin(2 * math.pi * F0 * t)
@@ -74,7 +81,7 @@ def _waveform(path, *, v_out=V_OUT_A, v_outl=V_OUTL_A, v_in=0.1):
         "i(l.xdut.lchoke)": np.full(n, I_CHOKE),
         "v(xdut.coll)": VCC + 0.5 * s,
         "v(xdut.vb)": np.full(n, 0.85),
-        "v(xdut.xq1.t)": np.full(n, 0.6),
+        tj_key: np.full(n, tj_rise),
     }
     names = ["time"] + list(traces)
     cols = [t] + list(traces.values())
@@ -96,10 +103,12 @@ def _run_psat(report, rep_path, out_json, variant="match", rid="rid"):
     return rc, buf.getvalue()
 
 
-def _render(tmp_path, variant, remote="n/a"):
-    """Run psat_record.main for one variant; returns (markdown, json)."""
+def _render(tmp_path, variant, remote="n/a", **wave):
+    """Run psat_record.main for one variant; returns (markdown, json).
+
+    ``**wave`` is forwarded to `_waveform`, so a test can move a trace."""
     wav = os.path.join(tmp_path, "waveform.raw.json")
-    _waveform(wav)
+    _waveform(wav, **wave)
     report = {
         "environment": {"backend": "test", "remote": remote},
         "corners": [{
@@ -309,6 +318,66 @@ def test_the_bare_record_carries_the_tj_scope_statement_too(tmp_path):
     assert "\n".join(PSAT._tj_scope_md(NOMINAL_TJ_WHAT)) in stress_block
     assert "chip boundary" not in md
     assert "Vbsense" not in md
+
+
+# --- the thermal trace is the bench's, not a retyped instance name (issue #305) --
+#
+# `stress()` used to look `v(xdut.xq1.t)` up literally -- a third copy of the
+# instance name the two decks spell out in their `.save` lines. The bench now
+# derives that vector from the first name `output_array_devices()` returns, the
+# decks save it, and `stress()` reads the same key. Below, the DUT's first array
+# device is renamed and the waveform carries ONLY the new thermal key: a reducer
+# still on the literal finds no such trace (KeyError) and cannot produce a Tj.
+
+RENAMED_TJ_KEY = "v(xdut.xqouta.t)"
+RENAMED_TJ_RISE = 41.5     # C over ambient -- deliberately not the fixture's 0.6
+
+
+def _renamed_dut(tmp_path):
+    """The committed DUT with ONLY its first array device renamed (issue #305's repro)."""
+    text = gdb.netlist_text().replace("XQ1 COLL VB", "XQoutA COLL VB", 1)
+    alt = tmp_path / "dut-renamed.spice"
+    alt.write_text(text)
+    return alt
+
+
+@pytest.mark.parametrize("variant", ["bare", "match"])
+def test_tj_peak_on_the_committed_dut_is_unchanged(tmp_path, variant):
+    """The committed DUT's derived vector is the probe the fixture has always
+    carried, so the reduced `Tj max C` is the same `ambient + 0.6` it was before
+    issue #305: the decks did not move a byte, and neither does the reading."""
+    _md, doc = _render(tmp_path, variant)
+    assert doc["points"][0]["stress"]["tj_max_c"] == pytest.approx(27 + 0.6)
+
+
+@pytest.mark.parametrize("variant", ["bare", "match"])
+def test_tj_peak_is_read_from_the_benchs_thermal_trace_after_a_rename(tmp_path, monkeypatch,
+                                                                      variant):
+    """Issue #305: `Tj max C` = ambient + the peak of the trace the BENCH names.
+
+    The waveform carries `v(xdut.xqouta.t)` and no `v(xdut.xq1.t)` at all, so the
+    figure can only have come from the renamed device's trace. This is the test
+    that fails while `stress()` keeps a literal instance name of its own."""
+    monkeypatch.setattr(gdb, "NETLIST", _renamed_dut(tmp_path))
+    assert gdb.psat_bench(variant)["tj_rise_v"] == RENAMED_TJ_KEY
+    _md, doc = _render(tmp_path, variant, tj_key=RENAMED_TJ_KEY, tj_rise=RENAMED_TJ_RISE)
+    # The waveform really has only the new thermal key, not both.
+    wav = json.load(open(os.path.join(str(tmp_path), "waveform.raw.json")))
+    names = [v["name"] for v in wav["variables"]]
+    assert RENAMED_TJ_KEY in names and "v(xdut.xq1.t)" not in names
+    st = doc["points"][0]["stress"]
+    assert st["tj_max_c"] == pytest.approx(27 + RENAMED_TJ_RISE)
+    assert st["tj_max_c"] != pytest.approx(27 + 0.6)      # not the committed probe's value
+    assert st["frac_tj_outside"] == 0.0                   # 68.5 C is inside the (M) window
+
+
+@pytest.mark.parametrize("module", [gdb, PSAT], ids=["gen_dut_benches", "psat_record"])
+def test_neither_role_spells_out_the_device_instance_name(module):
+    """The three literals are gone: neither file names a concrete `xdut.<inst>.t`.
+    The generator builds the key from `output_array_devices()` and the reducer
+    reads it off the bench -- the only way the two stay on one device."""
+    src = Path(module.__file__).read_text(encoding="utf-8")
+    assert not re.search(r"xdut\.\w+\.t", src), module.__name__
 
 
 # --- the Conditions bullet must stay readable when the run is sharded ---------

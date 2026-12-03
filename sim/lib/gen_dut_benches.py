@@ -485,6 +485,21 @@ def output_array(text=None):
     return len(devices), nx
 
 
+def tj_rise_v(text=None):
+    """The trace carrying the representative device's temperature rise over ambient:
+    ``v(xdut.<first output-array device>.t)``.
+
+    The device is the FIRST one `output_array_devices()` returns, in netlist order:
+    every array device shares COLL/VB and the card, so one self-heating node stands
+    for all of them (the decks say so). Derived, never typed: both decks build their
+    `.save` line from this (through `psat_bench`) and `psat_record.stress()` reads
+    the same key, so a renamed first device moves the two together (issue #305)
+    instead of leaving the decks asking for a device the inlined DUT does not have.
+    """
+    first = output_array_devices(text)[0][0]
+    return f"v(xdut.{first}.t)"
+
+
 # The DUT's on-chip DC block, between RFOUT and the collector. The matched network
 # absorbs its reactance, so its value is read from the netlist for the same reason the
 # array size is: a hand-copied 100p would silently stop cancelling if the DUT changed,
@@ -671,13 +686,16 @@ def psat_bench(variant="bare"):
     """Every fact the deck and the record must agree on, for one psat variant.
 
     ``psat_record.py`` reads the bench name, the load and harmonic-termination prose
-    and the three extraction node names from here. That is the point: the two variants
+    and the extraction node names from here. That is the point: the two variants
     put the load power and the chip-boundary current on DIFFERENT nodes, and both
     moves fail silently if the reducer keeps its own copy. `i(vlsense)` is `Cblock`'s
     current in the bare deck (nothing else sits on `out`) and the *load* current in the
     matched one, so a reducer that kept using it for per-device `I_C` would print a
     wrong `Ic pk mA` column with no error raised; and `v(out) * i(vlsense)` is a power
     only while the two are the same node, which the matched deck's network breaks.
+    ``tj_rise_v`` is the same trace for both variants (one DUT, one representative
+    device): the one each `.save` line names and `stress()` looks up, derived by
+    `tj_rise_v()` from the netlist rather than typed here or in the reducer.
     """
     if variant not in PSAT_VARIANTS:
         raise ValueError(f"unknown psat variant {variant!r} (want one of {PSAT_VARIANTS})")
@@ -691,6 +709,7 @@ def psat_bench(variant="bare"):
             "p_out_v": "v(out)", "p_out_i": "i(vlsense)",
             "ic_sense_i": "i(vlsense)",
             "ic_sense_md": "i(load)",
+            "tj_rise_v": tj_rise_v(),
             "network": None,
             "load_md": f"Load: {RL_OHM:g} ohm resistive.",
             "terminations_md": (
@@ -708,6 +727,7 @@ def psat_bench(variant="bare"):
         "p_out_v": "v(outl)", "p_out_i": "i(vlsense)",
         "ic_sense_i": "i(vbsense)",
         "ic_sense_md": "i(RFOUT boundary)",
+        "tj_rise_v": tj_rise_v(),
         "network": net,
         "load_md": (
             f"Load: {RL_OHM:g} ohm resistive **through an ideal, lossless off-chip "
@@ -758,7 +778,7 @@ Rl outl 0 {RL_OHM:g}
 * Saved set: port/supply waveforms for rf_extract, plus the collector/base nodes and the
 * self-heating temperature node of the first array device (the 14 devices share COLL/VB and
 * are identical, so one is representative; the record says so).
-.save v(out) v(in) v(vcc) v(amp) i(vlsense) i(vcc) i(bs) i(l.xdut.lchoke) v(xdut.coll) v(xdut.vb) v(xdut.xq1.t)
+.save v(out) v(in) v(vcc) v(amp) i(vlsense) i(vcc) i(bs) i(l.xdut.lchoke) v(xdut.coll) v(xdut.vb) {b['tj_rise_v']}
 """
         return h + dut_block() + body
 
@@ -856,7 +876,7 @@ Rl outl 0 {RL_OHM:g}
 * rf_extract, and the collector/base nodes plus the self-heating temperature node of the
 * first array device (the {net['n_units']} devices share COLL/VB and are identical, so one is
 * representative; the record says so).
-.save v(out) v(outl) v(in) v(vcc) v(amp) i(vbsense) i(vlsense) i(vcc) i(bs) i(l.xdut.lchoke) v(xdut.coll) v(xdut.vb) v(xdut.xq1.t)
+.save v(out) v(outl) v(in) v(vcc) v(amp) i(vbsense) i(vlsense) i(vcc) i(bs) i(l.xdut.lchoke) v(xdut.coll) v(xdut.vb) {b['tj_rise_v']}
 """
     return h + dut_block() + body
 
