@@ -13,6 +13,9 @@ joins `sim/` without joining `GENERATORS` is caught by name, the way
 `test_record_provenance.py` catches an unlisted record renderer. Issue #268
 makes that roster the one list for generator checks. The private-access check
 uses `sim_modules()` so it also covers record renderers and shared helpers.
+Issue #313 adds the byte-identity tests: the driver compared through a
+text-mode read, which folds CRLF to LF, so a newline-rewritten copy of a
+content-hashed deck passed `--check`.
 
 The request-skeleton tests pin the serialised key order, because the committed
 `*.request.json` files are content-hashed evidence: a reordered dict is a
@@ -84,6 +87,30 @@ def test_check_reports_a_missing_file_without_writing_it_back(tmp_path):
     (tmp_path / "a.txt").unlink()
     assert bg.write_or_check(OUTPUTS, ["--check"], "t.py", tmp_path, "t.py") == 1
     assert not (tmp_path / "a.txt").exists()
+
+
+DECK = {"deck.spice": ".end\n"}
+# Both read as ".end\n" in text mode; neither is the bytes DECK encodes to.
+NEWLINE_VARIANTS = [b".end\r\n", b".end\r"]
+NEWLINE_IDS = ["crlf", "lone-cr"]
+
+
+@pytest.mark.parametrize("on_disk", NEWLINE_VARIANTS, ids=NEWLINE_IDS)
+def test_check_reports_a_newline_rewritten_copy_as_stale_and_leaves_its_bytes_alone(
+    on_disk, tmp_path, capsys
+):
+    """Issue #313: the gate compares bytes, so a CRLF copy is stale, not equal."""
+    (tmp_path / "deck.spice").write_bytes(on_disk)
+    assert bg.write_or_check(DECK, ["--check"], "t.py", tmp_path, "regen-me") == 1
+    err = capsys.readouterr().err
+    assert "STALE_BENCH" in err and "deck.spice" in err and "regen-me" in err
+    assert (tmp_path / "deck.spice").read_bytes() == on_disk
+
+
+def test_a_write_produces_the_lf_bytes_and_the_next_check_passes(tmp_path):
+    bg.write_or_check(DECK, [], "t.py", tmp_path, "t.py")
+    assert (tmp_path / "deck.spice").read_bytes() == b".end\n"
+    assert bg.write_or_check(DECK, ["--check"], "t.py", tmp_path, "t.py") == 0
 
 
 def test_the_ok_message_is_printed_only_on_a_passing_check(tmp_path, capsys):
