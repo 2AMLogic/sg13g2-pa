@@ -735,3 +735,44 @@ def test_the_nominal_cell_records_carry_no_matrix_tj_scope_statement(tmp_path):
         md, _doc = _render(str(tmp_path), variant)
         assert '"Worst stress" bullet' not in md
         assert "Per-cell detail" not in md
+
+
+def test_matrix_preserves_first_seen_cell_order_with_failure_only_cells_last(tmp_path):
+    """Cells appear in first-seen order: extracted cells first, then failure-only cells."""
+    wav = str(tmp_path / "wav.json")
+    _waveform(wav)
+    corners = [
+        {"corner_id": "hbt_bcs/fail0", "process": "hbt_bcs", "temperature_c": 125.0,
+         "supply_v": {"vamp": 1.0, "vcc": 0.72}, "status": "error"},
+        {"corner_id": "hbt_wcs/pt0", "process": "hbt_wcs", "temperature_c": 27.0,
+         "supply_v": {"vamp": 0.01, "vcc": 0.88}, "status": "pass",
+         "artifacts": {"waveform": wav}},
+        {"corner_id": "hbt_typ/pt0", "process": "hbt_typ", "temperature_c": -40.0,
+         "supply_v": {"vamp": 0.01, "vcc": 0.8}, "status": "pass",
+         "artifacts": {"waveform": wav}},
+        {"corner_id": "hbt_bcs/fail1", "process": "hbt_bcs", "temperature_c": -40.0,
+         "supply_v": {"vamp": 1.0, "vcc": 0.88}, "status": "error"},
+    ]
+    report = {"provenance": {"input": {"content_hash": MATCH_DECK_HASH}},
+              "environment": {"backend": "test", "remote": "n/a"}, "corners": corners}
+    out_json = tmp_path / "rec.json"
+    rc, md = _run_psat(report, str(tmp_path / "report.json"), str(out_json), "match", "rid-order")
+    assert rc == 0
+    doc = json.loads(out_json.read_text())
+    expected = [
+        {"process": "hbt_wcs", "temperature_c": 27.0, "vcc": 0.88},
+        {"process": "hbt_typ", "temperature_c": -40.0, "vcc": 0.8},
+        {"process": "hbt_bcs", "temperature_c": 125.0, "vcc": 0.72},
+        {"process": "hbt_bcs", "temperature_c": -40.0, "vcc": 0.88},
+    ]
+    assert [c["cell"] for c in doc["cells"]] == expected
+    assert [len(c["points"]) for c in doc["cells"]] == [1, 1, 0, 0]
+    assert [len(c["failures"]) for c in doc["cells"]] == [0, 0, 1, 1]
+    table_rows = [ln for ln in md.split("## Per-cell figures", 1)[1].split("## Per-cell detail", 1)[0].splitlines()
+                  if ln.startswith("| `hbt_")]
+    assert [r.split("|")[1].strip() for r in table_rows] == [
+        "`hbt_wcs` / 27 C / 0.88 V",
+        "`hbt_typ` / -40 C / 0.8 V",
+        "`hbt_bcs` / 125 C / 0.72 V",
+        "`hbt_bcs` / -40 C / 0.88 V",
+    ]

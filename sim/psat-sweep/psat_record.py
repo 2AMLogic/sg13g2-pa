@@ -237,7 +237,7 @@ def verified_dut(rep, deck, netlist):
 
 
 def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
-                  cell_order, by_cell, out_json, run_dir=None):
+                  by_cell, out_json, run_dir=None):
     """The PVT-matrix record (issue #173): one reduction per cell, per-cell
     ratified-row verdicts, per-cell breakdown/window labels -- all provisional
     while the Supply row is DRAFT. ``run_dir`` (issue #194)
@@ -266,8 +266,7 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
     netlist_link = os.path.relpath(netlist, record_dir)
     n_cells_declared = gdb.pvt_cell_count()
     cells = []
-    for key in cell_order:
-        grp = by_cell[key]
+    for grp in by_cell.values():
         grp["points"].sort(key=lambda p: p["p_in_w"])
         red, red_err = None, None
         try:
@@ -529,23 +528,21 @@ def main(argv):
     # always written; several -> the matrix record (issue #173): one reduction
     # per cell, never one reduction over the whole report (points from
     # different cells are not one drive sweep).
-    cell_order, by_cell = [], {}
+    by_cell = {}
     for p in points:
         key = (p["cell"]["process"], p["cell"]["temperature_c"], p["cell"]["vcc"])
         if key not in by_cell:
             by_cell[key] = {"cell": p["cell"], "points": [], "failures": []}
-            cell_order.append(key)
         by_cell[key]["points"].append(p)
     for f in failures:
         key = (f["cell"]["process"], f["cell"]["temperature_c"], f["cell"]["vcc"])
         if key not in by_cell:
             by_cell[key] = {"cell": f["cell"], "points": [], "failures": []}
-            cell_order.append(key)
         by_cell[key]["failures"].append(f)
 
-    if len(cell_order) > 1:
+    if len(by_cell) > 1:
         return render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
-                             cell_order, by_cell, out_json,
+                             by_cell, out_json,
                              run_dir=run_dir)
 
     points.sort(key=lambda p: p["p_in_w"])
