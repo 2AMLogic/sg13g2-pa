@@ -303,6 +303,26 @@ def test_the_pilot_and_the_ac_record_reduce_a_sidecar_to_the_same_figures(tmp_pa
     assert f"min S21 over band {draw[0]:.2f} dB, worst S11 {draw[1]:.2f} dB." in buf.getvalue()
 
 
+def test_each_draw_is_reduced_once_through_the_shared_band_extrema(tmp_path, monkeypatch):
+    """Not a private copy of the band reduction (issue #301): one
+    `sparams.band_extrema` call per completed draw, the function the AC gain
+    record reduces each of its cells through."""
+    import sparams
+    rep = _ac_report(tmp_path / "mc_ac_mismatch", "hbt_typ_mismatch", [17., 16.], [-1.5, -2.])
+    path = _write(tmp_path / "mc_ac_mismatch.report.json", rep)
+    calls = []
+    real = sparams.band_extrema
+
+    def wrapped(s):
+        calls.append(s)
+        return real(s)
+
+    monkeypatch.setattr(sparams, "band_extrema", wrapped)
+    draws = mpr.ac_draws(mpr.load_run(path), Path(path))
+    assert len(calls) == 2
+    assert [(round(a, 6), round(b, 6)) for a, b in draws] == [(17.0, -1.5), (16.0, -2.0)]
+
+
 def test_probe_capture_parses_envelope_among_noise(tmp_path):
     cap = tmp_path / "cap.json"
     cap.write_text('some log line\n{"schema_version": 1, "error": {\n'

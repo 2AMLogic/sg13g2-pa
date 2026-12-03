@@ -68,9 +68,12 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
             continue
         freq, d = load_complex_vectors(c["artifacts"]["complex_vectors"], report_path)
         s = sp.s_from_nodes(d)
-        st = sp.stability(s)
-        rows.append({"cell": cell, "freq": freq, "s": s, "st": st,
-                     "corner_id": c.get("corner_id", "?")})
+        row = {"cell": cell, "freq": freq, "corner_id": c.get("corner_id", "?")}
+        if kind == "gain":
+            row["band"] = sp.band_extrema(s)
+        else:
+            row["st"] = sp.stability(s)
+        rows.append(row)
     out = []
     w = out.append
     # The rungs this record grades, kept for the findings section below: every
@@ -118,9 +121,7 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
         w("| Cell | min S21 dB | worst S11 dB | Power gain | S11 |")
         w("|---|---|---|---|---|")
         for r in rows:
-            s21 = sp.db20(r["s"]["s21"])
-            s11 = sp.db20(r["s"]["s11"])
-            mn, wx = float(np.min(s21)), float(np.max(s11))
+            mn, wx = r["band"]
             rg = rung(mn > sr.GAIN_TARGET_DB, mn > sr.GAIN_FALLBACK_DB)
             rs = rung(wx < sr.S11_TARGET_DB, wx < sr.S11_FALLBACK_DB)
             gain_rungs.append(rg)
@@ -136,8 +137,8 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
         if rows:
             w("")
             w(f"**Worst cell over the matrix**: min S21 "
-              f"{min(float(np.min(sp.db20(r['s']['s21']))) for r in rows):.2f} dB, worst "
-              f"S11 {max(float(np.max(sp.db20(r['s']['s11']))) for r in rows):.2f} dB.")
+              f"{min(r['band'][0] for r in rows):.2f} dB, worst "
+              f"S11 {max(r['band'][1] for r in rows):.2f} dB.")
     else:
         w(f"## Per-cell stability, {rows[0]['freq'][0] / 1e6:.0f} MHz - "
           f"{rows[0]['freq'][-1] / 1e9:.0f} GHz" if rows else "## Per-cell stability")
@@ -210,7 +211,6 @@ def main(argv):
         return 1
     freq, d = load_complex_vectors(corner["artifacts"]["complex_vectors"], report_path)
     s = sp.s_from_nodes(d)
-    st = sp.stability(s)
     out = []
     w = out.append
     w(f"# {'ac-gain' if kind == 'gain' else 'ac-stability'} record {rid}")
@@ -236,6 +236,7 @@ def main(argv):
     w(f"- klt {klt_v}; {ng_v}; PDK per `sim/pdk.json`.")
     w("")
     if kind == "gain":
+        mn, wx = sp.band_extrema(s)
         w(f"## Band results ({_band_summary(freq)})")
         w("")
         w("| f (MHz) | S21 (dB) | S11 (dB) | S22 (dB) |")
@@ -247,12 +248,13 @@ def main(argv):
         w(f"Transducer gain = |S21|^2 with {gdb.RS_OHM:g} ohm source and {gdb.RL_OHM:g} ohm "
           f"load. Spec targets (power gain > {sr.GAIN_TARGET_DB:g} dB, S11 < {sr.S11_TARGET_DB:g} dB) "
           "are reported against, not asserted: "
-          f"min S21 over band {_fmt(float(np.min(sp.db20(s['s21']))))} dB, "
-          f"worst S11 {_fmt(float(np.max(sp.db20(s['s11']))))} dB.")
+          f"min S21 over band {_fmt(mn)} dB, "
+          f"worst S11 {_fmt(wx)} dB.")
         w("The network is not matched -- the DUT's `Cin`/`Cblock`/`Lchoke` are placeholder parts "
           f"(values in `{NETLIST_REL}`) -- so a poor S11 is expected and is the honest bench "
           "output.")
     else:
+        st = sp.stability(s)
         w(f"## Stability, {_fmt(freq[0] / 1e6, 1)} MHz - {_fmt(freq[-1] / 1e9, 2)} GHz ({len(freq)} points)")
         w("")
         imin = int(np.argmin(st["mu"]))
