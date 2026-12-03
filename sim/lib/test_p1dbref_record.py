@@ -261,3 +261,65 @@ def test_the_cell_label_is_the_shared_one(tmp_path):
     assert rc == 0
     cell = _matrix_record()["cells"][0]["cell"]
     assert f"### {pvt_cells.cell_md(cell)}" in md
+
+
+def test_probe_preserves_first_seen_cell_order_and_reports_failure_only_cells_separately(tmp_path):
+    """Extracted cells stay in first-seen order; failure-only cells get no row and
+    are reported under failures."""
+    probe_cells = [
+        ("hbt_wcs", 125.0, 0.72, 19.4, 19.0),
+        ("hbt_typ", 27.0, 0.8, 20.6, 20.0),
+    ]
+    corners = [{
+        "corner_id": "hbt_bcs/fail0", "status": "error", "process": "hbt_bcs",
+        "temperature_c": 125.0, "supply_v": {"vamp": 0.01, "vcc": 0.72},
+    }]
+    for idx, (pav, pin) in enumerate(zip(gdb.P1DBREF_PROBE_GRID_DBM[:2], PROBE_PIN_W[:2])):
+        for ci, (proc, temp, vcc, g0, _gref) in enumerate(probe_cells):
+            wav = str(tmp_path / f"wav-{ci}-{idx}.json")
+            _probe_waveform(wav, pin, g0 - C_PER_W * pin)
+            corners.append({
+                "corner_id": f"{proc}/vamp={gdb.amp_v(pav):.3f}_vcc={vcc:.3f}V/{temp:g}C",
+                "status": "pass", "process": proc, "temperature_c": temp,
+                "supply_v": {"vamp": gdb.amp_v(pav), "vcc": vcc},
+                "artifacts": {"waveform": wav},
+            })
+    report = {"environment": {"backend": "test", "remote": "n/a"}, "corners": corners,
+              "provenance": {"input": {"content_hash": MATCH_DECK_HASH}}}
+    # Matrix cells in reverse order to verify key lookup, not positional zipping.
+    matrix = _matrix_record()
+    matrix["cells"] = []
+    for proc, temp, vcc, _g0, gref in reversed(probe_cells):
+        entry = _matrix_record(g_ref=gref)["cells"][0]
+        entry["cell"] = {"process": proc, "temperature_c": temp, "vcc": vcc}
+        matrix["cells"].append(entry)
+
+    rep_path = tmp_path / "probe-report.json"
+    matrix_path = tmp_path / "matrix.json"
+    out_json = tmp_path / "probe.json"
+    rep_path.write_text(json.dumps(report))
+    matrix_path.write_text(json.dumps(matrix))
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = PR.main(["p1dbref_record.py", "probe-order", "deadbee", "0",
+                      "klt 0.9.1", "ngspice-47", str(rep_path), str(matrix_path), str(out_json)])
+    assert rc == 0
+    md = buf.getvalue()
+    doc = json.loads(out_json.read_text())
+    assert [c["cell"] for c in doc["cells"]] == [
+        {"process": "hbt_wcs", "temperature_c": 125.0, "vcc": 0.72},
+        {"process": "hbt_typ", "temperature_c": 27.0, "vcc": 0.8},
+    ]
+    assert [pytest.approx(e, abs=1e-6) for e in (0.4, 0.6)] == [
+        c["analysis"]["epsilon_db"] for c in doc["cells"]
+    ]
+    assert [f["corner_id"] for f in doc["failures"]] == ["hbt_bcs/fail0"]
+    table_rows = [ln for ln in md.split("## Per-cell reference verification", 1)[1]
+                  .split("## Per-cell detail", 1)[0].splitlines()
+                  if ln.startswith("| `hbt_")]
+    assert [r.split("|")[1].strip() for r in table_rows] == [
+        "`hbt_wcs` / 125 C / 0.72 V",
+        "`hbt_typ` / 27 C / 0.8 V",
+    ]
+    assert "## Points that could not be extracted" in md
+    assert "- `hbt_bcs/fail0`: `KLT_STATUS_error`" in md

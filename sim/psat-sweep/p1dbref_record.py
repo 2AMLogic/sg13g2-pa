@@ -138,20 +138,17 @@ def render(rid, git_sha, dirty, klt_v, ng_v, rep, matrix, out_json, dut):
     points, failures = extract_corners(rep, bench)
 
     by_cell = {}
-    order = []
     for p in points:
         key = (p["cell"]["process"], p["cell"]["temperature_c"], p["cell"]["vcc"])
         if key not in by_cell:
             by_cell[key] = {"cell": p["cell"], "points": []}
-            order.append(key)
         by_cell[key]["points"].append(p)
 
     mcells = {(c["cell"]["process"], c["cell"]["temperature_c"], c["cell"]["vcc"]): c
               for c in matrix.get("cells", [])}
 
     rows = []
-    for key in order:
-        grp = by_cell[key]
+    for key, grp in by_cell.items():
         grp["points"].sort(key=lambda q: q["p_in_w"])
         m = mcells.get(key)
         analysis = {"matrix_record_has_cell": m is not None}
