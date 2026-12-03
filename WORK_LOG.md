@@ -5,8 +5,25 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-03
+
+- **PR #296**: refactor: simplify RF window checks and report configured settings
+- **Issue #293** (closed): Drop dead n_window plumbing, redundant n_period_guard, and retyped extractor literals from rf_extract.py and check_known_answer.py
+
 ### 2026-12-02
 
+- **PR #295**: refactor: extract batch run provenance from the Psat renderer
+- **PR #290**: fix: exit AC and matched Psat runners before dispatch on failed matrix preflight
+- **PR #288**: refactor: derive thermal records from the bench constants
+- **PR #289**: refactor(sim): derive Psat and P1dB record text from shared bench definitions
+- **PR #284**: fix(sim): derive AC report bands and thresholds from their sources
+- **PR #280**: fix: derive batch job capacity arithmetically in batch_hosts
+- **Issue #291** (closed): Isolate batch log and receipt parsing from the Psat renderer
+- **Issue #283** (closed): Stop AC and matched Psat runners before dispatch when matrix preflight fails
+- **Issue #286** (closed): Drop redundant preflight from known-answer-thermal/run.sh and format retyped bench constants in thermal_record.py
+- **Issue #285** (closed): Drop dead request_path plumbing, cross-module private accesses, and retyped bench literals from psat_record.py and p1dbref_record.py
+- **Issue #281** (closed): Drop dead failure-tracker plumbing and retyped band/spec literals from ac_record.py
+- **Issue #279** (closed): Compute batch shard capacity directly in batch_hosts
 - **PR #278**: refactor(sim): single-source mc-pilot array size and section names
 - **Issue #276** (closed): Single-source mc-pilot section names, array size, sha256 helper, and test loader
 - **PR #272**: fix(sim): point AC runner headers at the DUT benches table
