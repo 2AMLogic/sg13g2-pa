@@ -7,6 +7,8 @@ triage role. Newest first.
 
 ### 2026-12-03
 
+- **PR #309**: refactor(sim): drop duplicated PVT values from matrix descriptions
+- **Issue #307** (closed): Remove hard-coded PVT values from generated matrix descriptions
 - **PR #306**: fix: derive the Psat thermal probe from the first output-array device
 - **Issue #305** (closed): Derive the Psat temperature trace from the first DUT output transistor
 - **PR #302**: refactor: compute AC band extrema once per cell in sparams; stability only in stability records
