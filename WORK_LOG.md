@@ -7,6 +7,12 @@ triage role. Newest first.
 
 ### 2026-12-03
 
+- **PR #302**: refactor: compute AC band extrema once per cell in sparams; stability only in stability records
+- **PR #299**: refactor: rely on by_cell insertion order in Psat and P1dB renderers
+- **PR #254**: spec: record the operator's ratification of DR 0004 in status-only record 0006
+- **Issue #301** (closed): Compute AC band extrema once for gain records and Monte Carlo draws
+- **Issue #298** (closed): Remove redundant cell-order lists from the Psat and P1dB record renderers
+- **Issue #252** (closed): Record status: decision record 0004 was ratified by operator on 2026-11-30 (PR #134); file still reads proposed
 - **PR #296**: refactor: simplify RF window checks and report configured settings
 - **Issue #293** (closed): Drop dead n_window plumbing, redundant n_period_guard, and retyped extractor literals from rf_extract.py and check_known_answer.py
 
