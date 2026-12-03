@@ -83,7 +83,10 @@ def write_or_check(outputs, args, tool_name, root, regen_cmd, ok_message=None):
 
     ``outputs`` maps a path relative to ``root`` to its full text; ``args`` is
     the argument list *without* the program name (``sys.argv[1:]``);
-    ``tool_name`` and ``regen_cmd`` appear in the messages.
+    ``tool_name`` and ``regen_cmd`` appear in the messages. Each text is
+    encoded as UTF-8 once, and those bytes are both what is written and what
+    the check compares against the file: no newline translation and no locale
+    encoding, so a CRLF copy of a deck is stale, not equal (issue #313).
 
     Returns 0 (written, or every file matches), 1 (at least one file is stale)
     or 2 (unusable arguments -- nothing is written and nothing is compared).
@@ -97,12 +100,13 @@ def write_or_check(outputs, args, tool_name, root, regen_cmd, ok_message=None):
     stale = []
     for rel, text in outputs.items():
         path = pathlib.Path(root) / rel
+        data = text.encode("utf-8")
         if check:
-            if not path.is_file() or path.read_text() != text:
+            if not path.is_file() or path.read_bytes() != data:
                 stale.append(rel)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_bytes(data)
     if stale:
         print("%s: STALE_BENCH: regenerate with `%s`: %s"
               % (tool_name, regen_cmd, ", ".join(stale)), file=sys.stderr)
