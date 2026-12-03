@@ -2,12 +2,14 @@
 import math
 import os
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rf_extract as rx  # noqa: E402
+from script_loader import load_script
 
 F0 = 1e9
 T = 1 / F0
@@ -100,13 +102,15 @@ def test_unsettled_trace_rejected():
     assert e.value.code == "UNSETTLED"
 
 
-def test_unsettled_supply_current_rejected():
+def test_unsettled_supply_current_rejected(monkeypatch):
+    monkeypatch.setattr(rx, "SETTLE_CURRENT_REL", 0.0005)
     t = grid()
     vl, il, *_ = sine_into_50(t)
     i_dc = 0.02 * (1 + 2e-3 * t / T)  # P_out flat, current drifting 0.2 %/period
     with pytest.raises(rx.ExtractError) as e:
         rx.extract(t, F0, vl, il, supplies=[(np.ones_like(t), i_dc)])
     assert e.value.code == "UNSETTLED"
+    assert "more than 0.05 %" in str(e.value)
 
 
 def test_fewer_than_100_periods_rejected():
@@ -117,12 +121,30 @@ def test_fewer_than_100_periods_rejected():
     assert e.value.code == "TOO_FEW_PERIODS"
 
 
-def test_coarse_time_step_rejected():
-    t = grid(per=100)  # T/100 > T/200
+def test_window_needs_room_for_settling_run():
+    t = grid(n_periods=rx.MIN_PERIODS)
+    vl, il, *_ = sine_into_50(t)
+    largest_window = rx.MIN_PERIODS - rx.SETTLE_RUN
+    r = rx.extract(t, F0, vl, il, supplies=[], n_periods=largest_window)
+    assert r["window_start_period"] == rx.SETTLE_RUN
+    with pytest.raises(rx.ExtractError) as e:
+        rx.extract(t, F0, vl, il, supplies=[], n_periods=largest_window + 1)
+    assert e.value.code == "TOO_FEW_PERIODS"
+
+
+@pytest.mark.parametrize(
+    ("step_fraction", "limit"),
+    [(1 / 250, "T/250 = 4e-12 s"), (0.0048, "0.0048 T = 4.8e-12 s")],
+)
+def test_coarse_time_step_rejected(monkeypatch, step_fraction, limit):
+    monkeypatch.setattr(rx, "MAX_STEP_FRAC", step_fraction)
+    t = grid()
+    t[1] = 4.803e-12  # Below T/208 but above both configured limits.
     vl, il, *_ = sine_into_50(t)
     with pytest.raises(rx.ExtractError) as e:
         rx.extract(t, F0, vl, il, supplies=[])
     assert e.value.code == "STEP_TOO_COARSE"
+    assert f"exceeds {limit}" in str(e.value)
 
 
 def test_zero_valued_trace_is_settled():
@@ -142,6 +164,53 @@ def test_mismatched_input_port_args_rejected():
     vl, il, vs, _ = sine_into_50(t)
     with pytest.raises(rx.ExtractError):
         rx.extract(t, F0, vl, il, supplies=[], v_in=vs)
+
+
+def test_known_answer_settings_track_constants(monkeypatch, tmp_path, capsys):
+    bench = load_script("_known_answer", "sim/known-answer/check_known_answer.py")
+
+    def render(mode="normal"):
+        # With no reports in tmp_path, main prints the defaults without a run-specific row.
+        bench.main(
+            ["check_known_answer.py", "test", "abc123", "0", "test", tmp_path, mode]
+        )
+        return capsys.readouterr().out
+
+    record = Path(bench.HERE, "records", "20261124-112842-1e34f506.md").read_text(
+        encoding="utf-8"
+    )
+    defaults = record[
+        record.index("## Extraction settings") : record.index("- This run:")
+    ]
+    assert defaults + "\n## Provenance" in render()
+
+    monkeypatch.setitem(bench.CASES["sine_50"], "rl", 51.5)
+    assert "51.5 ohm resistor (sine_50), 50 ohm (sine_h3)" in render()
+
+    monkeypatch.setitem(bench.CASES["sine_h3"], "rl", 51.5)
+    monkeypatch.setattr(bench, "F0", 2.5e9)
+    monkeypatch.setitem(bench.CASES["dc_load"], "rl", 101.0)
+    monkeypatch.setitem(bench.CASES["sine_75"], "rl", 76.0)
+    monkeypatch.setattr(rx, "MAX_STEP_FRAC", 0.0048)
+    monkeypatch.setattr(rx, "MIN_PERIODS", 120)
+    monkeypatch.setattr(rx, "GRID_PER_PERIOD", 500)
+    monkeypatch.setattr(rx, "SETTLE_POWER_DB", 0.02)
+    monkeypatch.setattr(rx, "SETTLE_CURRENT_REL", 0.0025)
+    monkeypatch.setattr(rx, "SETTLE_RUN", 12)
+    monkeypatch.setattr(rx, "DEFAULT_WINDOW", 24)
+    report = render("wrong-load")
+    assert (
+        "51.5 ohm resistor (sine_50, sine_h3), 101 ohm (dc_load), 76 ohm (sine_75"
+        in report
+    )
+    assert "this run compares a 76 ohm load with the 50 ohm analytic value" in report
+    assert "source 50 ohm behind a 1 V sine at f0 = 2.5 GHz" in report
+    assert (
+        "<= 0.0048 T and\n  >= 120 periods); uniform-grid resample at 500 points per period"
+        in report
+    )
+    assert "0.02 dB (P_out) / 0.25 % (supply current), 12 consecutive periods" in report
+    assert "24 integer RF periods (the last 24 of the trace)" in report
 
 
 # --- sweep reducer -----------------------------------------------------------
