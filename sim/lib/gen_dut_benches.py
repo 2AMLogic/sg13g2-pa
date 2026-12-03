@@ -419,8 +419,8 @@ def pvt_matrix():
     return {
         "description": (
             "sg13g2-pa PVT corner box (spec/target-spec.md), declared once by "
-            "sim/lib/gen_dut_benches.py: 3 cornerHBT.lib sections x -40/27/125 C "
-            "x supply nominal +/-10 % (nominal 0.8 V, DR 0003 PROPOSED -- Supply "
+            "sim/lib/gen_dut_benches.py across cornerHBT.lib process sections, "
+            "ambient temperatures and supply points (DR 0003 PROPOSED -- Supply "
             "row DRAFT, so results are provisional). Checked against the "
             "ac-gain / ac-stability requests and reports with "
             "`klt corner-matrix check`."),
@@ -439,7 +439,7 @@ def psat_match_pvt_matrix():
     m["supply_v"] = drive_supply_axis(drive_grid_match_dbm())
     m["description"] = (
         "sg13g2-pa PVT corner box drive-crossed for sim/psat-sweep's matched "
-        "bench: the 27 cells of sim/pvt-matrix.json x the matched drive grid "
+        "bench: the cells of sim/pvt-matrix.json x the matched drive grid "
         "(one full sweep per cell; vamp/vcc pairs sweep together by index). "
         "Declared once by sim/lib/gen_dut_benches.py; Supply row DRAFT, so "
         "results are provisional. Checked with `klt corner-matrix check`.")
