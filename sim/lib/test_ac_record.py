@@ -72,6 +72,19 @@ def _corners(tmp_path, cells):
     return corners
 
 
+def _spy(monkeypatch, name):
+    """Wrap ``sparams.<name>`` to record each call; -> the list of calls."""
+    calls = []
+    real = getattr(AC.sp, name)
+
+    def wrapped(s):
+        calls.append(s)
+        return real(s)
+
+    monkeypatch.setattr(AC.sp, name, wrapped)
+    return calls
+
+
 def test_a_matrix_gain_report_grades_each_cell(tmp_path):
     # S21 0.5 (-6 dB): below Fallback (missed); S11 0.3 (-10.5 dB): met.
     # Second cell S21 1.0 (0 dB) missed too, S11 0.7 (-3.1 dB): missed.
@@ -251,6 +264,68 @@ def test_an_errored_corner_with_a_null_supply_is_named_not_crashed(tmp_path):
     withheld = md.split("## Cells with figures withheld", 1)[1]
     assert f"`hbt_wcs` / 125 C / {gdb.VCC_NOM_V:g} V" in withheld
     assert "klt status `error`, grade withheld" in withheld
+
+
+# --- the band figures are reduced once, by the shared sparams function (issue #301)
+
+TWO_PASSING_CELLS = [("hbt_typ", 27.0, 0.8, 0.5, 0.3), ("hbt_wcs", -40.0, 0.72, 1.0, 0.7)]
+
+
+@pytest.mark.parametrize(
+    ("n_cells", "rc"),
+    [(2, 0), (1, 0), (0, 1)],
+    ids=["matrix", "nominal", "all_withheld"],
+)
+def test_a_gain_record_computes_no_stability_metric(tmp_path, monkeypatch, n_cells, rc):
+    """Only the stability report consumes stability metrics (issue #301): the gain
+    record never calls `stability` -- matrix, nominal and with every grade
+    withheld alike -- while the stability record still calls it once per passing
+    cell and withholds every grade, rc 1, when none passes."""
+    cells = TWO_PASSING_CELLS[:n_cells]
+    corners = _corners(tmp_path, cells) if cells else [{"status": "error"}, {"status": "error"}]
+    calls = _spy(monkeypatch, "stability")
+    rc_gain, _md = _render(tmp_path, "gain", corners)
+    assert rc_gain == rc and calls == []
+    rc_st, _md = _render(tmp_path, "stability", corners)
+    assert rc_st == rc and len(calls) == n_cells
+
+
+@pytest.mark.parametrize("n_cells", [2, 1], ids=["matrix", "nominal"])
+def test_a_gain_record_reduces_each_cell_once_through_the_shared_band_extrema(
+        tmp_path, monkeypatch, n_cells):
+    """One `sparams.band_extrema` call per passing cell (issue #301): the table
+    row and the worst-cell summary read the same reduction, and the stability
+    record reduces no band figures."""
+    corners = _corners(tmp_path, TWO_PASSING_CELLS[:n_cells])
+    calls = _spy(monkeypatch, "band_extrema")
+    rc, _md = _render(tmp_path, "gain", corners)
+    assert rc == 0 and len(calls) == n_cells
+    rc, _md = _render(tmp_path, "stability", corners)
+    assert rc == 0 and len(calls) == n_cells
+
+
+def test_matrix_grades_and_the_worst_cell_compare_unrounded_figures(tmp_path):
+    """Display rounding is applied after the reduction (issue #301): both cells
+    print the same 10.00 / -8.00 dB, and only the cell truly above the S21
+    Fallback and truly below the S11 Fallback grades `fallback`."""
+    cells = [("hbt_typ", 27.0, 0.8, 10 ** (10.0004 / 20), 10 ** (-8.0004 / 20)),
+             ("hbt_wcs", -40.0, 0.72, 10 ** (9.9996 / 20), 10 ** (-7.9996 / 20))]
+    rc, md = _render(tmp_path, "gain", _corners(tmp_path, cells))
+    assert rc == 0
+    assert [ln for ln in md.splitlines() if ln.startswith("| `")] == [
+        "| `hbt_typ` / 27 C / 0.8 V | 10.00 | -8.00 | fallback | fallback |",
+        "| `hbt_wcs` / -40 C / 0.72 V | 10.00 | -8.00 | missed | missed |"]
+    assert "**Worst cell over the matrix**: min S21 10.00 dB, worst S11 -8.00 dB." in md
+
+
+def test_a_nominal_gain_report_keeps_the_per_frequency_s22_column(tmp_path):
+    """The reduction replaces the band summary line only: the per-frequency table
+    keeps its S22 column (issue #301)."""
+    rc, md = _render(tmp_path, "gain", _corners(tmp_path, TWO_PASSING_CELLS[:1]))
+    assert rc == 0
+    assert "| f (MHz) | S21 (dB) | S11 (dB) | S22 (dB) |" in md.splitlines()
+    rows = [ln for ln in md.splitlines() if ln.startswith("| 24")]
+    assert [ln.split("|")[4].strip() for ln in rows] == ["-10.46"] * 3
 
 
 # --- archived reports replay from a checkout (issue #265) ---------------------
