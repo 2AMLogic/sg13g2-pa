@@ -7,6 +7,8 @@ triage role. Newest first.
 
 ### 2026-12-03
 
+- **PR #306**: fix: derive the Psat thermal probe from the first output-array device
+- **Issue #305** (closed): Derive the Psat temperature trace from the first DUT output transistor
 - **PR #302**: refactor: compute AC band extrema once per cell in sparams; stability only in stability records
 - **PR #299**: refactor: rely on by_cell insertion order in Psat and P1dB renderers
 - **PR #254**: spec: record the operator's ratification of DR 0004 in status-only record 0006
