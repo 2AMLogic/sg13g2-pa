@@ -85,7 +85,7 @@ C {devices/lab_pin.sym} 1440 0 0 0 {name=lb14 sig_type=std_logic lab=VB}
 C {devices/lab_pin.sym} 1480 30 0 0 {name=le14 sig_type=std_logic lab=GND}
 C {devices/lab_pin.sym} 1480 0 0 0 {name=ls14 sig_type=std_logic lab=GND}
 T {BIAS: ideal reference current into diode-connected npn13G2 (Nx=10), mirrored to the array (1:14); Rb isolates the reference from RF} -600 200 0 0 0.4 0.4 {}
-C {devices/isource.sym} -540 330 0 0 {name=Iref value=1m}
+C {devices/isource.sym} -540 330 0 0 {name=Iref value=2m}
 C {devices/lab_pin.sym} -540 300 0 0 {name=li1 sig_type=std_logic lab=VCC}
 C {devices/lab_pin.sym} -540 360 0 0 {name=li2 sig_type=std_logic lab=VREF}
 C {sg13g2_pr/npn13G2.sym} -540 450 0 0 {name=Qref model=npn13G2 spiceprefix=X Nx=10}

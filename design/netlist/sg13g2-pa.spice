@@ -1,4 +1,5 @@
-** sch_path: /home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-36/design/sg13g2-pa.sch
+** klt-netlist-inputs: {"pdk_variant": "ihp-sg13g2", "rcfile": "xschemrc", "xschem_version": "3.4.7"}
+** sch_path: /workspace/work/2amlogic-sg13g2-pa-5be34baf/.loom/worktrees/2amlogic-sg13g2-pa-5be34baf/issue-251/design/sg13g2-pa.sch
 .subckt sg13g2-pa RFIN RFOUT VCC GND
 *.ipin RFIN
 *.opin RFOUT
@@ -18,7 +19,7 @@ XQ11 COLL VB GND GND npn13G2 Nx=10
 XQ12 COLL VB GND GND npn13G2 Nx=10
 XQ13 COLL VB GND GND npn13G2 Nx=10
 XQ14 COLL VB GND GND npn13G2 Nx=10
-Iref VCC VREF 1m
+Iref VCC VREF 2m
 XQref VREF VREF GND GND npn13G2 Nx=10
 Rb VB VREF 1k m=1
 Lchoke VCC COLL 100n m=1
