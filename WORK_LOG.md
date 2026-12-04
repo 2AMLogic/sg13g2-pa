@@ -5,6 +5,11 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-04
+
+- **PR #322**: fix: report the verified PDK release and errors during setup
+- **Issue #320** (closed): Remove the second PDK release lookup from setup-env.sh
+
 ### 2026-12-03
 
 - **PR #314**: fix(sim): byte-compare generated decks in the bench freshness check
