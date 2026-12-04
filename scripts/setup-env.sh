@@ -17,11 +17,12 @@
 #
 # Everything lands in $SG13G2_TOOLS_CACHE (default ~/.cache/sg13g2-pa); no
 # host-wide tool is installed or modified. Exit codes: 0 ok; 2 usage;
-# 3 a named precondition failed; 4 a checksum mismatch. Every failure prints
-# "setup-env.sh: <NAMED_ERROR>: ...":
+# 3 a named precondition failed; 4 a checksum mismatch. Setup and the PDK
+# verifier report named errors on stderr, including:
 #   NGSPICE_NOT_FOUND  PYTHON_NOT_FOUND  CURL_NOT_FOUND
 #   FETCH_SCRIPT_CHECKSUM_MISMATCH  PDK_CHECKSUM_MISMATCH  PDK_FETCH_FAILED
-#   PDK_IDENTITY_MISMATCH  PDK_IDENTITY_UNVERIFIABLE  PDK_NOT_FOUND
+#   PDK_NOT_FOUND  PDK_IDENTITY_MISMATCH  PDK_IDENTITY_UNVERIFIABLE
+#   PDK_MODEL_INPUT_MISSING
 #   OSDI_MISSING (names sim/tools/build-osdi.sh)  OSDI_BUILD_FAILED
 set -euo pipefail
 
@@ -109,14 +110,11 @@ source "${REPO_ROOT}/sim/env.sh"
 [[ -n "${PDK_ROOT:-}" && -d "${PDK_ROOT}/${PDK}/libs.tech/ngspice" ]] \
   || die 3 PDK_NOT_FOUND "no ${PDK} install resolved; run scripts/setup-env.sh without --check."
 
-if ! python3 -I "${REPO_ROOT}/sim/tools/pdk_identity.py" \
-      "${REPO_ROOT}/sim/pdk.json" "${PDK_ROOT}/${PDK}" \
-      "${SG13G2_NGSPICE_MODELS}/cornerHBT.lib" >/dev/null; then
-  # pdk_identity.py already printed PDK_IDENTITY_MISMATCH / _UNVERIFIABLE /
-  # PDK_MODEL_INPUT_MISSING on stderr; re-label it with this script's prefix.
-  die 3 PDK_IDENTITY_MISMATCH "installed PDK at ${PDK_ROOT}/${PDK} does not match sim/pdk.json (see the line above)."
-fi
-echo "setup-env.sh: PDK identity OK ($(cat "${PDK_ROOT}/.fetched-version" 2>/dev/null || cat "${PDK_ROOT}/${PDK}/.fetched-version" 2>/dev/null || echo "git tag"))"
+pdk_identity="$(python3 -I "${REPO_ROOT}/sim/tools/pdk_identity.py" \
+  "${REPO_ROOT}/sim/pdk.json" "${PDK_ROOT}/${PDK}" \
+  "${SG13G2_NGSPICE_MODELS}/cornerHBT.lib")" || exit 3
+installed_release="$(python3 -I -c 'import json, sys; print(json.load(sys.stdin)["installed_release_raw"])' <<<"${pdk_identity}")"
+echo "setup-env.sh: PDK identity OK (${installed_release})"
 
 # --- 4. OSDI ---------------------------------------------------------------
 # build-osdi.sh status 5 = objects present but this host's ngspice is too old
