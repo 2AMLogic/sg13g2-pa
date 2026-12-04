@@ -1,11 +1,11 @@
-"""Regression tests for the model-input closure in sim/tools/pdk_identity.py.
+"""Regression tests for PDK identity reporting in setup and model-input hashing.
 
 The scanner recognizes six model-file suffixes when following a reference,
 but the missing-file diagnostic repeated only five of them, so a corner
 library `.include`-ing a missing `.mod` file was silently skipped and
 preflight exited 0 (issue #177).
 
-These tests drive the helper end to end on a fixture PDK (tarball-marker
+The hashing tests drive the helper end to end on a fixture PDK (tarball-marker
 identity route, no network, no installed PDK): both files hashed when the
 referenced `.mod` exists, exit 3 with PDK_MODEL_INPUT_MISSING when it does
 not, and a single-argument `.lib` section name still accepted rather than
@@ -20,8 +20,12 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 TOOL = REPO / "sim" / "tools" / "pdk_identity.py"
+PINNED_TAG = json.loads((REPO / "sim" / "pdk.json").read_text())["release_tag"]
+MARKER_RELEASE = PINNED_TAG.removeprefix("v")
 
 CORNER_LIB = """* fixture corner library
 .lib hbt_typ
@@ -48,7 +52,7 @@ def run_tool(tmp, corner_text):
     corner.write_text(corner_text)
     return subprocess.run(
         [sys.executable, "-I", str(TOOL), str(pin), str(pdk_dir), str(corner)],
-        capture_output=True, text=True, timeout=60)
+        check=False, capture_output=True, text=True, timeout=60)
 
 
 def model_inputs(proc):
@@ -87,3 +91,65 @@ def test_single_argument_lib_section_name_is_not_a_file_reference():
         assert proc.returncode == 0, proc.stderr
         inputs = model_inputs(proc)
         assert list(inputs) == [os.path.realpath(str(tmp / "corner.lib"))]
+
+
+@pytest.fixture
+def setup_pdk(tmp_path, monkeypatch):
+    pdk = tmp_path / "ihp-sg13g2"
+    models = pdk / "libs.tech" / "ngspice" / "models"
+    models.mkdir(parents=True)
+    (models / "cornerHBT.lib").write_text(SECTION_ONLY_LIB)
+
+    ngspice = tmp_path / "ngspice"
+    ngspice.write_text("#!/bin/sh\nexit 0\n")
+    ngspice.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+    monkeypatch.setenv("PDK_ROOT", str(pdk.parent))
+    monkeypatch.setenv("PDK", pdk.name)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    return pdk
+
+
+def run_setup_check():
+    return subprocess.run(
+        [REPO / "scripts" / "setup-env.sh", "--check"],
+        check=False, capture_output=True, text=True, timeout=60)
+
+
+def test_setup_reports_variant_marker_over_parent(setup_pdk):
+    (setup_pdk / ".fetched-version").write_text(MARKER_RELEASE)
+    (setup_pdk.parent / ".fetched-version").write_text("0.2.0")
+    proc = run_setup_check()
+    assert f"setup-env.sh: PDK identity OK ({MARKER_RELEASE})" in proc.stdout.splitlines()
+    assert "OSDI_MISSING" in proc.stderr
+
+
+def test_setup_reports_missing_model(setup_pdk):
+    (setup_pdk / ".fetched-version").write_text(MARKER_RELEASE)
+    corner = setup_pdk / "libs.tech" / "ngspice" / "models" / "cornerHBT.lib"
+    corner.unlink()
+    proc = run_setup_check()
+    assert proc.returncode == 3
+    assert f"PDK_MODEL_INPUT_MISSING: {corner}" in proc.stderr
+    assert "PDK_IDENTITY_MISMATCH" not in proc.stderr
+
+
+def test_setup_reports_mismatch_once(setup_pdk):
+    (setup_pdk / ".fetched-version").write_text("0.2.0")
+    proc = run_setup_check()
+    assert proc.returncode == 3
+    assert proc.stderr.count("PDK_IDENTITY_MISMATCH") == 1
+    assert "installed release '0.2.0'" in proc.stderr
+    assert f"pinned '{PINNED_TAG}'" in proc.stderr
+
+
+def test_setup_reports_exact_git_tag(setup_pdk):
+    subprocess.run(["git", "init", "-q"], cwd=setup_pdk, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+         "commit", "-q", "--allow-empty", "-m", "Fixture PDK"],
+        cwd=setup_pdk, check=True)
+    subprocess.run(["git", "tag", PINNED_TAG], cwd=setup_pdk, check=True)
+    proc = run_setup_check()
+    assert f"setup-env.sh: PDK identity OK ({PINNED_TAG})" in proc.stdout.splitlines()
+    assert "OSDI_MISSING" in proc.stderr
