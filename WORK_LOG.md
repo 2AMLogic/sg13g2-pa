@@ -5,6 +5,11 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-05
+
+- **PR #325**: chore(loom): resync installed Loom to v0.20.92
+- **PR #321**: chore(loom): resync installed Loom to v0.20.87
+
 ### 2026-12-04
 
 - **PR #322**: fix: report the verified PDK release and errors during setup
