@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "error": {
+    "command": "lvs",
+    "message": "could not parse reference netlist '/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-39/layout/pa/../../design/netlist/sg13g2-pa.spice': Not a known element type: 'I' in /home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-39/design/netlist/sg13g2-pa.spice, line 21 in Netlist.read"
+  }
+}

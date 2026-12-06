@@ -57,3 +57,9 @@ The generator runs `klt gen bjt_array` with two rows and one column per pair of 
   footnotes to it. The item-2 envelope
   (`evidence/item2.json`) only checks that the stream reads, has a non-empty
   top cell and a dbu on grid, and binds the GDS by content hash.
+- **For item 4, only the staged census run exists.** On the curated `sg13g2`
+  deck at `klt` 0.9.1, `klt extract` recognises none of the placed HBTs (0
+  devices), and `klt lvs` (`pa/lvs.request.json`) exits `1` on the item-1
+  netlist's `Iref` card before any compare. Record:
+  `manifests/README.md`, "T1 item 4 (LVS clean)". The closing LVS run waits on
+  #330.

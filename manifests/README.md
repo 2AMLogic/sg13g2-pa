@@ -81,6 +81,11 @@ pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.
   that were parsed.
 - **`sg13g2-pa.signoff.json`**: **the verdict of record**, the committed
   output of the command below. Never hand-edit it.
+- **`../layout/reports/extract-klt-0.9.1.json`** and
+  **`../layout/reports/lvs-klt-0.9.1.error.json`**: the staged item-4 census
+  run (request `../layout/pa/lvs.request.json`). **Not cited by the
+  manifest**: item 4 is `unmet` / `no_evidence`. See "T1 item 4 (LVS clean)"
+  below; neither is an LVS result, and neither says `match`.
 
 ## Regenerate
 
@@ -435,5 +440,241 @@ itself:
   back to `unmet` with its `reason`; the deck is not relaxed and no rule is
   waived to recover a `met`.
 
-Item 4 (LVS) is a separate item and is still `unmet` / `no_evidence`;
-nothing here claims an LVS result.
+Item 4 (LVS) is a separate item and is still `unmet` / `no_evidence`; the
+staged census run is recorded under "T1 item 4 (LVS clean)" below. Nothing
+there or here claims an LVS match.
+
+## T1 item 4 (LVS clean)
+
+### The claim
+
+There is none yet. `manifests/sg13g2-pa.json` does not cite item 4 and the
+record renders it `unmet` / `no_evidence`. What is committed is the **staged
+census run** the 2026-12-06 operator ruling on #39 approved (option `a`,
+split): the device census of the committed PA stream on the curated deck, and
+the as-is `klt lvs` result against the item-1 netlist, each recorded as it came
+out. Item 4 goes `met` only after #330 supplies the routed, complete layout and
+a closing run satisfies the item-4 criteria. This section records what the
+staged run found and what that closing run still needs. No deck was relaxed, no
+device was hand-edited and no netlist was substituted.
+
+### Result in one line
+
+Simulated tooling output from a curated deck, not a signoff:
+
+**0 of 15 `npn13G2` instances are recognised.** The curated `sg13g2` extraction
+deck at `klt` 0.9.1 extracts **no device at all** from
+`layout/pa/sg13g2_pa.gds` (`device_count: 0`), and `klt lvs` against the item-1
+netlist does not run: it exits `1` before any compare, because KLayout's SPICE
+reader has no element type for the netlist's `I` card (`Iref`).
+
+### The device census (`klt extract --no-netlist`)
+
+- Report: [`../layout/reports/extract-klt-0.9.1.json`](../layout/reports/extract-klt-0.9.1.json),
+  `status: extracted`, schema_version 4. `--no-netlist` is the census-only
+  mode: it writes no netlist anywhere and reports `netlist_path` and
+  `netlist_sha256` as `null`; the counts are those of a normal run.
+- Same stream, same hash: `layout/pa/sg13g2_pa.gds`, sha256
+  `630bfca67b12d51f1d422ecf3221252f480e128e33a39c825e9201c4408135ee`, the hash
+  `layout/pa/provenance.json` records and items 2 and 3 pin. The GDS was not
+  regenerated or edited.
+- Tool: `klt` 0.9.1 (`klt_reinstall_spec klayout-tools==0.9.1`,
+  `klt_git_commit 4d0d29be4fd991f499d59e783a908082d5e24c56`), the pin
+  `layout/toolchain.json` names and the item-3 report ran with. KLayout engine
+  0.30.14; `klt` 0.9.1 was tested against 0.30.12. This run printed no version
+  warning and the extract envelope has no `klayout_version_mismatch` field,
+  unlike the DRC and smoke LVS envelopes. Deck `sg13g2`, content hash
+  `sha256:1c95db40596afc5412e216009bcf0b775d1d74895b32738447eccbc76336dd15`,
+  the deck hash the item-3 report records. PDK IHP-Open-PDK `fetched:0.3.0`.
+- Command (from the repo root, after `scripts/setup-env.sh`, with
+  `source sim/env.sh` for `PDK_ROOT`):
+  `uvx --from klayout-tools==0.9.1 klt extract --format json --no-netlist --deck sg13g2 --top sg13g2_pa --pdk ihp-sg13g2 --pdk-root "$PDK_ROOT" layout/pa/sg13g2_pa.gds > layout/reports/extract-klt-0.9.1.json`
+  (exit 0). Freshness:
+  `uvx --from klayout-tools==0.9.1 klt extract --check layout/reports/extract-klt-0.9.1.json`
+  reports `status: match`, exit 0. It re-hashes the stream and the deck only,
+  and ran here with and without `PDK_ROOT` set. Regenerate whenever the GDS
+  hash or the `klt` pin moves. Two runs of the command differed only in the
+  report's `timing` block.
+
+What the report says, field by field:
+
+| Field | Value |
+|---|---|
+| `device_count`, `device_counts` | `0`, `{}`: no device of any class |
+| `device_classes` | the nine classes this deck can recognise: `nfet, pfet, cap_cmim, rfcmim, cap_cmomi, cap_cmomf, resistor, dantenna, dpantenna`. No bipolar class. |
+| `net_count`, `nets` | 1: `vsubs`, the substrate net. No drawn net is extracted. |
+| `pin_count` | 1 (`vsubs`); no named pin exists (warning 2) |
+| `warnings` | 5, quoted below |
+| `dead_metal` | 168 clusters, 168 shapes: 42 on 8/0, 14 on 10/0, 112 on 19/0 |
+| `ignored_layers` | 5 layers carrying 11 shapes: `1/20, 26/0, 33/0, 51/0, 63/0` |
+| `device_recognition_only_layers` | `7/21` (1 shape), `8/2` (2), `10/2` (1) |
+| `missing_flavour_markers` | `hv`, marker 44/0 |
+| `unsupported_devices`, `dummy_devices_dropped` | `[]`, `0` |
+
+`coverage.declared_not_recognized`, the field issue #39 asks to record,
+is emitted by the `klayout-runset` engine only. Neither curated-deck envelope
+committed here has a `coverage` block, so the census is read from
+`device_count`, `device_classes` and the first warning.
+
+### Reference side
+
+`design/netlist/sg13g2-pa.spice` (sha256
+`b10bc89410f84bd0051a7009fd1648c1d12a46bda2ffebfc54bd0e6e33f056c6`, the hash
+`layout/pa/provenance.json` records) declares 15 `npn13G2` instances, `XQ1`
+to `XQ14` and the bias device `XQref`, each `Nx=10`; plus `Rb` (R), `Lchoke`
+(L), `Cblock` and `Cin` (C); and the current source `Iref` (I). The committed
+GDS places 14 of the 15 HBTs (`XQ1` to `XQ14`). `XQref` and the four passives
+are not drawn ([`../layout/README.md`](../layout/README.md)).
+
+The census is therefore: **declared 15, drawn 14, recognised 0.**
+
+### The as-is `klt lvs` run: exit 1, no report
+
+- Request: [`../layout/pa/lvs.request.json`](../layout/pa/lvs.request.json),
+  shaped like `layout/smoke/lvs-pdk-cdl.request.json`: the committed GDS on
+  the curated deck against the item-1 netlist **as committed**, with no
+  conversion form.
+- Result: **exit `1`, empty stdout.** The envelope `klt` wrote to stderr is
+  committed verbatim as
+  [`../layout/reports/lvs-klt-0.9.1.error.json`](../layout/reports/lvs-klt-0.9.1.error.json).
+  Its message, with the two absolute paths shortened to `<checkout>`:
+
+  ```
+  could not parse reference netlist '<checkout>/design/netlist/sg13g2-pa.spice':
+  Not a known element type: 'I' in <checkout>/design/netlist/sg13g2-pa.spice, line 21 in Netlist.read
+  ```
+
+  Line 21 is `Iref VCC VREF 1m`. The committed file keeps the full paths of
+  the checkout the run was made in.
+- Command, from the repo root:
+  `uvx --from klayout-tools==0.9.1 klt lvs --format json layout/pa/lvs.request.json`.
+  Two runs produced byte-identical stderr.
+- `Iref` is the only card the reader rejects. Read with the pinned wheel's
+  `klayout.db` 0.30.14, `R`, `C`, `L`, `D` and `X` cards parse, including an
+  `X` card naming an undefined subcircuit; `V`, `I`, `E`, `G`, `F`, `H`, `K`
+  and `B` do not. `Lchoke` is therefore not a second blocker.
+- Adding `reference.form: "subckt-call"` with `reference.deck: "sg13g2"`, the
+  settings of `layout/smoke/lvs-simform.request.json`, gives the same exit and
+  the same message. `npn13G2` is not in that deck's reference device table, so
+  the conversion leaves the card alone and the reader stops at the same line.
+- **No compare ran.** There is no `status`, no `counts`, no `mismatches` and no
+  **`body_verification` status**: that field exists only in an LVS report, and
+  none was produced. Item 4's `power_connectivity.status` condition is likewise
+  unreached. Nothing in this change says `match`, `mismatch` or `verified`
+  about the PA.
+
+### Why the HBTs are not recognised, and why no tool issue was filed for it
+
+The curated deck declines to declare SiGe HBTs. That is a recorded decision in
+the pinned wheel, not an oversight: `decks/sg13g2.py` at 0.9.1, section "SiGe
+HBTs -- investigated, declined (issue #1232)", explains that SG13G2's own LVS
+deck extracts `npn13G2` with a hand-written `CustomBJTExtractor` that measures
+each instance's `Nx` and `m` from its drawn emitter geometry, tells
+`npn13G2`, `npn13G2l` and `npn13G2v` apart by size-filtered regions, and gives
+them a fourth, substrate, terminal, none of which the deck's `BipolarDevice`
+model expresses. The same section states the consequence this run shows:
+"A drawn SiGe HBT continues to extract as ordinary unconnected geometry
+(a `klt lvs` `device.unmatched`/short, never a wrong device)".
+
+The report's first warning is the tool saying so about this stream, verbatim:
+
+> 14 candidate 'dantenna' regions match every other drawn-layer predicate of that device class but are missing its device-recognition marker Recog.diode (99/31) -- so this geometry extracted as no device at all rather than as a diode, and the zero device count for this class is not evidence that the layout contains none. Draw the missing layer(s), or run `klt deck devices --deck sg13g2 --class dantenna` for the class's complete marker/requires/excludes set. See docs/cli/extract.md's 'Marker-gated and predicate-gated device classes' section. Note: this geometry also matches SiGe HBT (npn13G2/npn13G2l/npn13G2v), a device family this deck does not model, so it is probably not a diode at all -- see the sg13g2.py docstring section 'SiGe HBTs -- investigated, declined (issue #1232)'.
+
+Fourteen regions, one per placed cell: the HBTs are not devices to this deck.
+
+The reference side has the same gap. `npn13G2` is not in the deck's reference
+device table either (`pdk_models._BIPOLAR_MODEL_TABLE` at 0.9.1 holds sky130
+`pnp` entries only), so a readable reference would not have given a
+device-level compare of the HBTs: the reader takes an `XQ<n> … npn13G2 Nx=10`
+card as a call to an undefined subcircuit, an instance of an empty circuit
+rather than a device (checked 2026-12-06 with the pinned wheel's reader on a
+four-line netlist).
+
+Upstream state, each read on 2026-12-06 and all closed:
+
+- [`klayout-tools#1232`](https://github.com/2AMLogic/klayout-tools/issues/1232):
+  the curated deck has no SiGe HBT recognition. Closed as declined.
+- [`klayout-tools#2864`](https://github.com/2AMLogic/klayout-tools/issues/2864):
+  operator ruling of 2026-10-08 that the PDK's own KLayout LVS runset is the
+  accepted route for SG13G2 bipolars.
+- [`klayout-tools#2870`](https://github.com/2AMLogic/klayout-tools/issues/2870):
+  the tiers accept a PDK-runset LVS report as evidence for T1 item 4, under
+  its pinned-runset conditions.
+- [`klayout-tools#4397`](https://github.com/2AMLogic/klayout-tools/issues/4397):
+  live verification that the `klayout-runset` engine recognises `npn13G2` on
+  the PDK's own golden testcase. Closed 2026-11-23 as completed, measured on a
+  klt 0.9.3 development build, not on the 0.9.1 pinned here. Its record also
+  notes that citing such a report for item 4 graded
+  `unmet` / `runset_unrecognised_device` at that build.
+  `layout/pa/provenance.json` cites #4397 as the tracker for "extraction/LVS
+  recognition of npn13G2"; the curated deck's position did not change with it.
+  Recognition comes from the runset route.
+
+No new issue is filed for the HBT gap: it is tracked and ruled on upstream,
+and a duplicate would add nothing.
+
+### Friction filed
+
+The `I` card is a different gap and had no upstream issue. Filed generically
+per the friction protocol as
+[`2AMLogic/klayout-tools#9183`](https://github.com/2AMLogic/klayout-tools/issues/9183):
+`klt lvs` cannot read a reference netlist that contains a source card.
+KLayout's reader rejects every independent and controlled source letter
+(`V`, `I`, `E`, `G`, `F`, `H`, `K`, `B`), the run exits `1` with no report, and
+no request option drops sources with an in-band disclosure. The issue carries a
+design-free repro and the reader-level matrix.
+
+### The five warnings
+
+Quoted from the report's `warnings`; the first is quoted in full above.
+
+2. ``found 0 pin-name label(s) on any of this deck's label layers (5/1, 8/25, 10/25, 30/25, 50/25, 67/25, 126/25, 134/25) anywhere in 'sg13g2_pa' -- no net can be named, so 0 top-level pins will be promoted below and `klt lvs` will have no net/device anchor to seed a match against a reference netlist.``
+3. ``168 routing-stack clusters (168 shapes on 10/0, 19/0, 8/0) join no extracted net -- no via lands on this geometry and no same-layer wiring touches it, so it is invisible to the extracted netlist and to every downstream `klt lvs`/`klt sim` view; deliberate dead metal (artwork, fill) is expected here, unexplained dead metal usually means the connection you intended is missing``
+4. ``deck 'sg13g2' declares MOS flavour 'hv' scoped by marker layer 44/0, but that layer has no shapes in the layout; every MOS device binds to the deck's default flavour``. Not applicable: this stream has no MOS.
+5. ``5 layers (1/20, 26/0, 33/0, 51/0, 63/0) carrying 11 shapes are outside 'sg13g2' deck's connectivity graph -- this geometry is invisible to extraction``
+
+### What the census does and does not cover
+
+This is simulated tooling output from a curated deck, not a signoff. Limits
+that travel with it:
+
+- **`device_count: 0` does not mean the placement is empty.** Fourteen HBT
+  cells are drawn. The deck has no class to extract them into, so they are
+  invisible to the extracted netlist except as unconnected geometry.
+- **The 168 dead-metal clusters are the placed cells' own shapes.** Twelve per
+  placed cell (3 on 8/0, 1 on 10/0, 8 on 19/0), uniform across the 14 cells:
+  the shapes drawn inside each PDK `npn13G2` cell on the deck's `metal0`,
+  `metal1` and `via0` layers. Nothing joins them, because no device connects
+  them and nothing is routed to them. Here that is the unrouted placement, not
+  a missing connection in a drawn route.
+- **Five layers carrying 11 shapes are outside the deck's connectivity graph**
+  (`1/20, 26/0, 33/0, 51/0, 63/0`), and three more are recognition-only
+  (`7/21, 8/2, 10/2`). They are invisible to this extraction.
+- **No pin exists.** No label is drawn on any of the deck's label layers, so
+  `klt lvs` would have had no net or device anchor against any reference.
+
+### What would take item 4 to `met`
+
+The operator ruling gates the closing run on #330. The staged run adds two
+more things that run must settle. None of the three is decided here.
+
+1. **#330: the routed, complete layout.** Wiring, `XQref`, `Rb`, `Cin`,
+   `Cblock`, an inductor decision for `Lchoke` (decision record 0001, D-1) and
+   pin labels.
+2. **A reference `klt lvs` can read.** The item-1 netlist's `Iref` card stops
+   the reader (#9183). Either the schematic's bias source becomes a
+   layout-realisable element, which is a design change through `spec/`, or the
+   LVS reference is a derivation that drops it, which needs a recorded decision
+   on which file is the reference of record. No derived reference is committed
+   in this change and the netlist is not edited to fit the placement.
+3. **An engine that recognises the HBTs.** The curated deck does not. The
+   PDK-runset route is the accepted one (#2864), admissible for devices the
+   curated deck does not recognise under its pinned-runset conditions (#2870).
+   No runset run was made here, and whether the pinned `klt` 0.9.1 carries the
+   SG13G2 runset pin was not checked.
+
+When all three land: run `klt lvs`, commit the report, cite it in
+`manifests/sg13g2-pa.json` with its `content_hash`, regenerate and commit the
+record in the same change, and replace "The claim" above. A re-run that is not
+`match` is reported as not `match`; no deck is relaxed, no device is
+hand-edited and no netlist is substituted to recover a `met`.
