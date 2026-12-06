@@ -10,7 +10,7 @@
 #   dc_family  Ic-Vce family, Nx 1/4/10 x Vbe x 3 HBT corners x -40/27/125 C
 #   ft         h21 / fT at Vce = 1.0 V, same Nx x Vbe x corners x temperatures
 # then, after the loadline.py known-answer self-test, writes the append-only
-#   records/<timestamp>-<sha>.md, .dc.json, .pdk-provenance.json, .loadline.json
+#   records/<timestamp>-<sha>.md, .pdk-provenance.json, .loadline.json
 # and the corner artifacts under corners/<id>/. `klt` is the pinned release
 # (sim/toolchain.json) through uvx; override with KLT="path/to/klt".
 # Exit codes: 0 ok; 1 a run failed or a corner did not pass; 3 preflight failed;
@@ -38,9 +38,8 @@ sim_run_one ft
 sim_gate_logs --tolerate-recovered-gmin
 
 REC="${RECORDS_DIR}/${RECORD_ID}.md"
-DCJSON="${RECORDS_DIR}/${RECORD_ID}.dc.json"
 python3 -I "${SCRIPT_DIR}/summarize.py" "${RECORD_ID}" "${REPO_GIT_SHA}" "${DIRTY}" \
-    "${KLT_VERSION}" "${NGSPICE_VERSION}" "${PROV}" "${OUT}" "${DCJSON}" > "${REC}" || failed=1
+    "${KLT_VERSION}" "${NGSPICE_VERSION}" "${PROV}" "${OUT}" > "${REC}" || failed=1
 
 LLJSON="${RECORDS_DIR}/${RECORD_ID}.loadline.json"
 python3 -I "${SCRIPT_DIR}/loadline.py" --out "${LLJSON}" || failed=1

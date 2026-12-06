@@ -20,8 +20,10 @@ python3 -I sim/device-npn13g2/loadline.py --out /tmp/loadline.json   # scratch p
 decks against `gen_bench.py`, then submits two `klt sim` corner requests
 (`dc_family`, `ft`: 3 HBT corners x -40/27/125 C each; grids, so the batch fleet
 via `KLT_SIM_BACKEND=batch`; a failed submit is reported, never rerun locally),
-and writes, append-only, `records/<timestamp>-<sha>.md` plus `.dc.json`,
-`.loadline.json`, `.pdk-provenance.json` and `corners/<id>/` artifacts. It
+and writes, append-only, `records/<timestamp>-<sha>.md` plus
+`.loadline.json`, `.pdk-provenance.json` and `corners/<id>/` artifacts. The
+`.dc.json` files beside the older records are kept as committed evidence:
+nothing reads them, and no new record is written with one. `run_device.sh`
 refuses to reuse a record id (exit 4). `loadline.py --out` alone needs no
 simulation and reads no simulated data.
 
