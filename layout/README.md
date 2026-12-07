@@ -90,7 +90,9 @@ uvx --from klayout-tools==0.9.1 python layout/pa/route.py --check-rules \
 
 `generate.sh` runs `route.py --check-rules` on every stream it writes, so
 `--check` covers it too. `check-connectivity.sh` writes a dated, append-only
-report under `reports/` and exits non-zero on any mismatch. The
+report under `reports/` and exits non-zero on any mismatch; its probe step first
+requires one pin shape (30/2) on Metal3 under each of the RFIN, RFOUT, VCC and
+GND labels (COLL and VB stay internal labels). The
 electromigration record is `python3 -I layout/pa/em.py --provenance
 layout/pa/provenance.json --record <psat-sweep record.json> --netlist
 design/netlist/sg13g2-pa.spice --out layout/reports/em-<date>.json --markdown`;
@@ -121,7 +123,7 @@ it also refuses to overwrite.
   at every labelled net, and `pa/nets.py` compares the probes' `cluster_id`s
   with the netlist. HBT recognition is not needed: the deck still recognises
   0 devices, and each probe reads the metal under a terminal. Record:
-  `reports/connectivity-klt-0.9.1-20261207-r2.json`. 48 of 48 probes found;
+  `reports/connectivity-klt-0.9.1-20261207-r3.json`. 48 of 48 probes found;
   `COLL`, `VB` and `GND` each in exactly one cluster holding exactly its 14
   terminals and its own label; `RFIN`, `RFOUT` and `VCC` each a cluster of
   their own; no probe of one net in another net's cluster. A `klt components`
@@ -175,7 +177,7 @@ it also refuses to overwrite.
   envelope (`evidence/item2.json`) only checks that the stream reads, has a
   non-empty top cell and a dbu on grid, and binds the GDS by content hash.
 - **Electromigration: recorded against the DRAFT row, and not met at the
-  worst-cell current.** `reports/em-20261207-r2.json` comes from `pa/em.py`,
+  worst-cell current.** `reports/em-20261207-r3.json` comes from `pa/em.py`,
   which prices the conductor table in `pa/provenance.json` against the (P)
   §2.15 limits the DRAFT EM row of `spec/target-spec.md` quotes, at the
   per-device collector current of the retained design's 27-cell PVT record
@@ -192,8 +194,8 @@ it also refuses to overwrite.
   `VCC`. The contact bars are listed and not priced: (P) gives 0.3 mA per
   contact and the HBT cell's contacts are bars.
 
-  At the worst cell, 12 of the 24 conductors are above the limit; at the
-  worst in-window point, 9 of 24.
+  At the worst cell, 11 of the 23 conductors are above the limit; at the
+  worst in-window point, 8 of 23.
 
   | Net | Conductor | Drawn by | Layer | Width / vias | Limit (mA) | I DC (mA) | I pk (mA) | Flag |
   |---|---|---|---|---|---|---|---|---|
@@ -220,7 +222,6 @@ it also refuses to overwrite.
   | RFIN | pad | routing | Metal3 | 4.00 um | 8.00 | - | - | not assessed |
   | RFOUT | pad | routing | Metal3 | 4.00 um | 8.00 | - | - | not assessed |
   | VCC | pad | routing | Metal3 | 4.00 um | 8.00 | - | - | not assessed |
-  | COLL | pad | routing | Metal3 | 4.00 um | 8.00 | 244.88 | 567.60 | above limit: DC x30.6, peak x71.0 |
 
   The binding conductor is not the routing but the PDK cell. Its collector bar
   is 0.24 um of Metal1: below the 0.36 um the row's 1 mA/um figure applies to,

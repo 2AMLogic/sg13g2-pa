@@ -86,8 +86,8 @@ pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.
   run (request `../layout/pa/lvs.request.json`). **Not cited by the
   manifest**: item 4 is `unmet` / `no_evidence`. See "T1 item 4 (LVS clean)"
   below; neither is an LVS result, and neither says `match`.
-- **`../layout/reports/connectivity-klt-0.9.1-20261207-r2.json`** and
-  **`../layout/reports/em-20261207-r2.json`**: the routed layout's connectivity
+- **`../layout/reports/connectivity-klt-0.9.1-20261207-r3.json`** and
+  **`../layout/reports/em-20261207-r3.json`**: the routed layout's connectivity
   record (`klt extract --probe` with `../layout/pa/nets.py`, cross-checked by
   `klt components`; written by `../layout/pa/check-connectivity.sh`) and its
   electromigration record against the DRAFT EM row (written by
@@ -699,7 +699,7 @@ that travel with it:
   `metal1` and `via0` layers. Nothing joins them, because no device connects
   them and nothing is routed to them. In that run that was the unrouted
   placement, not a missing connection in a drawn route; on the routed stream
-  `dead_metal` is empty (`../layout/reports/connectivity-klt-0.9.1-20261207-r2.json`).
+  `dead_metal` is empty (`../layout/reports/connectivity-klt-0.9.1-20261207-r3.json`).
 - **Five layers carrying 11 shapes are outside the deck's connectivity graph**
   (`1/20, 26/0, 33/0, 51/0, 63/0`), and three more are recognition-only
   (`7/21, 8/2, 10/2`). They are invisible to this extraction.

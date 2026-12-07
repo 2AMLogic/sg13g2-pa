@@ -333,13 +333,13 @@ def route(layout, top, devices, names, params_um):
         first, y = r == 0, devices[row[0]]["bbox"].bottom
         draw.box("Metal2", strap_west, y + gnd_bot, gnd_x[1], y + gnd_top)
         draw.box("Metal2", strap_west, y + coll_bot, coll_x[1], y + coll_top)
-        draw.wire("VB", "base strap, Metal1", "routing", "Metal1", b_top - base_bot, n_dev, len(rows), record=first)
+        draw.wire("VB", "base strap, Metal1", "routing", "Metal1", b_top - base_bot, per_row, len(rows), record=first)
         draw.wire("VB", "base strap, Metal2", "routing", "Metal2", (gnd_bot - p["gap"]) - base_bot,
-                  n_dev, len(rows), record=first)
+                  per_row, len(rows), record=first)
         draw.wire("GND", "emitter strap", "routing", "Metal2", gnd_top - gnd_bot, per_row, len(rows), record=first)
         draw.wire("COLL", "collector strap", "routing", "Metal2", coll_top - coll_bot, per_row, len(rows), record=first)
         for net, segment, x_range, y_range, devices_served in (
-                ("VB", "base strap-to-trunk via farm", vb_x, (y + base_bot, y + gnd_bot - p["gap"]), n_dev),
+                ("VB", "base strap-to-trunk via farm", vb_x, (y + base_bot, y + gnd_bot - p["gap"]), per_row),
                 ("GND", "emitter strap-to-trunk via farm", gnd_x, (y + gnd_bot, y + gnd_top), per_row),
                 ("COLL", "collector strap-to-trunk via farm", coll_x, (y + coll_bot, y + coll_top), per_row)):
             x0f, x1f = x_range[0] + inset[via2], x_range[1] - inset[via2]
@@ -373,8 +373,8 @@ def route(layout, top, devices, names, params_um):
             draw.box("Metal3", x0p, y0p, x1p, y1p)
         if is_port:
             draw.box("Metal3.pin", x0p, y0p, x1p, y1p)
-        if name not in ("VB", "GND"):
-            draw.wire(name, "pad", "routing", "Metal3", min(x1p - x0p, y1p - y0p), n_dev if name == "COLL" else 0)
+        if name not in ("VB", "GND", "COLL"):  # these nets' trunks run on to the label
+            draw.wire(name, "pad", "routing", "Metal3", min(x1p - x0p, y1p - y0p), 0)
         cx, cy = (x0p + x1p) // 2, (y0p + y1p) // 2
         draw.text("Metal3.text", name, cx, cy)
 
@@ -397,7 +397,32 @@ def route(layout, top, devices, names, params_um):
     return routing
 
 
+def check_pins(layout, top):
+    """Each external port (RFIN, RFOUT, VCC, GND) needs exactly one pin shape
+    (30/2) on Metal3 that contains its label; COLL and VB stay internal labels."""
+    labels = {}
+    for s in top.shapes(layout.layer(*LAYERS["Metal3.text"])).each():
+        if s.is_text():
+            labels.setdefault(s.text_string, []).append(text_at(s)[1])
+    pins = [s.polygon for s in top.shapes(layout.layer(*LAYERS["Metal3.pin"])).each() if not s.is_text()]
+    metal = db.Region(top.begin_shapes_rec(layout.layer(*LAYERS["Metal3"][:2])))
+    expected = [name for name, is_port in PORTS if is_port]
+    for name, _ in PORTS:
+        if len(labels.get(name, [])) != 1:
+            raise SystemExit(f"route.py: expected one {name} label, found {len(labels.get(name, []))}")
+    for name in expected:
+        point = labels[name][0]
+        hits = [pin for pin in pins if pin.bbox().contains(point)]
+        if len(hits) != 1:
+            raise SystemExit(f"route.py: the {name} label lies on {len(hits)} pin shapes, expected 1")
+        if not (db.Region(hits[0]) - metal).is_empty():
+            raise SystemExit(f"route.py: the {name} pin shape is not on Metal3")
+    if len(pins) != len(expected):
+        raise SystemExit(f"route.py: expected {len(expected)} pin shapes, found {len(pins)}")
+
+
 def probes(layout, top):
+    check_pins(layout, top)
     _cell, devices = placed_devices(layout, top)
     names = name_instances(devices, instance_texts(layout, top))
     out = []

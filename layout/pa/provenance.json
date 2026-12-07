@@ -9,7 +9,7 @@
     "script": "layout/pa/generate.sh",
     "script_content_hash": "sha256:df49e1984e69f2b6a6dc2e67b44bc060eba60abaaccc3981ced688633412af6c",
     "routing_script": "layout/pa/route.py",
-    "routing_script_content_hash": "sha256:3278969a8788076699d45471b3e7a99d51fffcd0c89aec9cbbe06978facf8838",
+    "routing_script_content_hash": "sha256:725ba9e722d34e1ac2b7827f577413be2672e8e3ff84c7d32a3d6be77dcccd41",
     "note": "A commit id cannot name the commit that contains its own provenance file; the scripts' content hashes are recorded instead."
   },
   "klt": {
@@ -981,7 +981,7 @@
         "layer": "Metal1",
         "kind": "wire",
         "carries": "base",
-        "devices_served": 14,
+        "devices_served": 7,
         "count": 2,
         "width_um": 1.44
       },
@@ -992,7 +992,7 @@
         "layer": "Metal2",
         "kind": "wire",
         "carries": "base",
-        "devices_served": 14,
+        "devices_served": 7,
         "count": 2,
         "width_um": 1.36
       },
@@ -1025,7 +1025,7 @@
         "layer": "Via2",
         "kind": "via",
         "carries": "base",
-        "devices_served": 14,
+        "devices_served": 7,
         "count": 2,
         "via_count": 18
       },
@@ -1114,17 +1114,6 @@
         "kind": "wire",
         "carries": "none",
         "devices_served": 0,
-        "count": 1,
-        "width_um": 4.0
-      },
-      {
-        "net": "COLL",
-        "segment": "pad",
-        "origin": "routing",
-        "layer": "Metal3",
-        "kind": "wire",
-        "carries": "collector",
-        "devices_served": 14,
         "count": 1,
         "width_um": 4.0
       }
