@@ -11,7 +11,7 @@
 #
 # The checks, all of which run on a stock host without the PDK:
 #
-#   1. unit-tests     python3 -m pytest -q sim/lib
+#   1. unit-tests     python3 -m pytest -q sim/lib layout
 #   2. attest-item-1  re-attest T1 item 1 (design sources) against the
 #                     committed envelope. The envelope hashes the schematic,
 #                     xschemrc and the derived netlist, so a design edit --
@@ -114,9 +114,9 @@ regenerate the evidence (manifests/README.md)."
 echo "${SELF}: klt ${KLT_VERSION} via '${KLT_CMD[*]}'; python3 $(python3 -c 'import platform;print(platform.python_version())') at $(command -v python3)"
 
 # --- 1. unit tests --------------------------------------------------------
-note "unit-tests: python3 -m pytest -q sim/lib"
-python3 -m pytest -q sim/lib \
-  || fail unit-tests "python3 -m pytest -q sim/lib exited $?"
+note "unit-tests: python3 -m pytest -q sim/lib layout"
+python3 -m pytest -q sim/lib layout \
+  || fail unit-tests "python3 -m pytest -q sim/lib layout exited $?"
 
 # --- 2, 3. re-attest the committed envelopes ------------------------------
 for item in 1 10; do

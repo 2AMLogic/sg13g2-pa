@@ -101,7 +101,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:630bfca67b12d51f1d422ecf3221252f480e128e33a39c825e9201c4408135ee",
+        "content_hash": "sha256:9be0f21dd6508730709cf028b5421809243f0bd4eb2bf00c9c50d2800b564dac",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -110,7 +110,7 @@
             "path": "layout/pa/sg13g2_pa.gds",
             "scope": "repo"
           },
-          "content_hash": "sha256:630bfca67b12d51f1d422ecf3221252f480e128e33a39c825e9201c4408135ee",
+          "content_hash": "sha256:9be0f21dd6508730709cf028b5421809243f0bd4eb2bf00c9c50d2800b564dac",
           "input_verified": true,
           "summary": "T1 item 2 (Layout): 3/3 attestation checks passed (klt signoff --attest)",
           "source": "layout/pa/sg13g2_pa.gds",
@@ -122,7 +122,7 @@
           },
           "regeneration": {
             "generator": "layout/pa/generate.sh",
-            "regenerated_hash": "sha256:630bfca67b12d51f1d422ecf3221252f480e128e33a39c825e9201c4408135ee",
+            "regenerated_hash": "sha256:9be0f21dd6508730709cf028b5421809243f0bd4eb2bf00c9c50d2800b564dac",
             "executed_by_klt": false
           }
         }
@@ -143,7 +143,7 @@
         "command": null,
         "kind": "drc",
         "check_status": "clean",
-        "content_hash": "sha256:630bfca67b12d51f1d422ecf3221252f480e128e33a39c825e9201c4408135ee",
+        "content_hash": "sha256:9be0f21dd6508730709cf028b5421809243f0bd4eb2bf00c9c50d2800b564dac",
         "input_verified": true,
         "exit_status": 0,
         "coverage": {
@@ -152,6 +152,8 @@
             "8/2",
             "10/2",
             "26/0",
+            "30/2",
+            "30/25",
             "33/0",
             "51/0",
             "63/0"
@@ -161,10 +163,7 @@
             "gatpoly.separation.activ.1",
             "gatpoly.space.1",
             "gatpoly.width.1",
-            "metal2.enclosing.via2.1",
             "metal3.enclosing.via3.1",
-            "metal3.space.1",
-            "metal3.width.1",
             "metal4.enclosing.via4.1",
             "metal4.space.1",
             "metal4.width.1",
@@ -198,8 +197,6 @@
             "topvia1.width.1",
             "topvia2.space.1",
             "topvia2.width.1",
-            "via2.space.1",
-            "via2.width.1",
             "via3.space.1",
             "via3.width.1",
             "via4.space.1",
@@ -348,7 +345,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:062ac88f56b2034ae828ad28ae7e423f97402a6de5da1d8bb76dc1d2ba72cfcc",
+        "content_hash": "sha256:2e22edbe48e98a44909fcd9d8c7e55bd7c321940be98d9c5b95f2667cc2c6661",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -357,7 +354,7 @@
             "path": "attest/item10.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:062ac88f56b2034ae828ad28ae7e423f97402a6de5da1d8bb76dc1d2ba72cfcc",
+          "content_hash": "sha256:2e22edbe48e98a44909fcd9d8c7e55bd7c321940be98d9c5b95f2667cc2c6661",
           "input_verified": true,
           "summary": "T1 item 10 (Repo hygiene): 7/7 attestation checks passed (klt signoff --attest)",
           "source": "attest/item10.json",

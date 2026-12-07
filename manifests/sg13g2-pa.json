@@ -8,11 +8,11 @@
     },
     "2": {
       "file": "evidence/item2.json",
-      "content_hash": "sha256:630bfca67b12d51f1d422ecf3221252f480e128e33a39c825e9201c4408135ee"
+      "content_hash": "sha256:9be0f21dd6508730709cf028b5421809243f0bd4eb2bf00c9c50d2800b564dac"
     },
     "3": {
       "file": "layout/reports/drc-klt-0.9.1.json",
-      "content_hash": "sha256:630bfca67b12d51f1d422ecf3221252f480e128e33a39c825e9201c4408135ee"
+      "content_hash": "sha256:9be0f21dd6508730709cf028b5421809243f0bd4eb2bf00c9c50d2800b564dac"
     },
     "9": {
       "file": "evidence/item9.json",
@@ -20,7 +20,7 @@
     },
     "10": {
       "file": "evidence/item10.json",
-      "content_hash": "sha256:062ac88f56b2034ae828ad28ae7e423f97402a6de5da1d8bb76dc1d2ba72cfcc"
+      "content_hash": "sha256:2e22edbe48e98a44909fcd9d8c7e55bd7c321940be98d9c5b95f2667cc2c6661"
     }
   }
 }

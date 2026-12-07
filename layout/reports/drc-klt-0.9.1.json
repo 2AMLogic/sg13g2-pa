@@ -44,13 +44,17 @@
       "8/0",
       "10/0",
       "14/0",
-      "19/0"
+      "19/0",
+      "29/0",
+      "30/0"
     ],
     "layers_in_stream_without_rules": [
       "7/21",
       "8/2",
       "10/2",
       "26/0",
+      "30/2",
+      "30/25",
       "33/0",
       "51/0",
       "63/0"
@@ -64,23 +68,25 @@
       "metal1.enclosing.via1.1",
       "metal1.space.1",
       "metal1.width.1",
+      "metal2.enclosing.via2.1",
       "metal2.space.1",
       "metal2.width.1",
+      "metal3.space.1",
+      "metal3.width.1",
       "psd.area.1",
       "psd.space.1",
       "psd.width.1",
       "via1.space.1",
-      "via1.width.1"
+      "via1.width.1",
+      "via2.space.1",
+      "via2.width.1"
     ],
     "rules_skipped": [
       "gatpoly.enclosing.cont.1",
       "gatpoly.separation.activ.1",
       "gatpoly.space.1",
       "gatpoly.width.1",
-      "metal2.enclosing.via2.1",
       "metal3.enclosing.via3.1",
-      "metal3.space.1",
-      "metal3.width.1",
       "metal4.enclosing.via4.1",
       "metal4.space.1",
       "metal4.width.1",
@@ -114,8 +120,6 @@
       "topvia1.width.1",
       "topvia2.space.1",
       "topvia2.width.1",
-      "via2.space.1",
-      "via2.width.1",
       "via3.space.1",
       "via3.width.1",
       "via4.space.1",
@@ -172,13 +176,18 @@
       "metal1.enclosing.via1.1",
       "metal1.space.1",
       "metal1.width.1",
+      "metal2.enclosing.via2.1",
       "metal2.space.1",
       "metal2.width.1",
+      "metal3.space.1",
+      "metal3.width.1",
       "psd.area.1",
       "psd.space.1",
       "psd.width.1",
       "via1.space.1",
-      "via1.width.1"
+      "via1.width.1",
+      "via2.space.1",
+      "via2.width.1"
     ],
     "skipped": [],
     "inapplicable": [
@@ -199,19 +208,7 @@
         "reason": "no_applicable_geometry"
       },
       {
-        "id": "metal2.enclosing.via2.1",
-        "reason": "no_applicable_geometry"
-      },
-      {
         "id": "metal3.enclosing.via3.1",
-        "reason": "no_applicable_geometry"
-      },
-      {
-        "id": "metal3.space.1",
-        "reason": "no_applicable_geometry"
-      },
-      {
-        "id": "metal3.width.1",
         "reason": "no_applicable_geometry"
       },
       {
@@ -347,14 +344,6 @@
         "reason": "no_applicable_geometry"
       },
       {
-        "id": "via2.space.1",
-        "reason": "no_applicable_geometry"
-      },
-      {
-        "id": "via2.width.1",
-        "reason": "no_applicable_geometry"
-      },
-      {
         "id": "via3.space.1",
         "reason": "no_applicable_geometry"
       },
@@ -379,7 +368,7 @@
     "klt_version": "0.9.1",
     "klt_git_commit": "4d0d29be4fd991f499d59e783a908082d5e24c56",
     "klt_reinstall_spec": "klayout-tools==0.9.1",
-    "klayout_version": "0.30.13",
+    "klayout_version": "0.30.14",
     "pdk": {
       "name": "ihp-sg13g2",
       "source": "--pdk-root flag",
@@ -391,7 +380,7 @@
       "released": true
     },
     "input": {
-      "content_hash": "sha256:630bfca67b12d51f1d422ecf3221252f480e128e33a39c825e9201c4408135ee",
+      "content_hash": "sha256:9be0f21dd6508730709cf028b5421809243f0bd4eb2bf00c9c50d2800b564dac",
       "role": "layout"
     },
     "klayout_version_mismatch": true

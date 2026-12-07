@@ -1,18 +1,20 @@
 {
-  "schema_version": 1,
-  "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). Placement of PDK npn13G2 cells only; unrouted. See layout/README.md.",
+  "schema_version": 2,
+  "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). PDK npn13G2 cells placed by klt gen bjt_array and routed by layout/pa/route.py: collectors to COLL, bases to VB, emitters to GND, pin shapes for RFIN, RFOUT, VCC and GND. No other device and no substrate tie is drawn. See layout/README.md.",
   "netlist": {
     "path": "design/netlist/sg13g2-pa.spice",
     "content_hash": "sha256:b10bc89410f84bd0051a7009fd1648c1d12a46bda2ffebfc54bd0e6e33f056c6"
   },
   "generator": {
     "script": "layout/pa/generate.sh",
-    "script_content_hash": "sha256:a0ddd403f1405ba70b4bc24d66deb900e76d9611368a710d6b807b6ad76b0269",
-    "note": "A commit id cannot name the commit that contains its own provenance file; the script's content hash is recorded instead."
+    "script_content_hash": "sha256:df49e1984e69f2b6a6dc2e67b44bc060eba60abaaccc3981ced688633412af6c",
+    "routing_script": "layout/pa/route.py",
+    "routing_script_content_hash": "sha256:09c0d09f43f5a46db95e9b2dc0dddbaf201df126f1fffee5736c7de34dfc6196",
+    "note": "A commit id cannot name the commit that contains its own provenance file; the scripts' content hashes are recorded instead."
   },
   "klt": {
     "pin": "0.9.1",
-    "run_as": "uvx --from klayout-tools==0.9.1 klt gen bjt_array"
+    "run_as": "uvx --from klayout-tools==0.9.1 klt gen bjt_array; uvx --from klayout-tools==0.9.1 python layout/pa/route.py"
   },
   "pdk": {
     "name": "ihp-sg13g2",
@@ -23,18 +25,1126 @@
     "generator": "bjt_array",
     "rows": 2,
     "cols": 7,
-    "cell_name": "sg13g2_pa"
+    "cell_name": "sg13g2_pa",
+    "routing": {
+      "gap": 0.3,
+      "via_pitch": 0.5,
+      "via_enclosure": 0.1,
+      "post_gap": 1.1,
+      "base_depth": 1.2,
+      "base_farm_half_width": 1.2,
+      "pad_cover": 0.015,
+      "trunk_offset": 0.55,
+      "trunk_width": 6.0,
+      "trunk_sep": 0.5,
+      "base_trunk_width": 4.5,
+      "pad_height": 4.0,
+      "pad_width": 4.5,
+      "pad_clearance": 2.0,
+      "south_margin": 3.0
+    }
   },
   "devices_placed": 14,
+  "routing": {
+    "devices": {
+      "XQ1": {
+        "instance_origin_um": [
+          0.0,
+          0.0
+        ],
+        "terminals": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.425,
+              4.34,
+              4.275,
+              4.58
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              4.46
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.375,
+              2.07,
+              4.325,
+              2.31
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              2.19
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              2.425,
+              2.545,
+              4.275,
+              4.1
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              3.35,
+              3.322
+            ]
+          }
+        }
+      },
+      "XQ2": {
+        "instance_origin_um": [
+          8.7,
+          0.0
+        ],
+        "terminals": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              11.125,
+              4.34,
+              12.975,
+              4.58
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              12.05,
+              4.46
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              11.075,
+              2.07,
+              13.025,
+              2.31
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              12.05,
+              2.19
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              11.125,
+              2.545,
+              12.975,
+              4.1
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              12.05,
+              3.322
+            ]
+          }
+        }
+      },
+      "XQ3": {
+        "instance_origin_um": [
+          17.4,
+          0.0
+        ],
+        "terminals": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              19.825,
+              4.34,
+              21.675,
+              4.58
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              20.75,
+              4.46
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              19.775,
+              2.07,
+              21.725,
+              2.31
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              20.75,
+              2.19
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              19.825,
+              2.545,
+              21.675,
+              4.1
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              20.75,
+              3.322
+            ]
+          }
+        }
+      },
+      "XQ4": {
+        "instance_origin_um": [
+          26.1,
+          0.0
+        ],
+        "terminals": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              28.525,
+              4.34,
+              30.375,
+              4.58
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              29.45,
+              4.46
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              28.475,
+              2.07,
+              30.425,
+              2.31
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              29.45,
+              2.19
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              28.525,
+              2.545,
+              30.375,
+              4.1
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              29.45,
+              3.322
+            ]
+          }
+        }
+      },
+      "XQ5": {
+        "instance_origin_um": [
+          34.8,
+          0.0
+        ],
+        "terminals": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              37.225,
+              4.34,
+              39.075,
+              4.58
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              38.15,
+              4.46
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              37.175,
+              2.07,
+              39.125,
+              2.31
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              38.15,
+              2.19
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              37.225,
+              2.545,
+              39.075,
+              4.1
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              38.15,
+              3.322
+            ]
+          }
+        }
+      },
+      "XQ6": {
+        "instance_origin_um": [
+          43.5,
+          0.0
+        ],
+        "terminals": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              45.925,
+              4.34,
+              47.775,
+              4.58
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              46.85,
+              4.46
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              45.875,
+              2.07,
+              47.825,
+              2.31
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              46.85,
+              2.19
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              45.925,
+              2.545,
+              47.775,
+              4.1
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              46.85,
+              3.322
+            ]
+          }
+        }
+      },
+      "XQ7": {
+        "instance_origin_um": [
+          52.2,
+          0.0
+        ],
+        "terminals": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              54.625,
+              4.34,
+              56.475,
+              4.58
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              55.55,
+              4.46
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              54.575,
+              2.07,
+              56.525,
+              2.31
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              55.55,
+              2.19
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              54.625,
+              2.545,
+              56.475,
+              4.1
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              55.55,
+              3.322
+            ]
+          }
+        }
+      },
+      "XQ8": {
+        "instance_origin_um": [
+          0.0,
+          9.11
+        ],
+        "terminals": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.425,
+              13.45,
+              4.275,
+              13.69
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              13.57
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.375,
+              11.18,
+              4.325,
+              11.42
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              11.3
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              2.425,
+              11.655,
+              4.275,
+              13.21
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              3.35,
+              12.432
+            ]
+          }
+        }
+      },
+      "XQ9": {
+        "instance_origin_um": [
+          8.7,
+          9.11
+        ],
+        "terminals": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              11.125,
+              13.45,
+              12.975,
+              13.69
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              12.05,
+              13.57
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              11.075,
+              11.18,
+              13.025,
+              11.42
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              12.05,
+              11.3
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              11.125,
+              11.655,
+              12.975,
+              13.21
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              12.05,
+              12.432
+            ]
+          }
+        }
+      },
+      "XQ10": {
+        "instance_origin_um": [
+          17.4,
+          9.11
+        ],
+        "terminals": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              19.825,
+              13.45,
+              21.675,
+              13.69
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              20.75,
+              13.57
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              19.775,
+              11.18,
+              21.725,
+              11.42
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              20.75,
+              11.3
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              19.825,
+              11.655,
+              21.675,
+              13.21
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              20.75,
+              12.432
+            ]
+          }
+        }
+      },
+      "XQ11": {
+        "instance_origin_um": [
+          26.1,
+          9.11
+        ],
+        "terminals": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              28.525,
+              13.45,
+              30.375,
+              13.69
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              29.45,
+              13.57
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              28.475,
+              11.18,
+              30.425,
+              11.42
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              29.45,
+              11.3
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              28.525,
+              11.655,
+              30.375,
+              13.21
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              29.45,
+              12.432
+            ]
+          }
+        }
+      },
+      "XQ12": {
+        "instance_origin_um": [
+          34.8,
+          9.11
+        ],
+        "terminals": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              37.225,
+              13.45,
+              39.075,
+              13.69
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              38.15,
+              13.57
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              37.175,
+              11.18,
+              39.125,
+              11.42
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              38.15,
+              11.3
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              37.225,
+              11.655,
+              39.075,
+              13.21
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              38.15,
+              12.432
+            ]
+          }
+        }
+      },
+      "XQ13": {
+        "instance_origin_um": [
+          43.5,
+          9.11
+        ],
+        "terminals": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              45.925,
+              13.45,
+              47.775,
+              13.69
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              46.85,
+              13.57
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              45.875,
+              11.18,
+              47.825,
+              11.42
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              46.85,
+              11.3
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              45.925,
+              11.655,
+              47.775,
+              13.21
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              46.85,
+              12.432
+            ]
+          }
+        }
+      },
+      "XQ14": {
+        "instance_origin_um": [
+          52.2,
+          9.11
+        ],
+        "terminals": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              54.625,
+              13.45,
+              56.475,
+              13.69
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              55.55,
+              13.57
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              54.575,
+              11.18,
+              56.525,
+              11.42
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              55.55,
+              11.3
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              54.625,
+              11.655,
+              56.475,
+              13.21
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              55.55,
+              12.432
+            ]
+          }
+        }
+      }
+    },
+    "levels_um": {
+      "base_strap_bottom": 0.87,
+      "base_strap_metal2_top": 2.23,
+      "emitter_strap": [
+        2.53,
+        5.963
+      ],
+      "collector_strap": [
+        6.263,
+        9.68
+      ],
+      "base_bar": [
+        2.07,
+        2.31
+      ],
+      "emitter_pad": [
+        2.545,
+        4.1
+      ],
+      "collector_bar_bottom": 4.34
+    },
+    "ports": [
+      {
+        "name": "RFIN",
+        "pin": true,
+        "layer": "Metal3",
+        "rect_um": [
+          -11.55,
+          -3.0,
+          -7.05,
+          1.0
+        ],
+        "label_um": [
+          -9.3,
+          -1.0
+        ]
+      },
+      {
+        "name": "RFOUT",
+        "pin": true,
+        "layer": "Metal3",
+        "rect_um": [
+          73.95,
+          18.79,
+          78.45,
+          22.79
+        ],
+        "label_um": [
+          76.2,
+          20.79
+        ]
+      },
+      {
+        "name": "VCC",
+        "pin": true,
+        "layer": "Metal3",
+        "rect_um": [
+          65.95,
+          24.79,
+          71.95,
+          28.79
+        ],
+        "label_um": [
+          68.95,
+          26.79
+        ]
+      },
+      {
+        "name": "GND",
+        "pin": true,
+        "layer": "Metal3",
+        "rect_um": [
+          59.45,
+          -3.0,
+          65.45,
+          1.0
+        ],
+        "label_um": [
+          62.45,
+          -1.0
+        ]
+      },
+      {
+        "name": "COLL",
+        "pin": false,
+        "layer": "Metal3",
+        "rect_um": [
+          65.95,
+          18.79,
+          71.95,
+          22.79
+        ],
+        "label_um": [
+          68.95,
+          20.79
+        ]
+      },
+      {
+        "name": "VB",
+        "pin": false,
+        "layer": "Metal3",
+        "rect_um": [
+          -5.05,
+          -3.0,
+          -0.55,
+          1.0
+        ],
+        "label_um": [
+          -2.8,
+          -1.0
+        ]
+      }
+    ],
+    "conductors": [
+      {
+        "net": "COLL",
+        "segment": "collector post",
+        "origin": "routing",
+        "layer": "Metal1",
+        "kind": "wire",
+        "carries": "collector",
+        "devices_served": 1,
+        "count": 14,
+        "width_um": 7.6
+      },
+      {
+        "net": "COLL",
+        "segment": "collector post via farm",
+        "origin": "routing",
+        "layer": "Via1",
+        "kind": "via",
+        "carries": "collector",
+        "devices_served": 1,
+        "count": 14,
+        "via_count": 105
+      },
+      {
+        "net": "VB",
+        "segment": "base via farm",
+        "origin": "routing",
+        "layer": "Via1",
+        "kind": "via",
+        "carries": "base",
+        "devices_served": 1,
+        "count": 14,
+        "via_count": 10
+      },
+      {
+        "net": "COLL",
+        "segment": "collector bar",
+        "origin": "pdk-cell",
+        "layer": "Metal1",
+        "kind": "wire",
+        "carries": "collector",
+        "devices_served": 1,
+        "count": 14,
+        "width_um": 0.24
+      },
+      {
+        "net": "VB",
+        "segment": "base bar",
+        "origin": "pdk-cell",
+        "layer": "Metal1",
+        "kind": "wire",
+        "carries": "base",
+        "devices_served": 1,
+        "count": 14,
+        "width_um": 0.24
+      },
+      {
+        "net": "GND",
+        "segment": "emitter pad",
+        "origin": "pdk-cell",
+        "layer": "Metal2",
+        "kind": "wire",
+        "carries": "emitter",
+        "devices_served": 1,
+        "count": 14,
+        "width_um": 1.555
+      },
+      {
+        "net": "GND",
+        "segment": "emitter Metal1 strip",
+        "origin": "pdk-cell",
+        "layer": "Metal1",
+        "kind": "wire",
+        "carries": "emitter",
+        "devices_served": 1,
+        "count": 14,
+        "width_um": 0.7
+      },
+      {
+        "net": "GND",
+        "segment": "emitter via stack",
+        "origin": "pdk-cell",
+        "layer": "Via1",
+        "kind": "via",
+        "carries": "emitter",
+        "devices_served": 1,
+        "count": 14,
+        "via_count": 8
+      },
+      {
+        "net": "COLL",
+        "segment": "collector contact bar",
+        "origin": "pdk-cell",
+        "layer": "Cont",
+        "kind": "unpriced",
+        "carries": "collector",
+        "devices_served": 1,
+        "count": 14,
+        "width_um": 0.16,
+        "length_um": 1.65
+      },
+      {
+        "net": "VB",
+        "segment": "base contact bar",
+        "origin": "pdk-cell",
+        "layer": "Cont",
+        "kind": "unpriced",
+        "carries": "base",
+        "devices_served": 1,
+        "count": 14,
+        "width_um": 0.16,
+        "length_um": 1.52
+      },
+      {
+        "net": "VB",
+        "segment": "base strap, Metal1",
+        "origin": "routing",
+        "layer": "Metal1",
+        "kind": "wire",
+        "carries": "base",
+        "devices_served": 14,
+        "count": 2,
+        "width_um": 1.44
+      },
+      {
+        "net": "VB",
+        "segment": "base strap, Metal2",
+        "origin": "routing",
+        "layer": "Metal2",
+        "kind": "wire",
+        "carries": "base",
+        "devices_served": 14,
+        "count": 2,
+        "width_um": 1.36
+      },
+      {
+        "net": "GND",
+        "segment": "emitter strap",
+        "origin": "routing",
+        "layer": "Metal2",
+        "kind": "wire",
+        "carries": "emitter",
+        "devices_served": 7,
+        "count": 2,
+        "width_um": 3.433
+      },
+      {
+        "net": "COLL",
+        "segment": "collector strap",
+        "origin": "routing",
+        "layer": "Metal2",
+        "kind": "wire",
+        "carries": "collector",
+        "devices_served": 7,
+        "count": 2,
+        "width_um": 3.417
+      },
+      {
+        "net": "VB",
+        "segment": "base strap-to-trunk via farm",
+        "origin": "routing",
+        "layer": "Via2",
+        "kind": "via",
+        "carries": "base",
+        "devices_served": 14,
+        "count": 2,
+        "via_count": 18
+      },
+      {
+        "net": "GND",
+        "segment": "emitter strap-to-trunk via farm",
+        "origin": "routing",
+        "layer": "Via2",
+        "kind": "via",
+        "carries": "emitter",
+        "devices_served": 7,
+        "count": 2,
+        "via_count": 84
+      },
+      {
+        "net": "COLL",
+        "segment": "collector strap-to-trunk via farm",
+        "origin": "routing",
+        "layer": "Via2",
+        "kind": "via",
+        "carries": "collector",
+        "devices_served": 7,
+        "count": 2,
+        "via_count": 84
+      },
+      {
+        "net": "VB",
+        "segment": "base trunk and pad",
+        "origin": "routing",
+        "layer": "Metal3",
+        "kind": "wire",
+        "carries": "base",
+        "devices_served": 14,
+        "count": 1,
+        "width_um": 4.5
+      },
+      {
+        "net": "GND",
+        "segment": "ground trunk",
+        "origin": "routing",
+        "layer": "Metal3",
+        "kind": "wire",
+        "carries": "emitter",
+        "devices_served": 14,
+        "count": 1,
+        "width_um": 6.0
+      },
+      {
+        "net": "COLL",
+        "segment": "collector trunk",
+        "origin": "routing",
+        "layer": "Metal3",
+        "kind": "wire",
+        "carries": "collector",
+        "devices_served": 14,
+        "count": 1,
+        "width_um": 6.0
+      },
+      {
+        "net": "RFIN",
+        "segment": "pad",
+        "origin": "routing",
+        "layer": "Metal3",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "width_um": 4.0
+      },
+      {
+        "net": "RFOUT",
+        "segment": "pad",
+        "origin": "routing",
+        "layer": "Metal3",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "width_um": 4.0
+      },
+      {
+        "net": "VCC",
+        "segment": "pad",
+        "origin": "routing",
+        "layer": "Metal3",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "width_um": 4.0
+      },
+      {
+        "net": "COLL",
+        "segment": "pad",
+        "origin": "routing",
+        "layer": "Metal3",
+        "kind": "wire",
+        "carries": "collector",
+        "devices_served": 14,
+        "count": 1,
+        "width_um": 4.0
+      }
+    ],
+    "bbox_um": [
+      -11.55,
+      -3.0,
+      78.45,
+      28.79
+    ]
+  },
   "gds": {
     "path": "layout/pa/sg13g2_pa.gds",
-    "content_hash": "sha256:630bfca67b12d51f1d422ecf3221252f480e128e33a39c825e9201c4408135ee",
-    "bbox_um": {
-      "x0": 0.0,
-      "y0": 0.0,
-      "x1": 58.9,
-      "y1": 16.22
-    }
+    "content_hash": "sha256:9be0f21dd6508730709cf028b5421809243f0bd4eb2bf00c9c50d2800b564dac",
+    "bbox_um": [
+      -11.55,
+      -3.0,
+      78.45,
+      28.79
+    ]
   },
   "generator_notes": [
     "sg13g2 HBT: 14 instance(s) of the PDK cell 'npn13G2' read from $PDK_ROOT/ihp-sg13g2/libs.ref/sg13g2_pr/gds/sg13g2_pr.gds; params emitter_um, topology, dummy, add_collector_ring do not apply to the PDK-authored HBT and are ignored (no ring, dummies or common-centroid pairing is drawn)",

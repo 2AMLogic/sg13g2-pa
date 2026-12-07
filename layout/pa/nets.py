@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Netlist-derived connectivity expectation for layout/pa, and the verdict over
+`klt extract --probe` results.
+
+    nets.py --expect <netlist.spice>                   expected net groups, as JSON
+    nets.py --check <extract.json> <netlist.spice>     verdict; exit 0 match, 1 mismatch
+
+An expected group is one netlist net and the probes that must share one
+extracted cluster: every drawn device terminal on that net (`XQ<n>.<C|B|E>`)
+and the layout's own label for the net (`pin:<net>`). Only `XQ<n>` instances
+of the PDK HBT are drawn; every other card (the bias device, the passives, the
+reference source) is read and adds no probe. The substrate terminal is not
+probed: the layout draws no substrate tie.
+"""
+import json
+import re
+import sys
+
+TERMINALS = ("C", "B", "E")
+DRAWN = re.compile(r"^XQ[0-9]+$")
+
+
+def parse(text):
+    """Split a SPICE netlist into its ports, the drawn devices, every other card."""
+    name, ports, devices, cards = None, [], {}, {}
+    for raw in text.splitlines():
+        tokens = raw.split("*", 1)[0].split()
+        if not tokens:
+            continue
+        head = tokens[0]
+        bare = [t for t in tokens[1:] if "=" not in t]
+        if head.startswith("."):
+            if head.lower() == ".subckt":
+                name, ports = bare[0], bare[1:]
+            continue
+        card = {"nodes": bare[:-1], "value": bare[-1],
+                "params": [t for t in tokens[1:] if "=" in t]}
+        cards[head] = card
+        if DRAWN.match(head) and card["value"] == "npn13G2" and len(card["nodes"]) >= 3:
+            devices[head] = {"model": card["value"], "nodes": card["nodes"]}
+    return {"name": name, "ports": ports, "devices": devices, "cards": cards}
+
+
+def expected_groups(text):
+    """Net name -> probe names that must form exactly one extracted cluster."""
+    doc = parse(text)
+    if not doc["devices"]:
+        raise ValueError("no drawn XQ<n> npn13G2 device in the netlist")
+    groups = {net: set() for net in doc["ports"]}
+    for dev, device in doc["devices"].items():
+        for term, net in zip(TERMINALS, device["nodes"][:3], strict=True):
+            groups.setdefault(net, set()).add(f"{dev}.{term}")
+    for net in groups:
+        groups[net].add(f"pin:{net}")
+    return {net: sorted(members) for net, members in groups.items()}
+
+
+def check(probes, groups):
+    """Compare a probe table with the expectation.
+
+    `probes` is the `probes[]` list of a `klt extract` report, or the report
+    itself. Every probe must be found; every group must be exactly one
+    cluster, holding no probe of another group, named after its net.
+    """
+    if isinstance(probes, str):
+        probes = json.loads(probes)
+    if isinstance(probes, dict):
+        probes = probes["probes"]
+    table = {p["name"]: p for p in probes}
+    problems = []
+    clusters = {}
+    for p in probes:
+        if p.get("found"):
+            clusters.setdefault(p["cluster_id"], []).append(p["name"])
+    expected = {name for members in groups.values() for name in members}
+    for name in sorted(expected - set(table)):
+        problems.append(f"missing probe {name}: the extract run did not ask for it")
+    for name in sorted(set(table) - expected):
+        problems.append(f"unexpected probe {name}: no netlist terminal or port asks for it")
+    for name in sorted(expected & set(table)):
+        if not table[name].get("found"):
+            problems.append(f"not found: {name} at ({table[name]['x_um']}, {table[name]['y_um']}) "
+                            f"on {table[name]['layer']}")
+    verdict = {}
+    for net, members in sorted(groups.items()):
+        found = [table[m] for m in members if m in table and table[m].get("found")]
+        ids = sorted({p["cluster_id"] for p in found})
+        if len(ids) != 1:
+            problems.append(f"open: {net} spans {len(ids)} clusters {ids}")
+            verdict[net] = None
+            continue
+        cid = ids[0]
+        verdict[net] = cid
+        extras = sorted(set(clusters[cid]) - set(members))
+        if extras:
+            others = sorted({g for g, ms in groups.items() if set(ms) & set(extras)})
+            problems.append(f"short: {net} cluster {cid} also holds {extras} of {others}")
+        wrong = sorted(p["name"] for p in found if p.get("net") != net)
+        if wrong:
+            labels = sorted({str(p.get("net")) for p in found if p["name"] in wrong})
+            problems.append(f"name: {net} cluster {cid} holds probes labelled {labels}: {wrong}")
+    return {"status": "match" if not problems else "mismatch",
+            "problems": problems,
+            "clusters": verdict,
+            "probe_count": len(probes),
+            "found_count": sum(1 for p in probes if p.get("found"))}
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if len(argv) == 2 and argv[0] == "--expect":
+        with open(argv[1]) as fh:
+            json.dump(expected_groups(fh.read()), sys.stdout, indent=2)
+        sys.stdout.write("\n")
+        return 0
+    if len(argv) == 3 and argv[0] == "--check":
+        with open(argv[1]) as fh:
+            probes = json.load(fh)["probes"]
+        with open(argv[2]) as fh:
+            groups = expected_groups(fh.read())
+        out = check(probes, groups)
+        json.dump(out, sys.stdout, indent=2)
+        sys.stdout.write("\n")
+        return 0 if out["status"] == "match" else 1
+    sys.stderr.write(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

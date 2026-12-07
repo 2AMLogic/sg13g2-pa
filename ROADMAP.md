@@ -32,7 +32,7 @@ stale; the record is current).
 | 4 | LVS clean | unmet, `no_evidence` | #39, held on a scope decision |
 | 5 | Full corner verification | unmet, `no_evidence` | benches exist at the nominal cell only |
 | 6 | Monte Carlo evidence | unmet, `no_evidence` | pilot + proposed DR 0005 (#174); waits on the operator ratifying statistical rows, then a `klt yield` campaign |
-| 7 | Post-layout verification | unmet, `no_evidence` | no issue; needs a routed layout |
+| 7 | Post-layout verification | unmet, `no_evidence` | no issue; needs the complete layout (#330 routed the array; the bias device and passives are undrawn) |
 | 8 | Characterization report | unmet, `no_evidence` | no issue |
 | 9 | Testbenches shipped | met | `evidence/item9.json`, 32/32 cold starts on the expanded inventory incl. the mc-pilot, batch fleet (#174) |
 | 10 | Repo hygiene | met | `evidence/item10.json`, gate `scripts/check-ci.sh` (#41) |
@@ -40,8 +40,10 @@ stale; the record is current).
 
 **What the met items do not mean:**
 
-- The layout is **placement only**: 14 unwired HBT cells. The bias device,
-  `Rb`, `Cin`, `Cblock` and `Lchoke` are not drawn (`layout/README.md`).
+- The layout carries the **array wiring only**: 14 HBT cells with collectors,
+  bases and emitters routed (#330). The bias device, `Rb`, `Cin`, `Cblock`
+  and `Lchoke` are not drawn, and neither is a substrate tie
+  (`layout/README.md`).
 - The schematic's passives are ideal placeholders (100 nH, 100 pF, 100 pF),
   not a match (`design/README.md`).
 - The three DUT benches ran once, at the nominal cell (`hbt_typ`, 27 C,
@@ -129,10 +131,11 @@ refresh (#117, PR #124) — are merged with their done-criteria met, and #96
 
 ## Later
 
-- **Routed, complete layout** (array wiring, bias device, `Rb`, `Cin`,
-  `Cblock`, the choke), then LVS `match` (item 4), ERC supply evidence (item
-  11, #42) and post-layout re-verification (item 7). First question: is the
-  choke on chip, and if so where does its model come from (DR 0001 D-1)?
+- **Complete layout** (bias device, `Rb`, `Cin`, `Cblock`, the choke and a
+  substrate tie on top of #330's array wiring), then LVS `match` (item 4),
+  ERC supply evidence (item 11, #42) and post-layout re-verification (item
+  7). First question: is the choke on chip, and if so where does its model
+  come from (DR 0001 D-1)?
 - **Ratify the DRAFT rows** with a decision record. First question: does the
   0.040 V margin to BVCEO(min) at 0.8 V +10 % (DR 0003) survive a real,
   reactive load, or is 0.7 V the nominal?
@@ -155,7 +158,8 @@ refresh (#117, PR #124) — are merged with their done-criteria met, and #96
 
 - **#39 (item 4)** waits on an operator scope decision: the issue body ranks
   three options and recommends splitting it into the staged run and a new
-  routed-layout issue. No open issue covers the routed layout.
+  routed-layout issue. #330 (opened by that split) routed the array on
+  2026-12-07; the devices still undrawn are #39's decision.
 - **#42 (item 11)** depends on #39's LVS report for the supply pairing.
 - **DR 0003** is PROPOSED; ratifying its rows needs the operator, as does the
   `consumes` edge to `sg13g2-vco`'s inductor model (DR 0001 D-1).
