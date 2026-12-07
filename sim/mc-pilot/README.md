@@ -3,7 +3,8 @@
 This **pilot** measures the variation the pinned PDK's HBT
 statistical model sections and the batch runner can actually measure on this
 design, at the nominal cell (`hbt_*` statistical sections, 27 C, Vcc 0.8 V),
-on a design that **does not yet meet its ratified rows** (`ROADMAP.md`). Its
+on a design that **does not yet meet its ratified rows** (Simulation paragraph
+of [`README.md`](../../README.md), attested by the item-10 envelope). Its
 record is the evidence the PROPOSED decision record
 [`spec/decision-records/0005-statistical-rows.md`](../../spec/decision-records/0005-statistical-rows.md)
 draws its feasibility findings from; it is never a yield claim and never a
