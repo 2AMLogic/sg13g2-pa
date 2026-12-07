@@ -276,7 +276,8 @@ def main(argv):
       "**through ideal passives and an ideal bias source** (the DUT's `Lchoke`/`Cblock`/`Cin` "
       "are lossless; `Iref`/`Rb` contribute no variation). Not a pass/fail claim and **not a "
       "yield claim**: the design does not meet its ratified rows at the nominal cell "
-      "(`ROADMAP.md`), so this record only establishes what variation the pinned HBT "
+      "(`README.md`, Simulation paragraph), so this record only establishes what variation "
+      "the pinned HBT "
       f"statistical sections and the batch runner can measure, as evidence for {ISSUE} and "
       f"the PROPOSED decision record `{DR}`.")
     w("")
