@@ -1,0 +1,90 @@
+"""Exercise routing checks on the committed stream and on defective geometry."""
+import sys
+from pathlib import Path
+
+import pytest
+
+db = pytest.importorskip("klayout.db")
+PA = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PA))
+import route  # noqa: E402
+
+
+def routed_layout():
+    layout = db.Layout()
+    layout.read(str(PA / "sg13g2_pa.gds"))
+    return layout, layout.top_cell()
+
+
+def test_two_names_on_one_device_cannot_supply_probes():
+    layout, top = routed_layout()
+    names = {s.text_string: s for s in top.shapes(layout.layer(63, 0)).each()}
+    names["XQ14"].text_trans = names["XQ13"].text_trans
+    with pytest.raises(SystemExit, match="same device"):
+        route.probes(layout, top)
+
+
+@pytest.mark.parametrize("layer", ["Metal1", "Via1", "Metal2", "Via2", "Metal3", "Metal3.pin"])
+def test_manufacturing_grid(layer):
+    layout, top = routed_layout()
+    shapes = top.shapes(layout.layer(*route.LAYERS[layer][:2]))
+    rule = f"{layer}.offgrid"
+    assert route.check_rules(layout, top)[rule] == 0
+    shapes.insert(db.Box(100001, 0, 101000, 1000))
+    assert route.check_rules(layout, top)[rule] > 0
+
+
+@pytest.mark.parametrize("metal,gap", [("Metal1", 200), ("Metal2", 230), ("Metal3", 230)])
+@pytest.mark.parametrize("overlap_e,overlap_f,expected", [(1000, 10000, 0), (6000, 13000, 1)])
+def test_wide_spacing_checks_require_a_long_parallel_run(metal, gap, overlap_e, overlap_f, expected):
+    layout = db.Layout()
+    top = layout.create_cell("wide_spacing")
+    shapes = top.shapes(layout.layer(*route.LAYERS[metal]))
+    # The wide wires extend past each end of the narrow wire. Only their
+    # parallel overlap contributes to the projection length.
+    shapes.insert(db.Box(0, 0, 2000, 8000))
+    shapes.insert(db.Box(20000, 0, 32000, 15000))
+    prefix = "M" + metal[-1]
+    shapes.insert(db.Box(2000 + gap, 1000, 2250 + gap, 1000 + overlap_e))
+    shapes.insert(db.Box(32500, 1000, 34500, 1000 + overlap_f))
+    counts = route.check_rules(layout, top)
+    assert counts[f"{prefix}.e"] == expected
+    assert counts[f"{prefix}.f"] == expected
+
+
+def test_committed_stream_passes_the_pin_check():
+    layout, top = routed_layout()
+    route.check_pins(layout, top)
+
+
+@pytest.mark.parametrize("port", ["RFIN", "RFOUT", "VCC", "GND"])
+def test_removed_or_displaced_pin_fails(port):
+    layout, top = routed_layout()
+    pin_layer = layout.layer(*route.LAYERS["Metal3.pin"])
+    label = next(s for s in top.shapes(layout.layer(*route.LAYERS["Metal3.text"])).each()
+                 if s.is_text() and s.text_string == port)
+    point = route.text_at(label)[1]
+    pin = next(s for s in top.shapes(pin_layer).each() if s.bbox().contains(point))
+    pin.delete()
+    with pytest.raises(SystemExit, match=f"{port} label lies on 0 pin"):
+        route.probes(layout, top)
+    # A pin moved off Metal3 no longer sits on the conductor.
+    top.shapes(pin_layer).insert(db.Box(point.x + 500000, point.y, point.x + 501000, point.y + 1000))
+    with pytest.raises(SystemExit, match="pin shapes|label lies"):
+        route.check_pins(layout, top)
+
+
+def test_collector_trunk_is_recorded_once_at_its_drawn_width():
+    import json
+    prov = json.load(open(PA / "provenance.json"))
+    coll = [c for c in prov["routing"]["conductors"] if c["net"] == "COLL" and c["layer"] == "Metal3"]
+    assert [(c["segment"], c["width_um"]) for c in coll] == [("collector trunk", 6.0)]
+
+
+def test_vb_strap_rows_serve_one_row_of_devices():
+    import json
+    prov = json.load(open(PA / "provenance.json"))
+    per_row = prov["devices_placed"] // 2
+    strap = ("base strap, Metal1", "base strap, Metal2", "base strap-to-trunk via farm")
+    vb = [c for c in prov["routing"]["conductors"] if c["net"] == "VB" and c["segment"] in strap]
+    assert len(vb) == 3 and all(c["devices_served"] == per_row and c["count"] == 2 for c in vb)

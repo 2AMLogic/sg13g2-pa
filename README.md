@@ -27,10 +27,13 @@ are not quoted as passes.
   [DR 0003](spec/decision-records/0003-first-topology-single-npn13g2.md) —
   **PROPOSED, not ratified.** A schematic and its derived netlist are
   committed.
-- **Layout.** **Placement only**: 14 `npn13G2` cells in a 2 × 7 grid, nothing
-  wired, no pads, and `XQref`, `Rb`, `Cin`, `Cblock` and `Lchoke` not drawn
-  ([`layout/README.md`](layout/README.md)). DRC is clean on that stream;
-  **LVS has not been run.**
+- **Layout.** 14 `npn13G2` cells in a 2 × 7 grid, **routed** (#330): collectors
+  to `COLL`, bases to `VB`, emitters to `GND`, with labelled pin shapes and no
+  pads for `RFIN`, `RFOUT`, `VCC` and `GND`. `XQref`, `Rb`, `Cin`, `Cblock`
+  and `Lchoke` are not drawn, and neither is a substrate tie
+  ([`layout/README.md`](layout/README.md)). DRC is clean on that stream and
+  its connectivity check matches the netlist; the DRAFT EM row is not met at
+  the worst-cell current. **LVS has not been run.**
 - **Simulation.** Both AC benches now report figures for all 27 PVT cells,
   including the three 125 °C cells recovered with `gmin=1e-10`. Every cell
   misses the input-match Fallback and the small-signal stability requirement.
@@ -128,7 +131,8 @@ schematic simulated across PVT → layout DRC/LVS-clean → post-layout
 re-verification → shuttle seat → measured silicon.
 The `npn13g2` load-line study and provisional schematic PVT runs are recorded.
 Passive characterization awaits the inductor-source decision (DR 0001 D-1).
-The placement-only layout is DRC-clean. LVS is pending.
+The routed array is DRC-clean and its connectivity check matches the
+netlist. LVS is pending.
 
 ## Tool flow
 
@@ -158,17 +162,19 @@ through `klt sim` (the Spot batch fleet on dispatch workers via
 | Small-signal stability (μ, μ', k, \|Δ\|, negative-resistance check, 10 MHz–30 GHz) | `sim/ac-stability/run_ac_stability.sh` | `sim/ac-stability/records/` |
 | PA layout reproduces from the committed netlist | `layout/pa/generate.sh --check` | pass/fail on stdout; binds `layout/pa/sg13g2_pa.gds` and `layout/pa/provenance.json` |
 | PA DRC report is fresh against the committed stream and deck | `uvx --from "klayout-tools==0.9.1" klt drc --check layout/reports/drc-klt-0.9.1.json` | `status: match` on stdout; the report is `layout/reports/drc-klt-0.9.1.json` |
+| PA layout connectivity against the netlist | `layout/pa/check-connectivity.sh` (writes a dated, append-only report) | `match` and exit 0 on stdout; the report is `layout/reports/connectivity-klt-0.9.1-<date>.json` |
 | Layout smoke DRC/LVS (reference cell, not the PA) | the `klt drc` / `klt lvs` commands in [`layout/smoke/README.md`](layout/smoke/README.md) | `layout/smoke/reports/` |
 | Tier verdict of record | the `klt signoff --manifest` command in [`manifests/README.md`](manifests/README.md) | `manifests/sg13g2-pa.signoff.json` |
-| Unit tests | `python3 -m pytest sim/lib` (needs only numpy and pytest) | stdout |
+| Unit tests | `python3 -m pytest sim/lib layout` (needs only numpy and pytest) | stdout |
 
 The environment, smoke, known-answer, device load-line, Monte Carlo pilot, layout-smoke, tier
 verdict and unit-test rows are toolchain, characterization or hygiene checks,
 not PA design results. The five rows for the DUT benches, the layout generator
-and the PA DRC report cover the proposed PA, under a PROPOSED topology and
-through ideal passives, so none of them is a pass claim against the ratified
-spec. Each simulation record states its corner, testbench and findings. The DRC report covers the placement-only
-layout. The three bench scripts and `layout/pa/generate.sh --check` need the
+and the PA DRC and connectivity rows cover the proposed PA, under a PROPOSED
+topology and through ideal passives, so none of them is a pass claim against the
+ratified spec. Each simulation record states its corner, testbench and findings.
+The DRC report covers the routed layout. The three bench scripts,
+`layout/pa/generate.sh --check` and `layout/pa/check-connectivity.sh` need the
 PDK (`scripts/setup-env.sh` first); `klt drc --check`, the tier verdict and the
 unit tests do not.
 

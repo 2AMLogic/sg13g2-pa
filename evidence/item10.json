@@ -31,7 +31,7 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:6b073077d341b71c98e82e467b354325892615c91bf1fd2b8c2d4a82c8f1aed4"
+        "content_hash": "sha256:2685257e2d7f3eeaf46d33c8a6181314dbed2e4c1078e241069c95f71300173c"
       },
       {
         "check": "command",
@@ -42,7 +42,8 @@
           "-m",
           "pytest",
           "-q",
-          "sim/lib"
+          "sim/lib",
+          "layout"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -108,7 +109,7 @@
         "path": "attest/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:062ac88f56b2034ae828ad28ae7e423f97402a6de5da1d8bb76dc1d2ba72cfcc"
+      "content_hash": "sha256:2e22edbe48e98a44909fcd9d8c7e55bd7c321940be98d9c5b95f2667cc2c6661"
     }
   }
 }

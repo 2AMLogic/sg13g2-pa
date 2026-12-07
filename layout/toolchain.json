@@ -1,9 +1,9 @@
 {
-  "_comment": "Keep klt.pin in sync with KLT_PIN in layout/pa/generate.sh and scripts/check-ci.sh.",
+  "_comment": "Keep klt.pin in sync with KLT_PIN in layout/pa/generate.sh, layout/pa/check-connectivity.sh and scripts/check-ci.sh.",
   "klt": {
     "pin": "0.9.1",
     "run_as": "uvx --from klayout-tools==0.9.1 klt",
-    "klt_required_commands": ["drc", "gen", "lvs"],
-    "used_by": ["layout/smoke/README.md", "layout/pa/generate.sh", "layout/reports/drc-klt-0.9.1.json"]
+    "klt_required_commands": ["drc", "gen", "lvs", "extract", "components"],
+    "used_by": ["layout/smoke/README.md", "layout/pa/generate.sh", "layout/pa/check-connectivity.sh", "layout/reports/drc-klt-0.9.1.json"]
   }
 }

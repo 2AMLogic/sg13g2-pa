@@ -8,13 +8,15 @@
 #                                   match and the netlist hash is current
 #
 # Needs the pinned SG13G2 PDK (`source sim/env.sh` sets PDK_ROOT/PDK) and
-# network access for uvx the first time. klt runs through a throwaway uvx
-# environment, never a host install.
+# network access for uvx the first time. klt and the routing step's klayout.db
+# both run through a throwaway uvx environment, never a host install.
 #
 # What it draws: one PDK `npn13G2` cell per PA core device in the netlist
-# (XQ<n>, via `klt gen bjt_array`), placed 2 rows x N/2 columns. It draws no
-# routing, no bias device (XQref), no resistor, no capacitor and no inductor.
-# See layout/README.md.
+# (XQ<n>, via `klt gen bjt_array`), placed 2 rows x N/2 columns, then the
+# routing `layout/pa/route.py` draws over that placement: collectors to COLL,
+# bases to VB, emitters to GND, and the labelled pin shapes of RFIN, RFOUT, VCC
+# and GND. It draws no bias device (XQref), no resistor, capacitor, inductor
+# or substrate tie. See layout/README.md.
 set -euo pipefail
 
 KLT_PIN="0.9.1"
@@ -28,6 +30,7 @@ NETLIST="design/netlist/sg13g2-pa.spice"
 GDS="layout/pa/sg13g2_pa.gds"
 PROV="layout/pa/provenance.json"
 SELF="layout/pa/generate.sh"
+ROUTER="layout/pa/route.py"
 
 # shellcheck source=/dev/null
 source sim/env.sh >/dev/null
@@ -43,6 +46,8 @@ cols=$(( n_dev / 2 ))
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 report="$tmp/klt_report.json"
+placement="$tmp/placement.gds"
+routing="$tmp/routing.json"
 out="$ROOT/${GDS}"
 prov_out="$ROOT/${PROV}"
 if [[ $mode == check ]]; then
@@ -50,30 +55,38 @@ if [[ $mode == check ]]; then
 fi
 
 klt() { uvx --from "klayout-tools==${KLT_PIN}" klt "$@"; }
+kpy() { uvx --from "klayout-tools==${KLT_PIN}" python "$@"; }
 klt gen bjt_array --params "{\"rows\": ${rows}, \"cols\": ${cols}}" \
-    --cell-name sg13g2_pa -o "$out" --format json > "$report"
+    --cell-name sg13g2_pa -o "$placement" --format json > "$report"
+kpy "$ROUTER" "$placement" "$out" --routing "$routing"
+kpy "$ROUTER" --check-rules "$out"
 
-python3 -I - "$report" "$out" "$prov_out" "$NETLIST" "$SELF" \
-    "$KLT_PIN" "$n_dev" "$rows" "$cols" <<'PY'
+python3 -I - "$report" "$out" "$prov_out" "$NETLIST" "$SELF" "$ROUTER" \
+    "$KLT_PIN" "$n_dev" "$rows" "$cols" "$routing" <<'PY'
 import hashlib, json, os, sys
-report, gds, prov, netlist, script, pin, n, rows, cols = sys.argv[1:]
+report, gds, prov, netlist, script, router, pin, n, rows, cols, routing_path = sys.argv[1:]
 sha = lambda p: "sha256:" + hashlib.sha256(open(p, "rb").read()).hexdigest()
 r = json.load(open(report))
+routing = json.load(open(routing_path))
 rec = {
-    "schema_version": 1,
-    "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). Placement of PDK npn13G2 cells only; unrouted. See layout/README.md.",
+    "schema_version": 2,
+    "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). PDK npn13G2 cells placed by klt gen bjt_array and routed by layout/pa/route.py: collectors to COLL, bases to VB, emitters to GND, pin shapes for RFIN, RFOUT, VCC and GND. No other device and no substrate tie is drawn. See layout/README.md.",
     "netlist": {"path": netlist, "content_hash": sha(netlist)},
     "generator": {
         "script": script,
         "script_content_hash": sha(script),
-        "note": "A commit id cannot name the commit that contains its own provenance file; the script's content hash is recorded instead.",
+        "routing_script": router,
+        "routing_script_content_hash": sha(router),
+        "note": "A commit id cannot name the commit that contains its own provenance file; the scripts' content hashes are recorded instead.",
     },
-    "klt": {"pin": pin, "run_as": f"uvx --from klayout-tools=={pin} klt gen bjt_array"},
+    "klt": {"pin": pin, "run_as": f"uvx --from klayout-tools=={pin} klt gen bjt_array; uvx --from klayout-tools=={pin} python layout/pa/route.py"},
     "pdk": r.get("pdk"),
-    "params": {"generator": "bjt_array", "rows": int(rows), "cols": int(cols), "cell_name": "sg13g2_pa"},
+    "params": {"generator": "bjt_array", "rows": int(rows), "cols": int(cols), "cell_name": "sg13g2_pa",
+               "routing": routing["params_um"]},
     "devices_placed": int(n),
-    "gds": {"path": "layout/pa/sg13g2_pa.gds", "content_hash": sha(gds), "bbox_um": r.get("bbox_um")},
-    "generator_notes": [n.replace(os.environ["PDK_ROOT"], "$PDK_ROOT") for n in r.get("drc_hints", {}).get("notes", [])],
+    "routing": {k: routing[k] for k in ("devices", "levels_um", "ports", "conductors", "bbox_um")},
+    "gds": {"path": "layout/pa/sg13g2_pa.gds", "content_hash": sha(gds), "bbox_um": routing["bbox_um"]},
+    "generator_notes": [x.replace(os.environ["PDK_ROOT"], "$PDK_ROOT") for x in r.get("drc_hints", {}).get("notes", [])],
     "reproducibility": "Byte-identical on regeneration (layout/pa/generate.sh --check compares GDS bytes).",
 }
 json.dump(rec, open(prov, "w"), indent=2); open(prov, "a").write("\n")

@@ -86,6 +86,14 @@ pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.
   run (request `../layout/pa/lvs.request.json`). **Not cited by the
   manifest**: item 4 is `unmet` / `no_evidence`. See "T1 item 4 (LVS clean)"
   below; neither is an LVS result, and neither says `match`.
+- **`../layout/reports/connectivity-klt-0.9.1-20261207-r3.json`** and
+  **`../layout/reports/em-20261207-r3.json`**: the routed layout's connectivity
+  record (`klt extract --probe` with `../layout/pa/nets.py`, cross-checked by
+  `klt components`; written by `../layout/pa/check-connectivity.sh`) and its
+  electromigration record against the DRAFT EM row (written by
+  `../layout/pa/em.py`). **Not cited by the manifest**: no T1 item grades
+  either. Both are dated and append-only; see
+  [`../layout/README.md`](../layout/README.md).
 
 ## Regenerate
 
@@ -267,10 +275,10 @@ declares the item a gap. Nothing in the manifest cites item 6 today.
 [`../layout/reports/drc-klt-0.9.1.json`](../layout/reports/drc-klt-0.9.1.json)
 as item 3, and the record renders item 3 **`met`**: `citation.kind: "drc"`,
 `check_status: "clean"`, `exit_status: 0`, `input_verified: true` against
-`sha256:630bfca67b12d51f1d422ecf3221252f480e128e33a39c825e9201c4408135ee`
-(`layout/pa/sg13g2_pa.gds`). `klt drc --check` on the committed report
-reports `status: match`, so the report is fresh against that stream and
-against deck `sg13g2`
+`sha256:1f34b8e9650c16c7096fc6b8330a6246037497233f9fc29e8ada898fbc5c2544`
+(`layout/pa/sg13g2_pa.gds`, the routed stream #330 landed). `klt drc --check`
+on the committed report reports `status: match`, so the report is fresh
+against that stream and against deck `sg13g2`
 `sha256:1c95db40596afc5412e216009bcf0b775d1d74895b32738447eccbc76336dd15`.
 
 Item 3's gap disclosure is **claimant-enforced, not tool-enforced** — `klt
@@ -280,16 +288,19 @@ claim rests on is the rest of this section, and specifically:
 
 - The three `coverage` fields the checklist names, quoted verbatim from the
   cited envelope in "Coverage disclosure" below:
-  `coverage.deck_scope`, `coverage.layers_in_stream_without_rules` (7
-  layers, non-empty) and `coverage.rules_skipped` (47 rules, non-empty).
-- Two further limits that the `coverage` block does **not** surface, set out
+  `coverage.deck_scope`, `coverage.layers_in_stream_without_rules` (9
+  layers, non-empty) and `coverage.rules_skipped` (42 rules, non-empty).
+- Five further limits that the `coverage` block does **not** surface, set out
   in "What the `clean` does and does not cover" below: `cont.width.1` and
   `cont.space.1` are **vacuous** on this stream (zero square contacts, so
   `layer_selection="squares"` left them nothing to measure, yet they grade
-  `checked`), and the foundry's `CntB.b1` bar-to-bar spacing rule is **not
+  `checked`); the foundry's `CntB.b1` bar-to-bar spacing rule is **not
   transcribed by this deck** and so was never evaluated on the 28 contact
   bars — a real foundry rule that the coverage block does not report as a
-  hole, because layer 6/0 does carry other rules.
+  hole, because layer 6/0 does carry other rules; and three families the
+  routing relies on are not measured at all — the foundry's wide-line spacing
+  rules (`M1.e`, `M2.e`, `M3.e`, `M*.f`), the enclosure of a via by the metal
+  above it, and any min-area, max-width or density rule for a metal.
 
 This is a curated open-source deck's verdict on a simulated flow, not a
 foundry signoff. No rule was waived, no deck was relaxed and the GDS was not
@@ -345,13 +356,15 @@ cause — see "Residual gap" below for what was filed instead.
 
 - Report: [`../layout/reports/drc-klt-0.9.1.json`](../layout/reports/drc-klt-0.9.1.json),
   `status: clean`, `violation_count: 0`, schema_version 3.
-- Same stream, same hash: `layout/pa/sg13g2_pa.gds`, sha256
-  `630bfca67b12d51f1d422ecf3221252f480e128e33a39c825e9201c4408135ee` — the
-  hash in `layout/pa/provenance.json`. The GDS was not regenerated or edited.
+- Stream: `layout/pa/sg13g2_pa.gds`, sha256
+  `1f34b8e9650c16c7096fc6b8330a6246037497233f9fc29e8ada898fbc5c2544` — the
+  hash in `layout/pa/provenance.json`. The routed stream #330 landed; the
+  report on the unrouted placement (sha256 `630bfca6...`) is superseded and
+  stays in git history at commit `52bba4f5`.
 - Tool: `klt` 0.9.1 (`provenance.klt_reinstall_spec`,
   `klt_git_commit 4d0d29be4fd991f499d59e783a908082d5e24c56`), the same pin
   `layout/pa/generate.sh` and the `signoff` workflow already use. KLayout
-  engine 0.30.13 (`klt` warned it differs from the 0.30.12 it was tested
+  engine 0.30.14 (`klt` warned it differs from the 0.30.12 it was tested
   against; `provenance.klayout_version_mismatch: true` — `klt` states the
   verdict is unaffected, counts such as `rules_skipped` may differ). Deck
   `sg13g2`, content hash
@@ -371,7 +384,7 @@ cause — see "Residual gap" below for what was filed instead.
 ### What the `clean` does and does not cover
 
 This is simulated tooling output from a curated deck, not a foundry signoff.
-Two limits must travel with it:
+Five limits must travel with it:
 
 - **`cont.width.1` and `cont.space.1` are vacuous on this stream.** All 28
   merged Cont polygons in the GDS are bars; there are **zero** square
@@ -386,6 +399,25 @@ Two limits must travel with it:
   nothing is being hidden on size — but `CntB.b1` bar spacing is a real
   foundry rule that this run did not evaluate, and the coverage block does
   not disclose that, because 6/0 does have rules.
+- **The foundry's wide-line spacing and via-array rules are not
+  transcribed.** `M1.e`, `M2.e` and `M3.e` tighten the space between lines
+  once one is wider than 0.3 / 0.39 um and the parallel run exceeds 1 um
+  (0.22 / 0.24 / 0.24 um), `M*.f` does so again at 10 um, and `V1.b1` /
+  `V2.b1` require 0.29 um between cuts inside a via array larger than 3 x 3;
+  the deck keeps the flat 0.18 / 0.21 um for metals and 0.22 um for vias. The
+  routing keeps 0.30 um between nets on Metal1 and Metal2, 0.50 um on Metal3
+  and a 0.50 um via pitch, and `layout/pa/route.py --check-rules` — run by
+  `layout/pa/generate.sh` on every stream it writes — evaluates those rules
+  and the via enclosures below with KLayout's edge-pair checks: sixteen
+  expressions from (R), all 0 on the committed stream. It also checks the
+  5 nm drawing grid on all six routed geometry layers. That check is this
+  repo's own, not the foundry deck.
+- **A via's enclosure is checked by its lower metal only.** `metal1.enclosing
+  .via1.1` and `metal2.enclosing.via2.1` do not look at the metal above the
+  via; the routing draws 0.10 um on both levels and `--check-rules` covers
+  the upper one.
+- **No min-area, max-width or density rule exists for any metal in this
+  deck.**
 
 ### Residual gap filed
 
@@ -398,6 +430,11 @@ generically as
 [`2AMLogic/klayout-tools#5435`](https://github.com/2AMLogic/klayout-tools/issues/5435)
 per the friction protocol.
 
+A second gap was filed with #330's routing, also generically:
+[`2AMLogic/klayout-tools#9209`](https://github.com/2AMLogic/klayout-tools/issues/9209),
+the foundry BEOL rules above that the curated deck does not transcribe, with
+three `klt draw` fixtures that read `clean`.
+
 ### Coverage disclosure
 
 Quoted verbatim from `coverage` in `drc-klt-0.9.1.json` (item 3's
@@ -405,24 +442,31 @@ disclosure, claimant-enforced; these must accompany any `clean` claim):
 
 - `coverage.deck_scope`: `Act, Cnt, Gat, M1, M2, M3, M4, M5, MIM, NW, TM1, TM2, TV1, TV2, V1, V2, V3, V4, pSD`
 - `coverage.layers_in_stream_without_rules` (drawn in the GDS, no rule in the
-  deck): `7/21, 8/2, 10/2, 26/0, 33/0, 51/0, 63/0`
-- `coverage.rules_skipped` (47 rules): `gatpoly.enclosing.cont.1, gatpoly.separation.activ.1, gatpoly.space.1, gatpoly.width.1, metal2.enclosing.via2.1, metal3.enclosing.via3.1, metal3.space.1, metal3.width.1, metal4.enclosing.via4.1, metal4.space.1, metal4.width.1, metal5.enclosing.mim.1, metal5.enclosing.topvia1.1, metal5.space.1, metal5.width.1, mim.enclosing.topvia1.1, nwell.enclosing.nactiv.1, nwell.enclosing.nactiv.dig.1, nwell.enclosing.nactiv.hv.1, nwell.enclosing.pactiv.1, nwell.enclosing.pactiv.dig.1, nwell.enclosing.pactiv.hv.1, nwell.space.1, nwell.space.nactiv.1, nwell.space.nactiv.dig.1, nwell.space.nactiv.hv.1, nwell.space.pactiv.1, nwell.space.pactiv.dig.1, nwell.space.pactiv.hv.1, nwell.width.1, topmetal1.enclosing.topvia1.1, topmetal1.enclosing.topvia2.1, topmetal1.space.1, topmetal1.width.1, topmetal2.enclosing.topvia2.1, topmetal2.space.1, topmetal2.width.1, topvia1.space.1, topvia1.width.1, topvia2.space.1, topvia2.width.1, via2.space.1, via2.width.1, via3.space.1, via3.width.1, via4.space.1, via4.width.1`
+  deck): `7/21, 8/2, 10/2, 26/0, 30/2, 30/25, 33/0, 51/0, 63/0`
+- `coverage.rules_skipped` (42 rules): `gatpoly.enclosing.cont.1, gatpoly.separation.activ.1, gatpoly.space.1, gatpoly.width.1, metal3.enclosing.via3.1, metal4.enclosing.via4.1, metal4.space.1, metal4.width.1, metal5.enclosing.mim.1, metal5.enclosing.topvia1.1, metal5.space.1, metal5.width.1, mim.enclosing.topvia1.1, nwell.enclosing.nactiv.1, nwell.enclosing.nactiv.dig.1, nwell.enclosing.nactiv.hv.1, nwell.enclosing.pactiv.1, nwell.enclosing.pactiv.dig.1, nwell.enclosing.pactiv.hv.1, nwell.space.1, nwell.space.nactiv.1, nwell.space.nactiv.dig.1, nwell.space.nactiv.hv.1, nwell.space.pactiv.1, nwell.space.pactiv.dig.1, nwell.space.pactiv.hv.1, nwell.width.1, topmetal1.enclosing.topvia1.1, topmetal1.enclosing.topvia2.1, topmetal1.space.1, topmetal1.width.1, topmetal2.enclosing.topvia2.1, topmetal2.space.1, topmetal2.width.1, topvia1.space.1, topvia1.width.1, topvia2.space.1, topvia2.width.1, via3.space.1, via3.width.1, via4.space.1, via4.width.1`
 - `coverage.unmodeled_rules` (foundry rules the deck does not model): `LU.a, LU.c, LU.c1, LU.d, LU.d1, Pad.a1, Pad.aR, Pad.bR, Pad.d, Pad.d1R, Pad.dR, Pad.gR, Pad.jR, Pad.kR`
 
-`coverage.skipped` is `[]`, `coverage.nothing_checked` is `false`, and all 47
+`coverage.skipped` is `[]`, `coverage.nothing_checked` is `false`, and all 42
 `rules_skipped` entries also appear in `coverage.inapplicable` with reason
 `no_applicable_geometry`. `coverage.layers_checked` is
-`1/0, 1/20, 6/0, 8/0, 10/0, 14/0, 19/0` and `coverage.rules_checked` has 15
-rules: `activ.enclosing.cont.1, activ.space.1, activ.width.1, cont.space.1,
-cont.width.1, metal1.enclosing.via1.1, metal1.space.1, metal1.width.1,
-metal2.space.1, metal2.width.1, psd.area.1, psd.space.1, psd.width.1,
-via1.space.1, via1.width.1` — two of which (`cont.width.1`, `cont.space.1`)
-measured nothing, as above. The layers the HBT cell draws without rules are
-not DRC-checked at all, so this `clean` does not cover them.
+`1/0, 1/20, 6/0, 8/0, 10/0, 14/0, 19/0, 29/0, 30/0` and
+`coverage.rules_checked` has 20 rules: `activ.enclosing.cont.1, activ.space.1,
+activ.width.1, cont.space.1, cont.width.1, metal1.enclosing.via1.1,
+metal1.space.1, metal1.width.1, metal2.enclosing.via2.1, metal2.space.1,
+metal2.width.1, metal3.space.1, metal3.width.1, psd.area.1, psd.space.1,
+psd.width.1, via1.space.1, via1.width.1, via2.space.1, via2.width.1` — two of
+which (`cont.width.1`, `cont.space.1`) measured nothing, as above. The layers
+the HBT cell and the pin shapes draw without rules are not DRC-checked at
+all, so this `clean` does not cover them.
 
 Relative to the 0.7.0 run, 0.9.1 also added the `pSD` and `NW` scopes and
 rules for 1/20 and 14/0, which is why those two layers moved out of
 `layers_in_stream_without_rules` and `rules_checked` grew from 12 to 15.
+Relative to the unrouted placement, #330's routing moved
+`metal2.enclosing.via2.1`, `metal3.space.1`, `metal3.width.1`, `via2.space.1`
+and `via2.width.1` into `rules_checked` (15 to 20), added 29/0 and 30/0 to
+`layers_checked`, and put the pin and label layers 30/2 and 30/25 among the
+layers drawn without rules.
 
 ### What would take item 3 back to `unmet`
 
@@ -453,8 +497,12 @@ record renders it `unmet` / `no_evidence`. What is committed is the **staged
 census run** the 2026-12-06 operator ruling on #39 approved (option `a`,
 split): the device census of the committed PA stream on the curated deck, and
 the as-is `klt lvs` result against the item-1 netlist, each recorded as it came
-out. Item 4 goes `met` only after #330 supplies the routed, complete layout and
-a closing run satisfies the item-4 criteria. This section records what the
+out. Item 4 goes `met` only after the layout is complete and a closing run
+satisfies the item-4 criteria. #330 routed the array on 2026-12-07 (the
+collectors, bases, emitters and the port pin shapes;
+[`../layout/README.md`](../layout/README.md)); the devices still undrawn are
+#39's decision. This section describes the staged run on the unrouted stream,
+the stream as it stood when the run was made. It records what the
 staged run found and what that closing run still needs. No deck was relaxed, no
 device was hand-edited and no netlist was substituted.
 
@@ -474,10 +522,14 @@ reader has no element type for the netlist's `I` card (`Iref`).
   `status: extracted`, schema_version 4. `--no-netlist` is the census-only
   mode: it writes no netlist anywhere and reports `netlist_path` and
   `netlist_sha256` as `null`; the counts are those of a normal run.
-- Same stream, same hash: `layout/pa/sg13g2_pa.gds`, sha256
-  `630bfca67b12d51f1d422ecf3221252f480e128e33a39c825e9201c4408135ee`, the hash
-  `layout/pa/provenance.json` records and items 2 and 3 pin. The GDS was not
-  regenerated or edited.
+- Stream at the time of the run: `layout/pa/sg13g2_pa.gds`, sha256
+  `630bfca67b12d51f1d422ecf3221252f480e128e33a39c825e9201c4408135ee`, the
+  unrouted placement, the hash `layout/pa/provenance.json` recorded and items
+  2 and 3 pinned then. That run did not regenerate or edit the GDS. #330 has
+  since routed the stream (sha256 `1f34b8e9...`), so this report binds a hash
+  that is no longer the committed one: `klt extract --check` on it now reports
+  `drifted` (exit 3) on `provenance.input.content_hash`. It is left as the
+  record of the staged run; the closing run supersedes it.
 - Tool: `klt` 0.9.1 (`klt_reinstall_spec klayout-tools==0.9.1`,
   `klt_git_commit 4d0d29be4fd991f499d59e783a908082d5e24c56`), the pin
   `layout/toolchain.json` names and the item-3 report ran with. KLayout engine
@@ -491,10 +543,10 @@ reader has no element type for the netlist's `I` card (`Iref`).
   `uvx --from klayout-tools==0.9.1 klt extract --format json --no-netlist --deck sg13g2 --top sg13g2_pa --pdk ihp-sg13g2 --pdk-root "$PDK_ROOT" layout/pa/sg13g2_pa.gds > layout/reports/extract-klt-0.9.1.json`
   (exit 0). Freshness:
   `uvx --from klayout-tools==0.9.1 klt extract --check layout/reports/extract-klt-0.9.1.json`
-  reports `status: match`, exit 0. It re-hashes the stream and the deck only,
-  and ran here with and without `PDK_ROOT` set. Regenerate whenever the GDS
-  hash or the `klt` pin moves. Two runs of the command differed only in the
-  report's `timing` block.
+  reported `status: match`, exit 0 against the unrouted stream. It re-hashes
+  the stream and the deck only, and ran here with and without `PDK_ROOT` set.
+  Against the routed stream it reports `drifted`, exit 3, as above. Two runs
+  of the command differed only in the report's `timing` block.
 
 What the report says, field by field:
 
@@ -645,8 +697,9 @@ that travel with it:
   placed cell (3 on 8/0, 1 on 10/0, 8 on 19/0), uniform across the 14 cells:
   the shapes drawn inside each PDK `npn13G2` cell on the deck's `metal0`,
   `metal1` and `via0` layers. Nothing joins them, because no device connects
-  them and nothing is routed to them. Here that is the unrouted placement, not
-  a missing connection in a drawn route.
+  them and nothing is routed to them. In that run that was the unrouted
+  placement, not a missing connection in a drawn route; on the routed stream
+  `dead_metal` is empty (`../layout/reports/connectivity-klt-0.9.1-20261207-r3.json`).
 - **Five layers carrying 11 shapes are outside the deck's connectivity graph**
   (`1/20, 26/0, 33/0, 51/0, 63/0`), and three more are recognition-only
   (`7/21, 8/2, 10/2`). They are invisible to this extraction.
@@ -655,12 +708,16 @@ that travel with it:
 
 ### What would take item 4 to `met`
 
-The operator ruling gates the closing run on #330. The staged run adds two
-more things that run must settle. None of the three is decided here.
+The operator ruling gates the closing run on #330, which has since routed the
+array. The staged run adds two more things that run must settle. None of the
+three is decided here.
 
-1. **#330: the routed, complete layout.** Wiring, `XQref`, `Rb`, `Cin`,
-   `Cblock`, an inductor decision for `Lchoke` (decision record 0001, D-1) and
-   pin labels.
+1. **The complete layout.** #330 landed the array wiring on 2026-12-07:
+   collectors to `COLL`, bases to `VB`, emitters to `GND`, pin shapes and
+   name labels for `RFIN`, `RFOUT`, `VCC` and `GND` and labels on `COLL` and
+   `VB`. Still undrawn: `XQref`, `Rb`, `Cin`, `Cblock`, an inductor decision
+   for `Lchoke` (decision record 0001, D-1) and any substrate tie for the
+   HBTs' fourth terminal.
 2. **A reference `klt lvs` can read.** The item-1 netlist's `Iref` card stops
    the reader (#9183). Either the schematic's bias source becomes a
    layout-realisable element, which is a design change through `spec/`, or the

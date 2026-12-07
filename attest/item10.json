@@ -9,7 +9,7 @@
     ".github/workflows/signoff.yml"
   ],
   "checks": [
-    {"name": "unit-tests", "argv": ["python3", "-m", "pytest", "-q", "sim/lib"]},
+    {"name": "unit-tests", "argv": ["python3", "-m", "pytest", "-q", "sim/lib", "layout"]},
     {"name": "json-sim-pdk", "argv": ["python3", "-I", "-m", "json.tool", "sim/pdk.json", "/dev/null"]},
     {"name": "json-sim-toolchain", "argv": ["python3", "-I", "-m", "json.tool", "sim/toolchain.json", "/dev/null"]},
     {"name": "json-layout-toolchain", "argv": ["python3", "-I", "-m", "json.tool", "layout/toolchain.json", "/dev/null"]}
