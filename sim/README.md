@@ -387,9 +387,12 @@ or a thermal time constant (an `op` solve cannot time-resolve them).
 - `pdk.json`, `toolchain.json` - pins and tool floors.
 - `env.sh` - resolver and shared runner surface, in the order a runner calls it
   (`sim_require_pdk`, `sim_require_numpy`, `sim_resolve_klt`, `sim_begin_record`,
-  `sim_run_one`, `sim_gate_logs`), plus `sim_run_ac_bench <gain|stability>` --
-  the whole shared body of the two AC runners, which differ only in the bench
-  name.
+  `sim_run_one`, `sim_gate_logs`), plus `sim_run_matrix_bench <bench> <matrix.json>`
+  (the gate sequence around the one submit of a declared-matrix bench -- pre-submit
+  screens, the exit-4 waiver, the errored-corner log skip, the post-run coverage
+  check -- run by the AC benches and `psat-sweep --match`) and
+  `sim_run_ac_bench <gain|stability>` -- the whole shared body of the two AC
+  runners, which differ only in the bench name.
 - `tools/` - `build-osdi.sh`, `pdk_identity.py`.
 - `lib/` - `units.py` (`dbm`, the one watts-to-dBm conversion every record and
   the sweep reducer share, defined here once -- `rf_extract` re-exports it as
@@ -423,7 +426,9 @@ or a thermal time constant (an `op` solve cannot time-resolve them).
   axis; see "The P1dB linear-reference probe" above).
   `run_ac_gain.sh` and `run_ac_stability.sh` are wrappers over `env.sh`'s
   `sim_run_ac_bench`, so a gate change reaches both at once; `run_psat_sweep.sh`
-  keeps its own body (batch backend, `psat_record.py`, waveform cleanup).
+  keeps its own body (`psat_record.py`, its `inputs/` snapshot, waveform
+  cleanup), but its `--match` variant and both AC benches run the same matrix
+  gate sequence through `env.sh`'s `sim_run_matrix_bench`.
 - `device-npn13g2/` - `npn13G2` Ic-Vce / fT benches and the analytic load-line study
   (`run_device.sh`, `loadline.py`); simulated device evidence, recommends only.
 
