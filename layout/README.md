@@ -46,7 +46,7 @@ the metal under each, and draws:
 |---|---|---|---|
 | Metal1 | a collector post over every collector bar, 7.6 x 5.34 um | a base strap under the base bars of each row, 64.4 x 1.44 um | the cells' own emitter strips |
 | Via1 | 105 per post (15 x 7 on a 0.50 um pitch) | 10 per device | the cells' 8 per emitter |
-| Metal2 | a collector strap per row, 3.42 um high | a base strap per row, 1.36 um high | an emitter strap per row, 3.43 um high, over the emitter pads |
+| Metal2 | a collector strap per row, 3.415 um high | a base strap per row, 1.36 um high | an emitter strap per row, 3.435 um high, over the emitter pads |
 | Via2 | 84 per row into the collector trunk | 18 per row into the base trunk | 84 per row into the ground trunk |
 | Metal3 | the collector trunk, 6 um wide, up to the COLL label | the base trunk, 4.5 um wide, down to the VB label | the ground trunk, 6 um wide, down to the GND pin |
 
@@ -71,8 +71,8 @@ purpose. There are no bond pads.
 |---|---|---|---|---|
 | `RFIN` | `[-11.55, -3.0, -7.05, 1.0]` | `(-9.3, -1.0)` | yes | nothing else: `Cin` is not drawn. The shape sits 2 um west of the VB trunk |
 | `VB` | trunk `[-5.05, -3.0, -0.55, 11.34]` | `(-2.8, -1.0)` | no (internal net) | the 14 bases |
-| `GND` | trunk `[59.45, -3.0, 65.45, 15.073]` | `(62.45, -1.0)` | yes, `[59.45, -3.0, 65.45, 1.0]` | the 14 emitters |
-| `COLL` | trunk `[65.95, 6.263, 71.95, 22.79]` | `(68.95, 20.79)` | no (internal net) | the 14 collectors |
+| `GND` | trunk `[59.45, -3.0, 65.45, 15.075]` | `(62.45, -1.0)` | yes, `[59.45, -3.0, 65.45, 1.0]` | the 14 emitters |
+| `COLL` | trunk `[65.95, 6.265, 71.95, 22.79]` | `(68.95, 20.79)` | no (internal net) | the 14 collectors |
 | `RFOUT` | `[73.95, 18.79, 78.45, 22.79]` | `(76.2, 20.79)` | yes | nothing else: `Cblock` is not drawn. 2 um east of the COLL trunk |
 | `VCC` | `[65.95, 24.79, 71.95, 28.79]` | `(68.95, 26.79)` | yes | nothing else: `Lchoke` and `Iref` are not drawn. 2 um north of the COLL trunk |
 
@@ -121,7 +121,7 @@ it also refuses to overwrite.
   at every labelled net, and `pa/nets.py` compares the probes' `cluster_id`s
   with the netlist. HBT recognition is not needed: the deck still recognises
   0 devices, and each probe reads the metal under a terminal. Record:
-  `reports/connectivity-klt-0.9.1-20261207.json`. 48 of 48 probes found;
+  `reports/connectivity-klt-0.9.1-20261207-r2.json`. 48 of 48 probes found;
   `COLL`, `VB` and `GND` each in exactly one cluster holding exactly its 14
   terminals and its own label; `RFIN`, `RFOUT` and `VCC` each a cluster of
   their own; no probe of one net in another net's cluster. A `klt components`
@@ -137,7 +137,7 @@ it also refuses to overwrite.
 - **DRC is `clean`; no LVS result is claimed** (items 3 and 4). `klt drc` on
   the routed stream at `klt` 0.9.1 is `reports/drc-klt-0.9.1.json`,
   `status: clean`, 0 violations, and `klt drc --check` on it reports `match`
-  against the committed GDS, sha256 `9be0f21d...`.
+  against the committed GDS, sha256 `1f34b8e9...`.
   The routing brings five rules into play that had nothing to measure on the
   placement (`metal2.enclosing.via2.1`, `metal3.space.1`, `metal3.width.1`,
   `via2.space.1`, `via2.width.1`): 20 rules are checked and 42 are skipped for
@@ -162,8 +162,11 @@ it also refuses to overwrite.
   --check-rules`, which `generate.sh` runs on every stream it writes,
   evaluates those rules with the values of (R), the PDK's layout-rules
   document, using KLayout's edge-pair checks; on the committed stream every
-  count is 0, and the 0.45 um via pitch this router had first fails it
-  (`V1.b1`, `V2.b1`). The gap is filed generically as
+  count is 0. The generator also checks every routed metal, via and pin
+  vertex on the 5 nm drawing grid. An independent run of IHP-Open-PDK
+  v0.3.0’s `ihp-sg13g2.drc` with KLayout 0.30.12 and `tables=main`
+  returned zero markers. Reducing the via pitch to 0.45 um triggers both
+  array-spacing checks (`V1.b1` and `V2.b1`). The gap is filed generically as
   [klayout-tools#9209](https://github.com/2AMLogic/klayout-tools/issues/9209).
   What stays unmeasured is the deck's lack of any min-area, max-width or
   density rule for a metal. Full derivation, citations and the
@@ -172,7 +175,7 @@ it also refuses to overwrite.
   envelope (`evidence/item2.json`) only checks that the stream reads, has a
   non-empty top cell and a dbu on grid, and binds the GDS by content hash.
 - **Electromigration: recorded against the DRAFT row, and not met at the
-  worst-cell current.** `reports/em-20261207.json` comes from `pa/em.py`,
+  worst-cell current.** `reports/em-20261207-r2.json` comes from `pa/em.py`,
   which prices the conductor table in `pa/provenance.json` against the (P)
   §2.15 limits the DRAFT EM row of `spec/target-spec.md` quotes, at the
   per-device collector current of the retained design's 27-cell PVT record
@@ -206,8 +209,8 @@ it also refuses to overwrite.
   | VB | base contact bar | pdk-cell | Cont | 0.16 um | - | - | - | not assessed |
   | VB | base strap, Metal1 | routing | Metal1 | 1.44 um | 1.44 | - | - | not assessed |
   | VB | base strap, Metal2 | routing | Metal2 | 1.36 um | 2.72 | - | - | not assessed |
-  | GND | emitter strap | routing | Metal2 | 3.43 um | 6.87 | 122.44 | 283.80 | above limit: DC x17.8, peak x41.3 |
-  | COLL | collector strap | routing | Metal2 | 3.42 um | 6.83 | 122.44 | 283.80 | above limit: DC x17.9, peak x41.5 |
+  | GND | emitter strap | routing | Metal2 | 3.44 um | 6.87 | 122.44 | 283.80 | above limit: DC x17.8, peak x41.3 |
+  | COLL | collector strap | routing | Metal2 | 3.42 um | 6.83 | 122.44 | 283.80 | above limit: DC x17.9, peak x41.6 |
   | VB | base strap-to-trunk via farm | routing | Via2 | 18 vias | 7.20 | - | - | not assessed |
   | GND | emitter strap-to-trunk via farm | routing | Via2 | 84 vias | 33.60 | 122.44 | 283.80 | above limit: DC x3.6, peak x8.4 |
   | COLL | collector strap-to-trunk via farm | routing | Via2 | 84 vias | 33.60 | 122.44 | 283.80 | above limit: DC x3.6, peak x8.4 |

@@ -109,9 +109,13 @@ rec = {
     "extract": extract,
     "extract_stderr": open(stderr_p).read().strip(),
 }
-with open(report_p, "w") as fh:
-    json.dump(rec, fh, indent=2)
-    fh.write("\n")
+try:
+    with open(report_p, "x") as fh:
+        json.dump(rec, fh, indent=2)
+        fh.write("\n")
+except FileExistsError:
+    print(f"check-connectivity.sh: {report_p} exists; evidence is append-only, pass a new path", file=sys.stderr)
+    sys.exit(2)
 with open(status_p, "w") as fh:
     fh.write(status + "\n")
 print(f"probes {verdict['found_count']}/{verdict['probe_count']} found, "

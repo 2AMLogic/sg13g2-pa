@@ -86,8 +86,8 @@ pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.
   run (request `../layout/pa/lvs.request.json`). **Not cited by the
   manifest**: item 4 is `unmet` / `no_evidence`. See "T1 item 4 (LVS clean)"
   below; neither is an LVS result, and neither says `match`.
-- **`../layout/reports/connectivity-klt-0.9.1-20261207.json`** and
-  **`../layout/reports/em-20261207.json`**: the routed layout's connectivity
+- **`../layout/reports/connectivity-klt-0.9.1-20261207-r2.json`** and
+  **`../layout/reports/em-20261207-r2.json`**: the routed layout's connectivity
   record (`klt extract --probe` with `../layout/pa/nets.py`, cross-checked by
   `klt components`; written by `../layout/pa/check-connectivity.sh`) and its
   electromigration record against the DRAFT EM row (written by
@@ -275,7 +275,7 @@ declares the item a gap. Nothing in the manifest cites item 6 today.
 [`../layout/reports/drc-klt-0.9.1.json`](../layout/reports/drc-klt-0.9.1.json)
 as item 3, and the record renders item 3 **`met`**: `citation.kind: "drc"`,
 `check_status: "clean"`, `exit_status: 0`, `input_verified: true` against
-`sha256:9be0f21dd6508730709cf028b5421809243f0bd4eb2bf00c9c50d2800b564dac`
+`sha256:1f34b8e9650c16c7096fc6b8330a6246037497233f9fc29e8ada898fbc5c2544`
 (`layout/pa/sg13g2_pa.gds`, the routed stream #330 landed). `klt drc --check`
 on the committed report reports `status: match`, so the report is fresh
 against that stream and against deck `sg13g2`
@@ -357,7 +357,7 @@ cause — see "Residual gap" below for what was filed instead.
 - Report: [`../layout/reports/drc-klt-0.9.1.json`](../layout/reports/drc-klt-0.9.1.json),
   `status: clean`, `violation_count: 0`, schema_version 3.
 - Stream: `layout/pa/sg13g2_pa.gds`, sha256
-  `9be0f21dd6508730709cf028b5421809243f0bd4eb2bf00c9c50d2800b564dac` — the
+  `1f34b8e9650c16c7096fc6b8330a6246037497233f9fc29e8ada898fbc5c2544` — the
   hash in `layout/pa/provenance.json`. The routed stream #330 landed; the
   report on the unrouted placement (sha256 `630bfca6...`) is superseded and
   stays in git history at commit `52bba4f5`.
@@ -409,7 +409,8 @@ Five limits must travel with it:
   and a 0.50 um via pitch, and `layout/pa/route.py --check-rules` — run by
   `layout/pa/generate.sh` on every stream it writes — evaluates those rules
   and the via enclosures below with KLayout's edge-pair checks: sixteen
-  expressions from (R), all 0 on the committed stream. That check is this
+  expressions from (R), all 0 on the committed stream. It also checks the
+  5 nm drawing grid on all six routed geometry layers. That check is this
   repo's own, not the foundry deck.
 - **A via's enclosure is checked by its lower metal only.** `metal1.enclosing
   .via1.1` and `metal2.enclosing.via2.1` do not look at the metal above the
@@ -525,7 +526,7 @@ reader has no element type for the netlist's `I` card (`Iref`).
   `630bfca67b12d51f1d422ecf3221252f480e128e33a39c825e9201c4408135ee`, the
   unrouted placement, the hash `layout/pa/provenance.json` recorded and items
   2 and 3 pinned then. That run did not regenerate or edit the GDS. #330 has
-  since routed the stream (sha256 `9be0f21d...`), so this report binds a hash
+  since routed the stream (sha256 `1f34b8e9...`), so this report binds a hash
   that is no longer the committed one: `klt extract --check` on it now reports
   `drifted` (exit 3) on `provenance.input.content_hash`. It is left as the
   record of the staged run; the closing run supersedes it.
@@ -698,7 +699,7 @@ that travel with it:
   `metal1` and `via0` layers. Nothing joins them, because no device connects
   them and nothing is routed to them. In that run that was the unrouted
   placement, not a missing connection in a drawn route; on the routed stream
-  `dead_metal` is empty (`../layout/reports/connectivity-klt-0.9.1-20261207.json`).
+  `dead_metal` is empty (`../layout/reports/connectivity-klt-0.9.1-20261207-r2.json`).
 - **Five layers carrying 11 shapes are outside the deck's connectivity graph**
   (`1/20, 26/0, 33/0, 51/0, 63/0`), and three more are recognition-only
   (`7/21, 8/2, 10/2`). They are invisible to this extraction.

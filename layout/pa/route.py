@@ -20,9 +20,9 @@ every `XQ<n>` instance (named by the instance texts this script writes) and
 one at every labelled net.
 
 `--check-rules` evaluates the foundry BEOL rules the curated `sg13g2` deck
-does not transcribe (wide-line spacing, via arrays, a via's enclosure by both
-metals) and exits 1 on any offending edge pair; `generate.sh` runs it on
-every stream it writes.
+does not transcribe (drawing grid, wide-line spacing, via arrays, a via's
+enclosure by both metals) and exits 1 on a violation. `generate.sh` runs
+the checks on every stream it writes.
 """
 import json
 import re
@@ -31,6 +31,7 @@ import sys
 import klayout.db as db
 
 DBU_UM = 0.001
+GRID = 5  # SG13G2 drawing grid, in 1 nm database units
 LAYERS = {
     "Cont": (6, 0), "Metal1": (8, 0), "Via1": (19, 0, 190), "Metal2": (10, 0),
     "Via2": (29, 0, 190), "Metal3": (30, 0), "Metal3.text": (30, 25), "Metal3.pin": (30, 2),
@@ -72,6 +73,11 @@ def um(dbu):
 
 def um_box(rect):
     return [um(rect.left), um(rect.bottom), um(rect.right), um(rect.top)]
+
+
+def grid_midpoint(lo, hi):
+    """Midpoint rounded down to a manufacturing-grid coordinate."""
+    return (lo + hi) // (2 * GRID) * GRID
 
 
 def centre(rect):
@@ -121,7 +127,8 @@ class Drawing:
 def grid(x0, y0, x1, y1, pitch):
     """Centres of a pitch grid filling [x0, x1] x [y0, y1], centred in it."""
     nx, ny = (x1 - x0) // pitch + 1, (y1 - y0) // pitch + 1
-    ox, oy = x0 + (x1 - x0 - (nx - 1) * pitch) // 2, y0 + (y1 - y0 - (ny - 1) * pitch) // 2
+    ox = grid_midpoint(x0, x1 - (nx - 1) * pitch)
+    oy = grid_midpoint(y0, y1 - (ny - 1) * pitch)
     return [(ox + i * pitch, oy + j * pitch) for j in range(ny) for i in range(nx)]
 
 
@@ -211,6 +218,8 @@ def name_instances(devices, texts):
     if sorted(names, key=lambda s: int(s[2:])) != [f"XQ{n}" for n in range(1, len(devices) + 1)]:
         raise SystemExit(f"route.py: the instance texts {sorted(names)} do not name "
                          f"XQ1..XQ{len(devices)}")
+    if len(set(names.values())) != len(devices):
+        raise SystemExit("route.py: multiple instance texts name the same device; each HBT needs one name")
     return names
 
 
@@ -254,8 +263,13 @@ def route(layout, top, devices, names, params_um):
     n_dev, per_row = len(devices), len(rows[0])
     boxes = [devices[k]["bbox"] for k in names.values()]
     left, right, bottom = min(b.left for b in boxes), max(b.right for b in boxes), min(b.bottom for b in boxes)
-    pitch_x = devices[rows[0][1]]["bbox"].left - devices[rows[0][0]]["bbox"].left
-    post_half = (pitch_x - p["post_gap"]) // 2
+    # For a single column, keep the posts inside the device footprint.
+    first_box = devices[rows[0][0]]["bbox"]
+    post_width = first_box.width()
+    if per_row > 1:
+        pitch_x = devices[rows[0][1]]["bbox"].left - first_box.left
+        post_width = pitch_x - p["post_gap"]
+    post_half = grid_midpoint(0, post_width)
     via1, via2, enc, pitch = LAYERS["Via1"][2], LAYERS["Via2"][2], p["via_enclosure"], p["via_pitch"]
     inset = {via1: enc + via1 // 2, via2: enc + via2 // 2}
 
@@ -270,7 +284,7 @@ def route(layout, top, devices, names, params_um):
     budget = row_pitch + base_bot - (e_top + p["pad_cover"]) - 2 * p["gap"]
     if budget < e_top - e_bot:
         raise SystemExit("route.py: the row pitch leaves no corridor between the rows")
-    coll_h = (budget + e_top - e_bot + p["pad_cover"]) // 2
+    coll_h = grid_midpoint(0, budget + e_top - e_bot + p["pad_cover"])
     gnd_top = e_top + p["pad_cover"] + budget - coll_h
     coll_bot = gnd_top + p["gap"]
     coll_top = coll_bot + coll_h
@@ -410,7 +424,8 @@ def check_rules(layout, top):
     a via's enclosure by the metal below and above it (V*.c/c1, Mn.c/c1). The
     spacing rules run over each metal with the cells' own shapes included;
     the via rules run over the routing's vias only, and V*.b1 is applied in
-    every direction, which is stricter than (R).
+    every direction, which is stricter than (R). The grid check covers the
+    vertices of every routed metal, via and pin shape.
     """
     euclidian = db.Region.Euclidian
 
@@ -422,7 +437,8 @@ def check_rules(layout, top):
         return r.sized(-w // 2).sized(w // 2)
 
     def spacing(a, b, limit, run):
-        return a.separation_check(b, limit, False, euclidian, False, run, 0, True).count()
+        # The foundry deck requires overlap strictly greater than run, with no upper bound.
+        return a.separation_check(b, limit, min_projection=run + 1).count()
 
     metal = {n: region(n) for n in ("Metal1", "Metal2", "Metal3")}
     out = {"M1.e": spacing(metal["Metal1"], wide(metal["Metal1"], 300), 220, 1000),
@@ -438,6 +454,10 @@ def check_rules(layout, top):
         out[f"{v}.c1"] = (vias.sized(50) - metal[below]).count()
         out[f"{over}.c"] = (vias.sized(5) - metal[upper]).count()
         out[f"{over}.c1"] = (vias.sized(50) - metal[upper]).count()
+    for name in (*metal, "Via1", "Via2", "Metal3.pin"):
+        shapes = region(name)
+        shapes.merged_semantics = False  # Also check vertices hidden by overlapping shapes.
+        out[f"{name}.offgrid"] = shapes.grid_check(GRID, GRID).count()
     return out
 
 

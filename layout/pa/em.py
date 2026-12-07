@@ -230,9 +230,13 @@ def main(argv=None):
     rep["block"] = "sg13g2-pa"
     rep["gds"] = {"path": prov["gds"]["path"], "content_hash": prov["gds"]["content_hash"]}
     rep["record"] = {"path": _rel(opts["record"])}
-    with open(opts["out"], "w") as fh:
-        json.dump(rep, fh, indent=2)
-        fh.write("\n")
+    try:
+        with open(opts["out"], "x") as fh:
+            json.dump(rep, fh, indent=2)
+            fh.write("\n")
+    except FileExistsError:
+        sys.stderr.write(f"em.py: {opts['out']} exists; evidence is append-only, choose a new path\n")
+        return 2
     if "--markdown" in flag:
         sys.stdout.write(markdown(rep) + "\n")
     return 0

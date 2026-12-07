@@ -145,7 +145,7 @@ def test_markdown_table_has_one_row_per_conductor():
     assert "DRAFT" in text
 
 
-def test_cli_writes_a_dated_report_and_never_overwrites(tmp_path, capsys):
+def test_cli_writes_a_dated_report_and_never_overwrites(tmp_path, monkeypatch):
     prov = tmp_path / "provenance.json"
     prov.write_text(json.dumps({"gds": {"path": "layout/pa/sg13g2_pa.gds", "content_hash": "sha256:00"},
                                 "routing": {"conductors": CONDUCTORS}}))
@@ -154,11 +154,21 @@ def test_cli_writes_a_dated_report_and_never_overwrites(tmp_path, capsys):
     ntl = tmp_path / "dut.spice"
     ntl.write_text(NETLIST)
     out = tmp_path / "em-20260101.json"
-    assert em.main(["--provenance", str(prov), "--record", str(rec), "--netlist", str(ntl),
-                    "--out", str(out), "--date", "2026-01-01"]) == 0
+    args = ["--provenance", str(prov), "--record", str(rec), "--netlist", str(ntl),
+            "--out", str(out), "--date", "2026-01-01"]
+    assert em.main(args) == 0
     doc = json.loads(out.read_text())
     assert doc["date"] == "2026-01-01" and doc["gds"]["content_hash"] == "sha256:00"
     assert doc["currents"]["worst_cell"]["ic_pk_ma"] == pytest.approx(40.54)
-    assert em.main(["--provenance", str(prov), "--record", str(rec), "--netlist", str(ntl),
-                    "--out", str(out), "--date", "2026-01-01"]) == 2
-    capsys.readouterr()
+    assert em.main(args) == 2
+
+    out.unlink()
+    measure = em.report
+
+    def competing_writer(*inputs):
+        out.write_text("winner")
+        return measure(*inputs)
+
+    monkeypatch.setattr(em, "report", competing_writer)
+    assert em.main(args) == 2
+    assert out.read_text() == "winner"
