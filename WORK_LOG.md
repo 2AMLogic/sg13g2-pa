@@ -7,6 +7,8 @@ triage role. Newest first.
 
 ### 2026-12-06
 
+- **PR #332**: refactor(sim): stop writing npn13G2 device record .dc.json sidecars
+- **PR #331**: docs(layout): record staged LVS census for T1 item 4 (0/15 npn13G2)
 - **PR #327**: chore(loom): resync installed Loom to v0.20.95
 
 ### 2026-12-05
