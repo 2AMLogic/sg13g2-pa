@@ -473,23 +473,75 @@ sys.exit(1)
 PY
 }
 
+sim_run_matrix_bench() {
+  # sim_run_matrix_bench <bench> <matrix.json>
+  #
+  # The gate sequence a declared-matrix bench (issue #173) runs around its one
+  # `klt sim` submit, written once for every such bench: sim_run_ac_bench
+  # (ac_gain, ac_stability on sim/pvt-matrix.json) and
+  # sim/psat-sweep/run_psat_sweep.sh --match (psat_sweep_match on its
+  # drive-crossed matrix). The runners differ only in those two arguments; a
+  # gate applied to one and missed on the other would record one bench's
+  # append-only evidence through a weaker gate, so the gates live here. What
+  # stays with each runner is everything outside the sequence: its deck check,
+  # its record renderer and, for the Psat runner, its inputs/ snapshot, its
+  # waveform cleanup and the bare variant's strict path.
+  #
+  # BEFORE the submit -- a failure exits 1 here, so the backend never sees a
+  # rejected request: screen the per-unit corner ids (klt collapses close
+  # supply values onto one corner id, 2AMLogic/klayout-tools#5870) and check
+  # the request against the declared matrix (`klt corner-matrix` conformance).
+  #
+  # The backend is the host's (KLT_SIM_BACKEND=batch on the dispatch worker:
+  # a 27-cell grid is fleet work); sim_run_one submits once -- the capacity
+  # wait is the request's batch.capacity_wait_s -- and never reruns locally.
+  # (--capacity-retries is a --batch-set-only flag at the pinned klt 0.9.0; the
+  # single-request wait is the mechanism this repo pins, see sim/README.md
+  # "Running grids".)
+  #
+  # A characterization matrix RECORDS corners that errored (a cell that did
+  # not simulate is a finding, not a reason to narrow the box): klt exit 4 is
+  # waived and exactly the report's errored-corner logs skip the log gate, so
+  # the record carries them as "did not simulate" rows.
+  #
+  # AFTER the run: check the finished report against the matrix
+  # (completeness). sim_run_one and sim_gate_logs set `failed=1` here rather
+  # than exiting, and the report check joins them, so the final gate is what
+  # stops the record.
+  #
+  # Returns 1 if the submit, the log gate or the report check failed; exits 1
+  # if a pre-submit screen failed.
+  #
+  # Needs, from the caller: SCRIPT_DIR (the bench directory), OUT
+  # (sim_begin_record), KLT_CMD (sim_resolve_klt), SIM_SCRIPT_NAME.
+  local bench="$1" matrix="$2" failed=0
+  sim_dry_run_corner_ids "${bench}" || exit 1
+  sim_corner_matrix_check "${matrix}" request "${SCRIPT_DIR}/${bench}.request.json" "${bench}" || exit 1
+  sim_run_one "${bench}" --allow-errored-corners
+  # shellcheck disable=SC2119  # no --tolerate-recovered-gmin: a corner that
+  # needed gmin stepping is not evidence a matrix bench records.
+  sim_gate_logs --skip-errored-from "${OUT}/${bench}.report.json"
+  sim_corner_matrix_check "${matrix}" report "${OUT}/${bench}.report.json" "${bench}" || failed=1
+  (( failed == 0 )) || return 1
+}
+
 sim_run_ac_bench() {
   # sim_run_ac_bench <kind>
   #
   # The whole body of the two AC bench runners, which differ only in the bench
   # name: <kind> is `gain` or `stability`, the klt request is
   # ac_<kind>.request.json and the bench directory is sim/ac-<kind>/. Holds the
-  # deck-staleness gate, the record prelude, the pre-submit matrix screens
-  # (corner-id distinctness, `klt corner-matrix` conformance), the single
-  # `klt sim` submit (fleet work on the dispatch worker), both run gates, the
-  # post-run matrix completeness check and the ac_record.py render, so a
-  # change to any of them reaches both benches at once -- a gate applied to
-  # one runner and missed on the other would record one bench's append-only
-  # evidence through a weaker gate.
+  # deck-staleness gate, the record prelude, the matrix gate sequence
+  # (sim_run_matrix_bench, on sim/pvt-matrix.json) and the ac_record.py
+  # render, so a change to any of them reaches both benches at once -- a gate
+  # applied to one runner and missed on the other would record one bench's
+  # append-only evidence through a weaker gate.
   #
-  # sim/psat-sweep/run_psat_sweep.sh is deliberately NOT a caller: it submits to
-  # the batch backend, renders through its own psat_record.py with a JSON
-  # side-output, and deletes its waveforms afterwards.
+  # sim/psat-sweep/run_psat_sweep.sh --match runs the same matrix gate
+  # sequence through sim_run_matrix_bench, and keeps its own body for
+  # everything around it: its inputs/ snapshot, its psat_record.py render with
+  # a JSON side-output, the bare variant's strict path and its waveform
+  # cleanup.
   #
   # Exits 1 if the run, either gate or the record render failed; 2 on a bad
   # <kind>; 4 on a record-id collision (sim_begin_record).
@@ -513,29 +565,7 @@ sim_run_ac_bench() {
   # Earlier records/corners of this bench are evidence, not inputs: ignore them.
   sim_begin_record --pathspec sim --pathspec design \
     --pathspec ":!sim/${dir}/records" --pathspec ":!sim/${dir}/corners"
-  local failed=0
-  # A matrix bench (27 cells): screen the per-unit corner ids and check the
-  # request against the declared matrix BEFORE the submit (a failure exits
-  # here: the backend never sees a rejected request), and the finished report
-  # against it after. sim_run_* set failed=1 rather than exiting, so the gate
-  # below is what stops the record.
-  sim_dry_run_corner_ids "${bench}" || exit 1
-  sim_corner_matrix_check "${SIM_DIR}/pvt-matrix.json" request \
-      "${SCRIPT_DIR}/${bench}.request.json" "${bench}" || exit 1
-  # The backend is the host's (KLT_SIM_BACKEND=batch on the dispatch worker:
-  # a 27-cell grid is fleet work); sim_run_one submits once -- the capacity
-  # wait is the request's batch.capacity_wait_s -- and never reruns locally.
-  # A characterization matrix (issue #173) RECORDS corners that errored (a
-  # cell that did not simulate is a finding, not a reason to narrow the box):
-  # exit 4 is waived and exactly the report's errored-corner logs skip the log
-  # gate, so the record carries them as "did not simulate" rows.
-  sim_run_one "${bench}" --allow-errored-corners
-  # shellcheck disable=SC2119  # no --tolerate-recovered-gmin: an AC corner that
-  # needed gmin stepping is not evidence these benches record.
-  sim_gate_logs --skip-errored-from "${OUT}/${bench}.report.json"
-  sim_corner_matrix_check "${SIM_DIR}/pvt-matrix.json" report \
-      "${OUT}/${bench}.report.json" "${bench}" || failed=1
-  (( failed == 0 )) || exit 1
+  sim_run_matrix_bench "${bench}" "${SIM_DIR}/pvt-matrix.json" || exit 1
   local rec="${RECORDS_DIR}/${RECORD_ID}.md"
   python3 -I "${SIM_DIR}/lib/ac_record.py" "${kind}" "${RECORD_ID}" "${REPO_GIT_SHA}" "${DIRTY}" \
     "${KLT_VERSION}" "${NGSPICE_VERSION}" "${OUT}/${bench}.report.json" > "${rec}" || exit 1

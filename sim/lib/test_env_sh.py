@@ -809,3 +809,26 @@ def test_a_valid_psat_match_matrix_submits_exactly_once():
     # The renderer (psat_record.py) is not stubbed, so the run may fail at the
     # record step; the claim here is the submit count and that it got that far.
     assert _full_submits(argv) == 1, (argv, proc.stderr)
+
+
+def _klt_gate_order(argv):
+    # Where each matrix-bench gate sits in the flat klt argv log: the dry-run
+    # corner-id screen, the request check, the single full submit, the report
+    # check.
+    submits = [i for i in range(len(argv) - 1)
+               if argv[i] == "sim" and argv[i + 1] != "--dry-run"]
+    assert len(submits) == 1, argv
+    return argv.index("--dry-run"), argv.index("--request"), submits[0], argv.index("--report")
+
+
+def test_both_matrix_runners_issue_the_shared_gate_sequence_in_order():
+    # sim_run_matrix_bench is the one sequence behind the AC benches and the
+    # matched Psat bench: dry-run screen, request check, the single submit,
+    # report check -- in that order whichever runner enters it -- and each
+    # runner's own declared matrix is the one both checks read.
+    for runner, argv, matrix in (
+            ("ac", run_ac("gain").argv, "pvt-matrix.json"),
+            ("psat", run_psat_match()[1], "psat_sweep_match.pvt-matrix.json")):
+        order = _klt_gate_order(argv)
+        assert order == tuple(sorted(order)), (runner, order, argv)
+        assert sum(1 for a in argv if a.endswith("/" + matrix)) == 2, (runner, argv)
