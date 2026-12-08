@@ -5,6 +5,22 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-08
+
+- **PR #342**: chore(loom): resync installed Loom to v0.20.112
+
+### 2026-12-07
+
+- **PR #341**: chore(loom): resync installed Loom to v0.20.108
+- **PR #340**: docs: trim ROADMAP.md to direction and re-point mc-pilot citations
+- **PR #339**: chore(loom): resync installed Loom to v0.20.103
+- **PR #338**: refactor(sim): share the matrix gate sequence as sim_run_matrix_bench
+- **PR #336**: chore(loom): resync installed Loom to v0.20.101
+- **PR #334**: feat(layout): route the 14-HBT array and check it against the netlist
+- **Issue #337** (closed): Share the matrix-bench gate sequence: sim_run_ac_bench and run_psat_sweep.sh --match run the same five gates from two hand-synced copies
+- **Issue #333** (closed): Trim ROADMAP.md to direction: the hand-written status sections restate WORK_PLAN.md and the CI-gated signoff record, and are three weeks stale
+- **Issue #219** (closed): Remove unused .dc.json artifact from npn13g2 device records
+
 ### 2026-12-06
 
 - **PR #332**: refactor(sim): stop writing npn13G2 device record .dc.json sidecars
