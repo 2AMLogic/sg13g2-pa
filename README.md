@@ -35,7 +35,12 @@ are not quoted as passes.
   ([DR 0007](spec/decision-records/0007-lchoke-iref-off-chip.md);
   [`layout/README.md`](layout/README.md)). DRC is clean on that stream and
   its connectivity check matches the netlist; the DRAFT EM row is not met at
-  the worst-cell current. **LVS has not been run.**
+  the worst-cell current. **No LVS match is claimed.** The PDK's LVS runset
+  recognises all 15 HBTs in the layout, but the compare against the schematic
+  does not run: its reader rejects the netlist's ideal resistor and capacitor
+  cards. The layout also holds 15 unit HBTs where the schematic's `Nx=10`
+  calls state 150 (`Nx` is the LVS multiplier in the PDK's symbol)
+  ([`manifests/README.md`](manifests/README.md), "T1 item 4").
 - **Simulation.** Both AC benches now report figures for all 27 PVT cells,
   including the three 125 °C cells recovered with `gmin=1e-10`. Every cell
   misses the input-match Fallback and the small-signal stability requirement.
@@ -133,8 +138,8 @@ schematic simulated across PVT → layout DRC/LVS-clean → post-layout
 re-verification → shuttle seat → measured silicon.
 The `npn13g2` load-line study and provisional schematic PVT runs are recorded.
 Passive characterization awaits the inductor-source decision (DR 0001 D-1).
-The routed array is DRC-clean and its connectivity check matches the
-netlist. LVS is pending.
+The completed layout is DRC-clean and its connectivity check matches the
+netlist. LVS has no `match`: the compare against the schematic has not run.
 
 ## Tool flow
 
@@ -165,6 +170,7 @@ through `klt sim` (the Spot batch fleet on dispatch workers via
 | PA layout reproduces from the committed netlist | `layout/pa/generate.sh --check` | pass/fail on stdout; binds `layout/pa/sg13g2_pa.gds` and `layout/pa/provenance.json` |
 | PA DRC report is fresh against the committed stream and deck | `uvx --from "klayout-tools==0.9.1" klt drc --check layout/reports/drc-klt-0.9.1.json` | `status: match` on stdout; the report is `layout/reports/drc-klt-0.9.1.json` |
 | PA layout connectivity against the netlist | `layout/pa/check-connectivity.sh` (writes a dated, append-only report) | `match` and exit 0 on stdout; the report is `layout/reports/connectivity-klt-0.9.1-<date>.json` |
+| LVS reference reproduces from the committed netlist (decision record 0007) | `python3 -I layout/pa/lvs_reference.py --check` | `status: match` on stdout; the reference is `layout/pa/lvs-reference.spice` |
 | Layout smoke DRC/LVS (reference cell, not the PA) | the `klt drc` / `klt lvs` commands in [`layout/smoke/README.md`](layout/smoke/README.md) | `layout/smoke/reports/` |
 | Tier verdict of record | the `klt signoff --manifest` command in [`manifests/README.md`](manifests/README.md) | `manifests/sg13g2-pa.signoff.json` |
 | Unit tests | `python3 -m pytest sim/lib layout` (needs only numpy and pytest) | stdout |
@@ -175,10 +181,10 @@ not PA design results. The five rows for the DUT benches, the layout generator
 and the PA DRC and connectivity rows cover the proposed PA, under a PROPOSED
 topology and through ideal passives, so none of them is a pass claim against the
 ratified spec. Each simulation record states its corner, testbench and findings.
-The DRC report covers the routed layout. The three bench scripts,
+The DRC report covers the completed layout. The three bench scripts,
 `layout/pa/generate.sh --check` and `layout/pa/check-connectivity.sh` need the
-PDK (`scripts/setup-env.sh` first); `klt drc --check`, the tier verdict and the
-unit tests do not.
+PDK (`scripts/setup-env.sh` first); `klt drc --check`, `lvs_reference.py
+--check`, the tier verdict and the unit tests do not.
 
 ## Repo layout
 

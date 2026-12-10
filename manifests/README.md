@@ -83,9 +83,19 @@ pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.
   output of the command below. Never hand-edit it.
 - **`../layout/reports/extract-klt-0.9.1.json`** and
   **`../layout/reports/lvs-klt-0.9.1.error.json`**: the staged item-4 census
-  run (request `../layout/pa/lvs.request.json`). **Not cited by the
-  manifest**: item 4 is `unmet` / `no_evidence`. See "T1 item 4 (LVS clean)"
+  run of 2026-12-06 (request `../layout/pa/lvs.request.json`). **Not cited by
+  the manifest**: item 4 is `unmet` / `no_evidence`. See "T1 item 4 (LVS clean)"
   below; neither is an LVS result, and neither says `match`.
+- **`../layout/reports/lvs-foundry-ihp-sg13g2-20261210-extracted.cir`** (with
+  its `-extraction.log.txt`) and
+  **`../layout/reports/lvs-runset-klt-0.9.1.error.json`**: the item-4
+  closing-run attempt of 2026-12-10, on the PDK's own LVS runset
+  (request `../layout/pa/lvs-runset.request.json`; reference
+  `../layout/pa/lvs-reference.spice`, which `../layout/pa/lvs_reference.py`
+  derives from the item-1 netlist per decision record 0007). The first is
+  the runset's extraction of the committed layout, where every HBT is
+  recognised; the second is the compare, which does not run. **Not cited by
+  the manifest**: no `status` exists. See "T1 item 4 (LVS clean)".
 - **`../layout/reports/connectivity-klt-0.9.1-20261207-r3.json`** and
   **`../layout/reports/em-20261207-r3.json`**: the routed layout's connectivity
   record (`klt extract --probe` with `../layout/pa/nets.py`, cross-checked by
@@ -172,6 +182,19 @@ The manifest's `content_hash` for item 3 is
 `sha256sum layout/pa/sg13g2_pa.gds`, not the report's own hash. A re-run that
 is not `clean` is reported as not clean and item 3 goes back to `unmet`; the
 deck is not relaxed and no rule is waived to recover a `met`.
+
+Item 4 has no report to regenerate yet ("T1 item 4 (LVS clean)" below). Its
+reference is checked without the PDK:
+
+```console
+python3 -I layout/pa/lvs_reference.py --check
+```
+
+Exit `0` and `status: match` when `layout/pa/lvs-reference.spice` and its
+provenance are what decision record 0007 derives from the committed netlist;
+exit `1` and `status: drifted` otherwise. The unit tests run the same check.
+The two commands of the closing-run attempt are under "The closing-run
+attempt".
 
 Item 9 (runs every cold start for real, so it needs `scripts/setup-env.sh`
 done, ngspice, a `python3` with numpy on `PATH`, and the batch fleet for the grid
@@ -494,23 +517,32 @@ there or here claims an LVS match.
 
 ### The claim
 
-There is none yet. `manifests/sg13g2-pa.json` does not cite item 4 and the
-record renders it `unmet` / `no_evidence`. What is committed is the **staged
-census run** the 2026-12-06 operator ruling on #39 approved (option `a`,
-split): the device census of the committed PA stream on the curated deck, and
-the as-is `klt lvs` result against the item-1 netlist, each recorded as it came
-out. Item 4 goes `met` only after the layout is complete and a closing run
-satisfies the item-4 criteria. #330 routed the array on 2026-12-07 (the
-collectors, bases, emitters and the port pin shapes;
-[`../layout/README.md`](../layout/README.md)); the devices still undrawn are
-#39's decision. This section describes the staged run on the unrouted stream,
-the stream as it stood when the run was made. It records what the
-staged run found and what that closing run still needs. No deck was relaxed, no
-device was hand-edited and no netlist was substituted.
+There is still none. `manifests/sg13g2-pa.json` does not cite item 4 and the
+record renders it `unmet` / `no_evidence`. Two attempts are committed, each
+recorded as it came out:
+
+- the **staged census run** of 2026-12-06, which the operator ruling on #39
+  approved (option `a`, split): the device census on the curated deck and the
+  as-is `klt lvs` result, on the unrouted placement ("The staged run" below);
+- the **closing-run attempt** of 2026-12-10, after #330, #334 and #344
+  completed the layout and decision record 0007 fixed the reference
+  treatment ("The closing-run attempt" below): the PDK's own LVS runset
+  recognises all 15 HBTs, and the compare against the reference does not run,
+  because that runset's reader rejects the netlist's ideal resistor and
+  capacitor cards.
+
+Item 4 goes `met` only after a closing run satisfies the item-4 criteria. No
+deck was relaxed, no device was hand-edited and no netlist was substituted.
+
+### The staged run (2026-12-06)
+
+Made on the unrouted placement, the stream as it stood then. This part
+records what that run found.
 
 ### Result in one line
 
-Simulated tooling output from a curated deck, not a signoff:
+Simulated tooling output from a curated deck, not a signoff, on the unrouted
+stream:
 
 **0 of 15 `npn13G2` instances are recognised.** The curated `sg13g2` extraction
 deck at `klt` 0.9.1 extracts **no device at all** from
@@ -576,11 +608,11 @@ committed here has a `coverage` block, so the census is read from
 `b10bc89410f84bd0051a7009fd1648c1d12a46bda2ffebfc54bd0e6e33f056c6`, the hash
 `layout/pa/provenance.json` records) declares 15 `npn13G2` instances, `XQ1`
 to `XQ14` and the bias device `XQref`, each `Nx=10`; plus `Rb` (R), `Lchoke`
-(L), `Cblock` and `Cin` (C); and the current source `Iref` (I). The committed
-GDS places 14 of the 15 HBTs (`XQ1` to `XQ14`). `XQref` and the four passives
-are not drawn ([`../layout/README.md`](../layout/README.md)).
+(L), `Cblock` and `Cin` (C); and the current source `Iref` (I). The GDS as it
+stood then placed 14 of the 15 HBTs (`XQ1` to `XQ14`); `XQref` and the four
+passives were not drawn ([`../layout/README.md`](../layout/README.md)).
 
-The census is therefore: **declared 15, drawn 14, recognised 0.**
+The staged census is therefore: **declared 15, drawn 14, recognised 0.**
 
 ### The as-is `klt lvs` run: exit 1, no report
 
@@ -708,11 +740,10 @@ that travel with it:
 - **No pin exists.** No label is drawn on any of the deck's label layers, so
   `klt lvs` would have had no net or device anchor against any reference.
 
-### What would take item 4 to `met`
+### What the staged run left open
 
-The operator ruling gates the closing run on #330, which has since routed the
-array. The staged run adds two more things that run must settle. None of the
-three is decided here.
+As written on 2026-12-06, after the operator ruling gated the closing run on
+#330. The closing-run attempt below is where each of the three stands.
 
 1. **The complete layout.** #330 landed the array wiring on 2026-12-07:
    collectors to `COLL`, bases to `VB`, emitters to `GND`, pin shapes and
@@ -729,11 +760,193 @@ three is decided here.
 3. **An engine that recognises the HBTs.** The curated deck does not. The
    PDK-runset route is the accepted one (#2864), admissible for devices the
    curated deck does not recognise under its pinned-runset conditions (#2870).
-   No runset run was made here, and whether the pinned `klt` 0.9.1 carries the
-   SG13G2 runset pin was not checked.
+   No runset run was made in the staged run, and whether the pinned `klt`
+   0.9.1 carries the SG13G2 runset pin was not checked.
 
-When all three land: run `klt lvs`, commit the report, cite it in
-`manifests/sg13g2-pa.json` with its `content_hash`, regenerate and commit the
-record in the same change, and replace "The claim" above. A re-run that is not
-`match` is reported as not `match`; no deck is relaxed, no device is
-hand-edited and no netlist is substituted to recover a `met`.
+### The closing-run attempt (2026-12-10)
+
+Made on the committed layout (GDS sha256 `83c6fc42...`, the stream items 2
+and 3 pin), after #330 and #334 routed the array and #344 drew `XQref`, `Rb`,
+`Cin`, `Cblock` and the substrate tap, and after decision record 0007 fixed
+the LVS reference treatment. Simulated tooling output, not a signoff.
+
+**The reference.** Decision record 0007's derivation of the item-1 netlist,
+written and run by
+[`../layout/pa/lvs_reference.py`](../layout/pa/lvs_reference.py): delete the
+`Lchoke` and `Iref` cards; append `COLL` and `VREF` to the `.subckt` port list
+after `GND`, in that order; change nothing else. The netlist is not edited.
+The derived text is committed as
+[`../layout/pa/lvs-reference.spice`](../layout/pa/lvs-reference.spice), sha256
+`7f9d25f56bb51afd40e9ab82738eec381076394f16203997ab5e0e43de5a1c9d`, and
+both hashes are in
+[`../layout/pa/lvs-reference.provenance.json`](../layout/pa/lvs-reference.provenance.json):
+the source is `b10bc894...`, the hash `layout/pa/provenance.json` records.
+The tool refuses, by name, a netlist of any other shape, and `--check` holds
+the committed copy to the derivation (the unit tests run it).
+
+**The engine.** The PDK-runset path the tiers accept for a device family the
+curated deck does not recognise (klayout-tools#2864, #2870): `klt lvs` with
+`"engine": "klayout-runset"` runs IHP's own `sg13g2.lvs` with the standalone
+KLayout application. The runset is the pinned one, sha256 `e01bcb1e...`, the
+digest `klt`'s `signoff_runset.PINNED_RUNSETS` holds for IHP-Open-PDK v0.3.0
+(`5cccb161`): the first of the tier doc's four runset conditions. The curated
+deck is not being avoided: it recognises no HBT (the staged run;
+klayout-tools#1232, closed as declined).
+
+**The layout side: every HBT is recognised.** The runset's own extraction of
+the committed stream, with its compare switched off (`net_only`, flat mode,
+default simplification), is
+[`../layout/reports/lvs-foundry-ihp-sg13g2-20261210-extracted.cir`](../layout/reports/lvs-foundry-ihp-sg13g2-20261210-extracted.cir),
+and the runset's log of that run is
+[`lvs-foundry-ihp-sg13g2-20261210-extraction.log.txt`](../layout/reports/lvs-foundry-ihp-sg13g2-20261210-extraction.log.txt).
+It is named `.log.txt` because the repository ignores `*.log`.
+KLayout application 0.30.12, IHP-Open-PDK v0.3.0. Command, from a scratch
+directory because the runset writes beside its input unless `target_netlist`
+is given:
+
+```console
+klayout -b -r "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/lvs/sg13g2.lvs" \
+    -rd input=<checkout>/layout/pa/sg13g2_pa.gds -rd topcell=sg13g2_pa \
+    -rd net_only=true -rd target_netlist=<new>-extracted.cir \
+    -rd report=<scratch>.lvsdb > <new>.log 2>&1
+```
+
+Exit `0`, with no error or warning line in the log. Three runs gave the same
+netlist after its dated header line. Extracted:
+
+```
+.SUBCKT sg13g2_pa COLL GND RFIN RFOUT VB VREF
+Q$1 VREF VREF GND GND npn13G2 we=70n le=900n Nx=1 m=1
+Q$2 COLL VB GND GND npn13G2 we=70n le=900n Nx=1 m=14
+R$16 VB VREF GND rppd w=0.5u l=1.675u ps=0u b=0 m=1
+C$17 COLL RFOUT cap_cmim w=74.5u l=74.5u A=5550.25p P=298u m=12
+C$19 VB RFIN cap_cmim w=74.5u l=74.5u A=5550.25p P=298u m=12
+.ENDS sg13g2_pa
+```
+
+The census on this engine is **declared 15, drawn 15, recognised 15**: each
+of the 15 PDK `npn13G2` cells extracts as one `npn13G2` with a single 0.07 x
+0.9 um emitter (`we=70n`, `le=900n`, `Nx=1`). The runset's simplification
+joins the 14 cells of the array into one device of `m=14`; `XQref` is the
+`m=1` device on `VREF`. `Rb` extracts as `rppd`, each capacitor as twelve
+`cap_cmim` tiles (`m=12`), and the substrate tap as no device. This is the
+runset's layout netlist. It is not a compare and it says nothing about the
+schematic.
+
+**The compare: exit 1, no report.** Request:
+[`../layout/pa/lvs-runset.request.json`](../layout/pa/lvs-runset.request.json),
+the committed GDS on `sg13g2_pa` against the derived reference on
+`sg13g2-pa`. Command, from the repo root after `source sim/env.sh`:
+
+```console
+uvx --from "klayout-tools==0.9.1" klt lvs --format json \
+    --deck-file "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/lvs/sg13g2.lvs" \
+    layout/pa/lvs-runset.request.json
+```
+
+Result: **exit `1`, empty stdout.** The envelope `klt` wrote to stderr is
+committed verbatim as
+[`../layout/reports/lvs-runset-klt-0.9.1.error.json`](../layout/reports/lvs-runset-klt-0.9.1.error.json).
+Its message leads with:
+
+```
+last error: ERROR: RuntimeError: RuntimeError: Invalid terminal name: 'mim_top' in Device::connect_terminal in NetlistSpiceReaderDelegate::element
+klayout exited with status 1 while running the LVS runset -- no trustworthy verdict (klayout application 0.30.12, pip klayout module 0.30.14). klayout's own output:
+```
+
+followed by the runset's log, whose last error line names the file and line:
+`... in <checkout>/layout/pa/lvs-reference.spice, line 23 in Netlist::read`.
+Line 23 is `Cblock RFOUT COLL 100p m=1`. The runset reads the reference
+before it derives a layer (`sg13g2.lvs` calls `schematic(...)` ahead of the
+extraction), so no extraction, no top alignment and no compare ran: there is
+no `status`, no `body_verification` and no `power_connectivity` for this
+attempt. Two runs differed only in the runset's temporary directory, its
+timestamps and its memory figures.
+
+**Why the reader stops, and why the pin is not the cause.** IHP's reader
+delegate (`rule_decks/custom_reader.lvs`, `CustomReader`) turns `M`, `C`, `R`,
+`Q`, `L` and `D` cards into devices and caches each device class by model
+name alone (`device_class_key`). The item-1 netlist writes its passives as
+ideal value cards with no PDK model (`Rb ... 1k`, `Cin ... 100p`, `Cblock ...
+100p`). With no model to key on, the first such card is read and the second
+of another type is created in the first one's class, where its terminals do
+not exist. Checked with design-free four-line references through the same
+engine: an `R` card then a `C` card fails with `'mim_top'`, a `C` then an `R`
+with `'A'`, and at `klt` 0.10.0 either card alone is read and dropped from
+the compare. The derived reference fails the same way at `klt` 0.9.1 and
+0.10.0, with `reference.form: "subckt-call"` and without it. Filed as
+[`2AMLogic/klayout-tools#9749`](https://github.com/2AMLogic/klayout-tools/issues/9749).
+
+**What a compare would face.** Read from the committed files and the PDK,
+not from a run; none compared. Each is a difference between the schematic
+and the layout:
+
+1. **The HBT count.** The PDK's own xschem symbol fixes the LVS form of a
+   schematic call: `npn13G2.sym`, `lvs_format="Q@name @pinlist @model
+   le=900e-9 we=70.0n m=@Nx"`. `Nx` is the multiplier. The item-1 netlist's
+   14 array calls of `Nx=10` are therefore `m=140` and `XQref` is `m=10` in
+   LVS form: the 150 unit devices the item-1 netlist states, DR 0003's 140
+   Nx units for the array and 10 for the bias device. The layout holds 14
+   and 1 (the census above): one PDK `npn13G2` cell per call is one tenth
+   of each call.
+2. **The passives.** `Rb`, `Cin` and `Cblock` are ideal value cards; the
+   layout draws an `rppd` of 0.5 x 1.675 um and two twelve-tile `cap_cmim`
+   arrays. A compare pairs a card with a device only when the schematic
+   states the device and its geometry.
+3. **`Cblock`'s plate order.** The reader maps a capacitor card's two nodes
+   to `mim_top`, `mim_btm` in that order (`gen_mim_terms`). The layout has
+   `COLL` on the top plate and `RFOUT` on the bottom; the card lists `RFOUT`
+   first. `Cin` (`VB RFIN`) is in the layout's order.
+4. **`VB` as a pin.** The `VB` label makes the runset extract `VB` as a
+   top-level pin, where the schematic keeps it internal.
+
+A scratch compare at `klt` 0.10.0 confirms the list. Its reference is not
+the derived one and is not committed: the HBT calls were left to `klt`'s own
+conversion per the symbol, and the three passives were transcribed to the
+drawn geometry. With `Cblock`'s card reversed it pairs all five devices and
+all six nets, and its findings are the two HBT multiplier pairs (`m=14`
+against `m=140`, `m=1` against `m=10`), graded with warnings on the devices,
+and the four nets those devices touch. With the multipliers made equal too
+it reports `match` with one warning, `VB` as a layout-only pin. With
+`Cblock`'s card left as the netlist has it, that device and its two nets are
+reported as not matching. `klt signoff` at 0.10.0 refuses even the `match`
+report, as `runset_unrecognised_device` on the count of source cards
+(klayout-tools#9753; item 3 below). It is not evidence, it is not cited and
+it says nothing for item 4; the record is in a comment on #39.
+
+### What would take item 4 to `met`
+
+The layout is complete (#330, #334, #344) and the reference treatment is
+recorded (decision record 0007). The closing run still needs the following;
+none of it is decided here.
+
+1. **A ruling on the schematic-to-layout correspondence** (items 1-3 above):
+   the layout completed to the schematic's HBT count and the schematic
+   stating its passives as PDK devices, which is a design change through
+   `spec/`, or another recorded treatment. Routed to the operator on #39.
+2. **A reference the runset's reader accepts**, once that is ruled.
+3. **A `klt` release that can run and grade it.** At the pinned 0.9.1 the
+   runset engine pairs the layout and reference tops only by name
+   (`sg13g2_pa` against `sg13g2-pa`: "Can't find a schematic counterpart for
+   the top cell"), and its signoff counts every class the runset declares but
+   a layout does not instantiate as not recognised, 42 on the PDK's own
+   golden HBT testcase. 0.10.0 writes the SG13G2 native cards (#7836, #7855),
+   renames the reference top (#5402), grades a runset report on a case-folded
+   census (#6902), and grades the PDK's own `cap_cmim` testcase `met` once
+   that testcase's unlabelled-pin findings are ignored. It would still refuse
+   a matching report for this block: its source-class accounting takes the
+   reference's card count before the runset's simplification and its device
+   count after it, and the simplification joins the 14 parallel array calls
+   into one device, so the report is graded `runset_unrecognised_device`
+   ([`2AMLogic/klayout-tools#9753`](https://github.com/2AMLogic/klayout-tools/issues/9753)).
+   0.10.0 is the newest release on PyPI as of 2026-12-10; the `v0.10.1` git
+   tag has no PyPI release there, and the automated release is blocked
+   (klayout-tools#9388). A pin bump regenerates every envelope and the
+   record, so it lands with the closing run that needs it and not with this
+   evidence.
+
+Then: run `klt lvs`, commit the report, cite it in `manifests/sg13g2-pa.json`
+with its `content_hash`, regenerate and commit the record in the same change,
+and replace "The claim" above. A re-run that is not `match` is reported as not
+`match`; no deck is relaxed, no device is hand-edited and no netlist is
+substituted to recover a `met`.

@@ -108,7 +108,12 @@ TopMetal1 plate 0.345 um inside it, and 3,364 Vmim 0.42 um squares on the cell's
 TopMetal1 straps across the gaps (a mesh, so one strap is not a single point of
 failure). The plates are bottom = pad side, top = internal side so the
 substrate-coupled Metal5 sheet sits on the nets that already face a pad. That
-choice is the layout's; the netlist cards carry no polarity.
+choice is the layout's; the netlist cards carry no polarity. The PDK's LVS
+runset does read an order from a capacitor card: its reader takes the two
+nodes as `mim_top`, `mim_btm` in that order, so `Cin` (`VB RFIN`) compares in
+the layout's order and `Cblock` (`RFOUT COLL`) is reversed against the drawn
+plates ([`../manifests/README.md`](../manifests/README.md), "The closing-run
+attempt").
 
 Each tile is under the foundry's `Mim_g` limit (5,625 um2): 74.5 um square is
 5,550 um2. The two capacitors are 2 x 66,603 = 133,206 um2 of MIM, under the
@@ -147,6 +152,7 @@ purpose. There are no bond pads.
 
 ```console
 layout/pa/generate.sh --check
+python3 -I layout/pa/lvs_reference.py --check
 uvx --from "klayout-tools==0.9.1" klt drc --format json --deck sg13g2 \
     --top sg13g2_pa --pdk ihp-sg13g2 --pdk-root "$PDK_ROOT" \
     layout/pa/sg13g2_pa.gds > layout/reports/drc-klt-0.9.1.json
@@ -162,7 +168,10 @@ klayout -b -r "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2
 ```
 
 `generate.sh` runs `route.py --check-rules` on every stream it writes, so
-`--check` covers it too. `check-connectivity.sh` writes a dated, append-only
+`--check` covers it too. `lvs_reference.py --check` needs no PDK: it exits
+`0` when `pa/lvs-reference.spice`, the LVS reference decision record 0007
+derives from the committed netlist, and its provenance still reproduce.
+`check-connectivity.sh` writes a dated, append-only
 report under `reports/` and exits non-zero on any mismatch; its probe step first
 requires one pin shape (30/2) on Metal3 under each of the RFIN, RFOUT, VCC,
 GND, COLL and VREF labels (VB stays an internal label). The foundry's main
@@ -234,7 +243,7 @@ it also refuses to overwrite.
   Metal2 bridge from `Rb`'s VREF stub to the emitter strap it reports the
   `VREF`/`GND` short (and 6 components). `klt extract --probe` answered at 0.9.1,
   so no substitute checker was needed and no tool gap was filed for it.
-- **DRC is `clean`; no LVS result is claimed** (items 3 and 4). With the
+- **DRC is `clean`; no LVS `match` is claimed** (items 3 and 4). With the
   capacitors drawn, `klt drc` on the current stream (GDS sha256 `83c6fc42...`)
   at `klt` 0.9.1 is `reports/drc-klt-0.9.1-20261210-r2.json` (and the undated
   `reports/drc-klt-0.9.1.json` item 3 cites): `status: clean`, 0
@@ -376,18 +385,29 @@ it also refuses to overwrite.
   mA/um) is the layer that can carry this current and is not drawn here. The
   row is not ratified, its DC-vs-RMS reading is undecided (DR 0001, D-2), and
   no EM pass is claimed.
-- **Netlist correspondence is unproven.** The netlist devices are `Nx=10`; the
-  PDK `npn13G2` cell is a fixed layout and `klt gen` ignores the `Nx` parameter
-  (generator note in `provenance.json`). Whether one fixed cell stands for an
-  `Nx=10` device is not established; it is settled by extraction and LVS, not
-  by this item. The generator states that LVS recognition of `npn13G2` is not
-  claimed.
-- **For item 4, only the staged census run exists.** On the curated `sg13g2`
-  deck at `klt` 0.9.1, `klt extract` recognises none of the placed HBTs (0
-  devices), and `klt lvs` (`pa/lvs.request.json`) exits `1` on the item-1
-  netlist's `Iref` card before any compare. Record:
-  `manifests/README.md`, "T1 item 4 (LVS clean)". The census report
+- **The netlist correspondence does not hold: the layout has one tenth of
+  the schematic's HBTs.** The netlist devices are `Nx=10`, and the PDK's own
+  xschem symbol (`npn13G2.sym`) writes that call for LVS as `le=900e-9
+  we=70.0n m=@Nx`: `Nx` is the multiplier, so the 14 array calls are `m=140`
+  and `XQref` is `m=10`. The PDK `npn13G2` cell is a fixed single-emitter
+  layout and `klt gen` ignored the `Nx` parameter (generator note in
+  `provenance.json`), so the layout holds one unit cell per call: 14 and 1.
+  The PDK's LVS runset extracts them as such
+  (`reports/lvs-foundry-ihp-sg13g2-20261210-extracted.cir`). Whether the
+  layout is completed to the schematic or the schematic is re-sized is a
+  design ruling, open on #39. `Rb`, `Cin` and `Cblock` have the same gap in
+  another form: the netlist states ideal values where the layout draws PDK
+  devices with geometry.
+- **For item 4 there is the staged census run and a closing-run attempt,
+  and neither is a compare.** On the curated `sg13g2` deck at `klt` 0.9.1,
+  `klt extract` recognises none of the HBTs (0 devices), and `klt lvs`
+  (`pa/lvs.request.json`) exits `1` on the item-1 netlist's `Iref` card. The
+  PDK's own runset recognises all 15, but its reader cannot read the LVS
+  reference decision record 0007 derives (`pa/lvs-reference.spice`): it stops
+  on the netlist's ideal capacitor card, exit `1`, no report
+  (`pa/lvs-runset.request.json`,
+  `reports/lvs-runset-klt-0.9.1.error.json`). Records:
+  `manifests/README.md`, "T1 item 4 (LVS clean)". The staged census report
   `reports/extract-klt-0.9.1.json` binds the unrouted stream (GDS sha256
   `630bfca6...`), so `klt extract --check` on it now reports `drifted` against
-  the routed GDS; it stays as the record of that run. The closing LVS run
-  waits on #39.
+  the routed GDS; it stays as the record of that run.
