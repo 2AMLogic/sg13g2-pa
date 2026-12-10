@@ -101,7 +101,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:1f34b8e9650c16c7096fc6b8330a6246037497233f9fc29e8ada898fbc5c2544",
+        "content_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -110,7 +110,7 @@
             "path": "layout/pa/sg13g2_pa.gds",
             "scope": "repo"
           },
-          "content_hash": "sha256:1f34b8e9650c16c7096fc6b8330a6246037497233f9fc29e8ada898fbc5c2544",
+          "content_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487",
           "input_verified": true,
           "summary": "T1 item 2 (Layout): 3/3 attestation checks passed (klt signoff --attest)",
           "source": "layout/pa/sg13g2_pa.gds",
@@ -122,7 +122,7 @@
           },
           "regeneration": {
             "generator": "layout/pa/generate.sh",
-            "regenerated_hash": "sha256:1f34b8e9650c16c7096fc6b8330a6246037497233f9fc29e8ada898fbc5c2544",
+            "regenerated_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487",
             "executed_by_klt": false
           }
         }
@@ -143,7 +143,7 @@
         "command": null,
         "kind": "drc",
         "check_status": "clean",
-        "content_hash": "sha256:1f34b8e9650c16c7096fc6b8330a6246037497233f9fc29e8ada898fbc5c2544",
+        "content_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487",
         "input_verified": true,
         "exit_status": 0,
         "coverage": {
@@ -152,17 +152,17 @@
             "8/2",
             "10/2",
             "26/0",
+            "28/0",
             "30/2",
             "30/25",
             "33/0",
             "51/0",
-            "63/0"
+            "52/0",
+            "63/0",
+            "111/0",
+            "128/0"
           ],
           "rules_skipped": [
-            "gatpoly.enclosing.cont.1",
-            "gatpoly.separation.activ.1",
-            "gatpoly.space.1",
-            "gatpoly.width.1",
             "metal3.enclosing.via3.1",
             "metal4.enclosing.via4.1",
             "metal4.space.1",
