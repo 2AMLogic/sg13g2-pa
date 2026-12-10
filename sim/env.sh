@@ -495,9 +495,6 @@ sim_run_matrix_bench() {
   # The backend is the host's (KLT_SIM_BACKEND=batch on the dispatch worker:
   # a 27-cell grid is fleet work); sim_run_one submits once -- the capacity
   # wait is the request's batch.capacity_wait_s -- and never reruns locally.
-  # (--capacity-retries is a --batch-set-only flag at the pinned klt 0.9.0; the
-  # single-request wait is the mechanism this repo pins, see sim/README.md
-  # "Running grids".)
   #
   # A characterization matrix RECORDS corners that errored (a cell that did
   # not simulate is a finding, not a reason to narrow the box): klt exit 4 is

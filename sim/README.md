@@ -38,10 +38,11 @@ together, with a decision record under `spec/decision-records/`.
 
 ## klt pin
 
-`sim/toolchain.json` pins `klt` 0.9.0 (was 0.7.0 until 2026-11-07). The batch fleet's
-runner runs 0.9.0 and refuses a client of another version, so every grid bench needs the
-matching client. Records produced before the bump (smoke, known-answer, device) name
-0.7.0 in their own provenance and stay as they are.
+`sim/env.sh` reads the simulation client pin from `sim/toolchain.json`.
+On 2026-12-10 the batch runner reported `klt` 0.10.0 and refused the 0.9.0
+client before either corner ran (#351). The default launcher therefore uses
+`uvx --from klayout-tools==0.10.0 klt`. Earlier records identify the client
+that produced them in their provenance.
 
 ## OSDI device models
 
@@ -193,11 +194,12 @@ apart) plus two negative-control probes, reduced into one append-only record.
 It measures what variation the pinned HBT statistical sections and the batch
 runner can produce, on a design that does not meet its rows; it feeds the
 PROPOSED decision record `../spec/decision-records/0005-statistical-rows.md`
-and is never a yield claim. Cold start: `sim/mc-pilot/run_mc_pilot.sh` (the
-four runs are batch grids like the psat sweep; the two probes are local,
-client-side refusals at the pinned client — the refusal is the evidence). See
-`sim/mc-pilot/README.md` for the tool limits it records (`mismatch_scale` /
-`instances` refusals, upstream issues #5486/#5487/#5503).
+and is never a yield claim. Run `sim/mc-pilot/run_mc_pilot.sh` for the four
+batch grids and two local control probes. The 0.10.0 client refuses both
+probes before any draw. The scale probe selects an HBT section where the
+client requires a MOS mismatch section. The instance probe names a
+hierarchical path where the client requires a top-level instance.
+`sim/mc-pilot/README.md` describes the original 0.9.0 feasibility run.
 
 ### The P1dB linear-reference probe (`run_p1dbref_probe.sh`, issue #192)
 
@@ -253,27 +255,11 @@ carries no second copy of that wait and no job pool: `sim_run_one` submits once,
 and a refusal that outlasts the 600 s is reported and fails the bench rather
 than falling back to a local run. Raising the wait is one number.
 
-The two codes are not a narrower classification than the five stderr strings
-`sim_run_one` used to `grep` for: they are the *same* classification, read from
-the side that owns it. In the pinned `klt` (0.9.0, `sim/toolchain.json`),
-`sim_batch._classify_launch_failure` maps the provisioner's three refusal
-messages onto them -- `no capacity in any of the …` and `… exceeds
-BATCH_MAX_VCPU=V` (the "`N` vCPU already running" message) to
-`batch_no_capacity`, `… exceeds BATCH_MAX_CONCURRENT_INSTANCES=M` to
-`batch_concurrency_cap` -- and `_RETRYABLE_LAUNCH_CODES` is exactly those two,
-so both are waited out under `capacity_wait_s`. The deleted shell list matched
-substrings of those same three messages (plus the two code names), which is why
-removing it loses no refusal the fleet is known to emit. The one residual gap is
-stated rather than papered over: the shell matched the bare substrings
-`vCPU already running` and `BATCH_MAX_CONCURRENT_INSTANCES`, where `klt` requires
-the longer `exceeds BATCH_MAX_VCPU` / `exceeds BATCH_MAX_CONCURRENT_INSTANCES`.
-Both halves occur in the same single provisioner `fail` line today, so no current
-message classifies differently; a *future* provisioner message that said
-"vCPU already running" without "exceeds BATCH_MAX_VCPU" would now fail after one
-submit instead of being retried. That is a `klt`-side classification bug to file
-under the friction protocol, not something to re-fork a shell string list over.
-This is read from `klt`'s own source at the pin, not from an induced fleet
-refusal -- see "Not exercised live" in PR #102.
+In `klt` 0.10.0, `sim_batch_transport._classify_launch_failure` recognizes
+the provisioner's capacity, vCPU-budget and concurrent-instance refusals.
+Exit 75 also signals temporary capacity exhaustion when the message is
+unfamiliar. Exit 76 means the launch-attempt limit was reached and ends the
+wait. Only `batch_no_capacity` and `batch_concurrency_cap` are retryable.
 
 The 600 s reaches `klt` two ways, both meaning the same thing:
 

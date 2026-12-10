@@ -98,7 +98,7 @@ pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.
 ## Regenerate
 
 Signoff, layout and schematic netlisting use `klayout-tools==0.9.1`.
-Simulation uses 0.9.0 to match the batch fleet (`sim/toolchain.json`).
+Simulation uses 0.10.0 to match the batch fleet (`sim/toolchain.json`).
 0.9.1 is pinned by the #85 operator ruling, which collapsed the signoff and
 layout pins onto one version; it is not a capability floor. The capability
 floor for signoff and layout is 0.9.0: `--attest` first ships in 0.8.0, while
