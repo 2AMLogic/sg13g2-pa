@@ -9,7 +9,8 @@
 #
 # Needs the pinned SG13G2 PDK (`source sim/env.sh` sets PDK_ROOT/PDK) and
 # network access for uvx the first time. klt and the routing step's klayout.db
-# both run through a throwaway uvx environment, never a host install.
+# both run through a throwaway uvx environment at the release `klt.pin` in
+# layout/toolchain.json names, never a host install.
 #
 # What it draws: one PDK `npn13G2` cell per PA core device in the netlist
 # (XQ<n>, via `klt gen bjt_array`), placed 2 rows x N/2 columns, then the
@@ -20,9 +21,12 @@
 # choke and Iref are off-chip, decision record 0007). See layout/README.md.
 set -euo pipefail
 
-KLT_PIN="0.9.1"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
+TOOLCHAIN="layout/toolchain.json"
+KLT_PIN="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["klt"]["pin"])' \
+    "$TOOLCHAIN")" \
+  || { echo "generate.sh: KLT_PIN_UNREADABLE: cannot read klt.pin from $TOOLCHAIN" >&2; exit 3; }
 
 mode=write
 [[ "${1:-}" == "--check" ]] && mode=check

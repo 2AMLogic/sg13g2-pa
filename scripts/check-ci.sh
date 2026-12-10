@@ -41,11 +41,12 @@
 #
 # Environment:
 #   KLT   the klt command to use. Default: a throwaway uvx environment at
-#         KLT_PIN below, the way sim/env.sh resolves klt for the benches.
-#         CI sets KLT=klt so the checks run against the interpreter its
-#         `pip install` put numpy and pytest in. Whatever it resolves to,
-#         `klt --version` must equal KLT_PIN or this script stops -- that is
-#         what keeps the workflow's one literal `pip install` pin honest.
+#         klt.pin in layout/toolchain.json, the way sim/env.sh resolves klt
+#         for the benches. CI sets KLT=klt so the checks run against the
+#         interpreter its `pip install` put numpy and pytest in. Whatever it
+#         resolves to, `klt --version` must equal that pin or this script
+#         stops -- that is what keeps the workflow's one literal `pip install`
+#         pin honest.
 #
 # Precondition: the `python3` on PATH has `numpy` and `pytest` (README.md,
 # "Unit tests"). This is not optional and `uvx --with` cannot supply it:
@@ -55,8 +56,8 @@
 # name rather than failing inside klt with "No module named pytest".
 set -uo pipefail
 
-KLT_PIN="0.9.1"
 SELF="scripts/check-ci.sh"
+TOOLCHAIN="layout/toolchain.json"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 3
 
@@ -95,7 +96,10 @@ numpy pytest, then run this script from it), or pass KLT= pointing at a klt
 installed beside them, the way CI does."
 done
 
-# The klt command, and the assertion that it is the pinned release.
+# The klt pin, the klt command, and the assertion that it is the pinned release.
+KLT_PIN="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["klt"]["pin"])' \
+    "$TOOLCHAIN")" \
+  || die KLT_PIN_UNREADABLE "cannot read klt.pin from $TOOLCHAIN"
 if [[ -n "${KLT:-}" ]]; then
   read -r -a KLT_CMD <<< "${KLT}"
 else
@@ -108,7 +112,7 @@ KLT_VERSION="$("${KLT_CMD[@]}" --version 2>&1 | tail -1 | awk '{print $NF}')" \
   || die KLT_VERSION_MISMATCH "'${KLT_CMD[*]}' is klt ${KLT_VERSION:-<unknown>},
 but this gate is pinned to ${KLT_PIN}. Every envelope and the signoff record
 were produced at the pin; a different klt grades them differently. Unset KLT
-to use the pinned throwaway environment, or bump KLT_PIN in ${SELF} and
+to use the pinned throwaway environment, or bump klt.pin in ${TOOLCHAIN} and
 regenerate the evidence (manifests/README.md)."
 
 echo "${SELF}: klt ${KLT_VERSION} via '${KLT_CMD[*]}'; python3 $(python3 -c 'import platform;print(platform.python_version())') at $(command -v python3)"
