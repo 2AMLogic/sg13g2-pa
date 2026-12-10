@@ -10,9 +10,11 @@ extracted cluster: every drawn device terminal on that net (`XQ<n>.<C|B|E>`)
 and the layout's own label for the net (`pin:<net>`). Only `XQ<n>` instances
 of the PDK HBT (the core `XQ<n>` and the bias device `XQref`) are drawn, with the
 resistor `Rb` (probes `Rb.1`, `Rb.2` on its Metal1 end pads) and one substrate
-tap (probe `TAP.B`, on the net the HBTs' substrate terminal names). Every other
-card (Cin, Cblock, Lchoke, Iref) is read and adds no probe: they are not drawn
-on chip (decision record 0007) or not yet drawn.
+tap (probe `TAP.B`, on the net the HBTs' substrate terminal names), and the two
+capacitors `Cin` and `Cblock`: each terminal is probed on its plate in every one of
+the CAP_TILES MIM tiles (`Cin.1#1` ... `Cin.2#12`), so a plate that is open between
+tiles shows up as a split net. Every other card (Lchoke, Iref) is read and adds no
+probe: they are off-chip (decision record 0007).
 """
 import json
 import re
@@ -21,6 +23,8 @@ import sys
 TERMINALS = ("C", "B", "E")
 DRAWN = re.compile(r"^XQ([0-9]+|ref)$")
 DRAWN_PASSIVES = ("Rb",)
+DRAWN_CAPS = ("Cin", "Cblock")
+CAP_TILES = 12  # route.py CAP_COLS x CAP_ROWS
 
 
 def parse(text):
@@ -57,6 +61,11 @@ def expected_groups(text):
         if card in doc["cards"] and len(doc["cards"][card]["nodes"]) == 2:
             for i, net in enumerate(doc["cards"][card]["nodes"], 1):
                 groups.setdefault(net, set()).add(f"{card}.{i}")
+    for card in DRAWN_CAPS:
+        if card in doc["cards"] and len(doc["cards"][card]["nodes"]) == 2:
+            for i, net in enumerate(doc["cards"][card]["nodes"], 1):
+                for k in range(1, CAP_TILES + 1):
+                    groups.setdefault(net, set()).add(f"{card}.{i}#{k}")
     substrates = {d["nodes"][3] for d in doc["devices"].values() if len(d["nodes"]) > 3}
     if len(substrates) != 1:
         raise ValueError(f"the drawn HBTs name {len(substrates)} substrate nets; one tap is drawn")

@@ -109,3 +109,27 @@ def test_bias_branch_is_named_and_probed():
     layout, top = routed_layout()
     names = {p["name"] for p in route.probes(layout, top)}
     assert {"XQref.C", "XQref.B", "XQref.E", "Rb.1", "Rb.2", "TAP.B", "pin:VREF"} <= names
+
+
+def test_capacitor_tiles_respect_the_mim_limits_and_hit_100_pf():
+    """Nominal figures from the cmim compact model's parameters, not an extraction."""
+    layout, top = routed_layout()
+    tile = layout.cell(route.CAP_TILE_CELL)
+    mim = db.Region(tile.shapes(layout.layer(*route.LAYERS["MIM"])))
+    assert mim.count() == 1 and mim.area() / 1e6 <= 5625.0  # MIM.g
+    side = route.PARAMS_UM["mim_side"]
+    per_cap_pf = route.CAP_COLS * route.CAP_ROWS * route.nominal_cap_ff(side) / 1000
+    assert abs(per_cap_pf - 100.0) < 0.1
+    total = db.Region(top.begin_shapes_rec(layout.layer(*route.LAYERS["MIM"]))).area() / 1e6
+    assert total == 2 * route.CAP_COLS * route.CAP_ROWS * (side ** 2) and total < 174800.0  # MIM.gR
+
+
+def test_mim_spacing_and_plate_geometry():
+    layout, top = routed_layout()
+    mim = db.Region(top.begin_shapes_rec(layout.layer(*route.LAYERS["MIM"])))
+    assert mim.space_check(600).count() == 0  # MIM.b
+    assert mim.count() == 2 * route.CAP_COLS * route.CAP_ROWS
+    m5 = db.Region(top.begin_shapes_rec(layout.layer(*route.LAYERS["Metal5"])))
+    assert (mim.sized(600) - m5).is_empty()  # MIM.c: Metal5 encloses every MIM by 0.60 um
+    tm1 = db.Region(top.begin_shapes_rec(layout.layer(*route.LAYERS["TopMetal1"])))
+    assert tm1.space_check(1640).count() == 0 and tm1.width_check(1640).count() == 0  # TM1.a/b

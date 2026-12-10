@@ -8,11 +8,11 @@
     },
     "2": {
       "file": "evidence/item2.json",
-      "content_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487"
+      "content_hash": "sha256:83c6fc423ad7a40d247850d18feeccf3c222891d804f3d8ea2aa3269dffa8b81"
     },
     "3": {
       "file": "layout/reports/drc-klt-0.9.1.json",
-      "content_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487"
+      "content_hash": "sha256:83c6fc423ad7a40d247850d18feeccf3c222891d804f3d8ea2aa3269dffa8b81"
     },
     "9": {
       "file": "evidence/item9.json",

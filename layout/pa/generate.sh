@@ -17,8 +17,10 @@
 # routing `layout/pa/route.py` draws over that placement: collectors to COLL,
 # bases to VB, emitters to GND, and the labelled pin shapes of RFIN, RFOUT, VCC
 # and GND (COLL and VREF are pins too). It also draws the bias branch (issue
-# #344): XQref, Rb and a substrate tap. It draws no Cin, Cblock or Lchoke (the
-# choke and Iref are off-chip, decision record 0007). See layout/README.md.
+# #344): XQref, Rb and a substrate tap, and the two capacitors Cin (VB to
+# RFIN) and Cblock (RFOUT to COLL), each a 3 x 4 tiling of 74.5 um MIMs
+# (about 100 pF nominal). It draws no Lchoke or Iref (off-chip, decision
+# record 0007). See layout/README.md.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -75,7 +77,7 @@ r = json.load(open(report))
 routing = json.load(open(routing_path))
 rec = {
     "schema_version": 2,
-    "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). PDK npn13G2 cells placed by klt gen bjt_array and routed by layout/pa/route.py: collectors to COLL, bases to VB, emitters to GND, pin shapes for RFIN, RFOUT, VCC, GND, COLL and VREF; the bias branch XQref (an npn13G2 with collector and base on VREF), Rb (an rppd body stretched to 1 kohm, VB to VREF) and one ptap substrate tap on GND. No Cin, Cblock or Lchoke is drawn. See layout/README.md.",
+    "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). PDK npn13G2 cells placed by klt gen bjt_array and routed by layout/pa/route.py: collectors to COLL, bases to VB, emitters to GND, pin shapes for RFIN, RFOUT, VCC, GND, COLL and VREF; the bias branch XQref (an npn13G2 with collector and base on VREF), Rb (an rppd body stretched to 1 kohm, VB to VREF) and one ptap substrate tap on GND; and Cin (VB to RFIN) and Cblock (RFOUT to COLL), each 12 MIM tiles (Metal5 bottom plate, TopMetal1 top plate) of 74.5 um, 100.05 pF nominal from the cmim model parameters, not extracted. No Lchoke or Iref is drawn (off-chip, decision record 0007). See layout/README.md.",
     "netlist": {"path": netlist, "content_hash": sha(netlist)},
     "generator": {
         "script": script,
@@ -89,7 +91,7 @@ rec = {
     "params": {"generator": "bjt_array", "rows": int(rows), "cols": int(cols), "cell_name": "sg13g2_pa",
                "routing": routing["params_um"]},
     "devices_placed": int(n),
-    "routing": {k: routing[k] for k in ("devices", "levels_um", "ports", "conductors", "bbox_um")},
+    "routing": {k: routing[k] for k in ("devices", "levels_um", "ports", "conductors", "capacitors", "bbox_um")},
     "gds": {"path": "layout/pa/sg13g2_pa.gds", "content_hash": sha(gds), "bbox_um": routing["bbox_um"]},
     "generator_notes": [x.replace(os.environ["PDK_ROOT"], "$PDK_ROOT") for x in r.get("drc_hints", {}).get("notes", [])],
     "reproducibility": "Byte-identical on regeneration (layout/pa/generate.sh --check compares GDS bytes).",

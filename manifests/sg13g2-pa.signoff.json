@@ -101,7 +101,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487",
+        "content_hash": "sha256:83c6fc423ad7a40d247850d18feeccf3c222891d804f3d8ea2aa3269dffa8b81",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -110,7 +110,7 @@
             "path": "layout/pa/sg13g2_pa.gds",
             "scope": "repo"
           },
-          "content_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487",
+          "content_hash": "sha256:83c6fc423ad7a40d247850d18feeccf3c222891d804f3d8ea2aa3269dffa8b81",
           "input_verified": true,
           "summary": "T1 item 2 (Layout): 3/3 attestation checks passed (klt signoff --attest)",
           "source": "layout/pa/sg13g2_pa.gds",
@@ -122,7 +122,7 @@
           },
           "regeneration": {
             "generator": "layout/pa/generate.sh",
-            "regenerated_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487",
+            "regenerated_hash": "sha256:83c6fc423ad7a40d247850d18feeccf3c222891d804f3d8ea2aa3269dffa8b81",
             "executed_by_klt": false
           }
         }
@@ -143,7 +143,7 @@
         "command": null,
         "kind": "drc",
         "check_status": "clean",
-        "content_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487",
+        "content_hash": "sha256:83c6fc423ad7a40d247850d18feeccf3c222891d804f3d8ea2aa3269dffa8b81",
         "input_verified": true,
         "exit_status": 0,
         "coverage": {
@@ -160,18 +160,10 @@
             "52/0",
             "63/0",
             "111/0",
-            "128/0"
+            "128/0",
+            "129/0"
           ],
           "rules_skipped": [
-            "metal3.enclosing.via3.1",
-            "metal4.enclosing.via4.1",
-            "metal4.space.1",
-            "metal4.width.1",
-            "metal5.enclosing.mim.1",
-            "metal5.enclosing.topvia1.1",
-            "metal5.space.1",
-            "metal5.width.1",
-            "mim.enclosing.topvia1.1",
             "nwell.enclosing.nactiv.1",
             "nwell.enclosing.nactiv.dig.1",
             "nwell.enclosing.nactiv.hv.1",
@@ -186,21 +178,12 @@
             "nwell.space.pactiv.dig.1",
             "nwell.space.pactiv.hv.1",
             "nwell.width.1",
-            "topmetal1.enclosing.topvia1.1",
             "topmetal1.enclosing.topvia2.1",
-            "topmetal1.space.1",
-            "topmetal1.width.1",
             "topmetal2.enclosing.topvia2.1",
             "topmetal2.space.1",
             "topmetal2.width.1",
-            "topvia1.space.1",
-            "topvia1.width.1",
             "topvia2.space.1",
-            "topvia2.width.1",
-            "via3.space.1",
-            "via3.width.1",
-            "via4.space.1",
-            "via4.width.1"
+            "topvia2.width.1"
           ],
           "deck_scope": [
             "Act",
