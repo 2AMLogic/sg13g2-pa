@@ -226,18 +226,20 @@ the record in the same PR. Check locally with
 ## Freshness is CI-enforced
 
 The gate is [`../scripts/check-ci.sh`](../scripts/check-ci.sh), which holds
-the check list and the `klt` pin once.
+the check list once and reads the `klt` pin from `klt.pin` in
+[`../layout/toolchain.json`](../layout/toolchain.json), as
+`layout/pa/generate.sh` and `layout/pa/check-connectivity.sh` do.
 [`.github/workflows/signoff.yml`](../.github/workflows/signoff.yml) runs it on
 every push and pull request, and `npm run check:ci` runs the same script
 locally, so the two cannot check different things -- they did for six days
 (issue #76, issue #80). It re-renders the record with the pinned `klt` and
 byte-compares it against the committed one, so a manifest change without a
-regenerated record fails, locally as well as in CI. Keep the pin in that
-script and in this file identical; the workflow's own `pip install` version
-is compared against the script's `KLT_PIN` at run time and a mismatch stops
-the run, so those two cannot drift silently. Locally the script needs a
-`python3` with `numpy` and `pytest` (above) and reports a missing one by name
-(`PYTEST_ENV_INCOMPLETE`) instead of failing inside `klt`.
+regenerated record fails, locally as well as in CI. A pin bump edits `klt.pin`
+there and the workflow's own `pip install`; the installed version is compared
+against that pin at run time and a mismatch stops the run, so those two cannot
+drift silently. Locally the script needs a `python3` with `numpy` and `pytest`
+(above) and reports a missing one by name (`PYTEST_ENV_INCOMPLETE`) instead of
+failing inside `klt`.
 
 The gate also re-attests items **1** and **10** against their committed
 envelopes (`klt signoff --attest N --inventory attest/itemN.json --check

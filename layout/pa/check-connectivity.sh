@@ -16,13 +16,17 @@
 # layout/reports/connectivity-klt-<pin>-<date>.json; an existing file is never
 # overwritten) and exits 0 only when both checks read `match`.
 #
-# Needs the pinned SG13G2 PDK (`source sim/env.sh`); local verification, not a
-# stock-CI step. HBT recognition is not required: the deck recognises none.
+# Needs the pinned SG13G2 PDK (`source sim/env.sh`) and the `klt` release
+# `klt.pin` in layout/toolchain.json names; local verification, not a stock-CI
+# step. HBT recognition is not required: the deck recognises none.
 set -euo pipefail
 
-KLT_PIN="0.9.1"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
+TOOLCHAIN="layout/toolchain.json"
+KLT_PIN="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["klt"]["pin"])' \
+    "$TOOLCHAIN")" \
+  || { echo "check-connectivity.sh: KLT_PIN_UNREADABLE: cannot read klt.pin from $TOOLCHAIN" >&2; exit 3; }
 
 NETLIST="design/netlist/sg13g2-pa.spice"
 GDS="layout/pa/sg13g2_pa.gds"

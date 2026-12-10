@@ -7,7 +7,7 @@
   },
   "generator": {
     "script": "layout/pa/generate.sh",
-    "script_content_hash": "sha256:df49e1984e69f2b6a6dc2e67b44bc060eba60abaaccc3981ced688633412af6c",
+    "script_content_hash": "sha256:1e2c43c6da492ce72cc560ba6247b1049a6ee3b805cf07f6481e38bdf25a30d4",
     "routing_script": "layout/pa/route.py",
     "routing_script_content_hash": "sha256:725ba9e722d34e1ac2b7827f577413be2672e8e3ff84c7d32a3d6be77dcccd41",
     "note": "A commit id cannot name the commit that contains its own provenance file; the scripts' content hashes are recorded instead."
