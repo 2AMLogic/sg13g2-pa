@@ -357,8 +357,10 @@ def test_record_renders_both_sections_and_refusals(tmp_path, capsys):
     for name in mpr.MODEL_FILES:
         (models / name).write_text("* synthetic\n")
     json_out = tmp_path / "rec.json"
+    toolchain = Path(__file__).resolve().parents[1] / "toolchain.json"
+    client_pin = json.loads(toolchain.read_text())["klt"]["pin"]
     rc = mpr.main(["mc_pilot_record.py", "20261120-000000-deadbee", "deadbee", "0",
-                   "klt 0.9.0", "ngspice-47",
+                   f"klt {client_pin}", "ngspice-47",
                    "--models-dir", str(models), "--json-out", str(json_out),
                    "--run", f"dc_stat={files['dc_stat']}",
                    "--run", f"dc_mismatch={files['dc_mismatch']}",
