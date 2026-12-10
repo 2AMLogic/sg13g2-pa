@@ -29,9 +29,11 @@ are not quoted as passes.
   committed.
 - **Layout.** 14 `npn13G2` cells in a 2 × 7 grid, **routed** (#330): collectors
   to `COLL`, bases to `VB`, emitters to `GND`, with labelled pin shapes and no
-  pads for `RFIN`, `RFOUT`, `VCC` and `GND`. `XQref`, `Rb`, `Cin`, `Cblock`
-  and `Lchoke` are not drawn, and neither is a substrate tie
-  ([`layout/README.md`](layout/README.md)). DRC is clean on that stream and
+  pads for `RFIN`, `RFOUT`, `VCC` and `GND`. Also drawn on chip: `XQref`,
+  `Rb`, one substrate tap, and `Cin` and `Cblock` as 12-tile MIM arrays.
+  `Lchoke` and `Iref` are off-chip
+  ([DR 0007](spec/decision-records/0007-lchoke-iref-off-chip.md);
+  [`layout/README.md`](layout/README.md)). DRC is clean on that stream and
   its connectivity check matches the netlist; the DRAFT EM row is not met at
   the worst-cell current. **LVS has not been run.**
 - **Simulation.** Both AC benches now report figures for all 27 PVT cells,
