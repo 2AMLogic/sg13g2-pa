@@ -1,15 +1,15 @@
 {
   "schema_version": 2,
-  "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). PDK npn13G2 cells placed by klt gen bjt_array and routed by layout/pa/route.py: collectors to COLL, bases to VB, emitters to GND, pin shapes for RFIN, RFOUT, VCC and GND. No other device and no substrate tie is drawn. See layout/README.md.",
+  "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). PDK npn13G2 cells placed by klt gen bjt_array and routed by layout/pa/route.py: collectors to COLL, bases to VB, emitters to GND, pin shapes for RFIN, RFOUT, VCC, GND, COLL and VREF; the bias branch XQref (an npn13G2 with collector and base on VREF), Rb (an rppd body stretched to 1 kohm, VB to VREF) and one ptap substrate tap on GND. No Cin, Cblock or Lchoke is drawn. See layout/README.md.",
   "netlist": {
     "path": "design/netlist/sg13g2-pa.spice",
     "content_hash": "sha256:b10bc89410f84bd0051a7009fd1648c1d12a46bda2ffebfc54bd0e6e33f056c6"
   },
   "generator": {
     "script": "layout/pa/generate.sh",
-    "script_content_hash": "sha256:1e2c43c6da492ce72cc560ba6247b1049a6ee3b805cf07f6481e38bdf25a30d4",
+    "script_content_hash": "sha256:e4823f95804ede1b5320ea74307eb379dc8c09b1f58fe9e0589fcabd6e455f4d",
     "routing_script": "layout/pa/route.py",
-    "routing_script_content_hash": "sha256:725ba9e722d34e1ac2b7827f577413be2672e8e3ff84c7d32a3d6be77dcccd41",
+    "routing_script_content_hash": "sha256:97d8cbb6930c4ec910459b82ca01a07ce9e261ba84e1b474f8d970550b9979f1",
     "note": "A commit id cannot name the commit that contains its own provenance file; the scripts' content hashes are recorded instead."
   },
   "klt": {
@@ -41,7 +41,14 @@
       "pad_height": 4.0,
       "pad_width": 4.5,
       "pad_clearance": 2.0,
-      "south_margin": 3.0
+      "south_margin": 3.0,
+      "ref_x": 12.0,
+      "ref_y": -20.0,
+      "jumper_width": 1.36,
+      "tap_x": 35.0,
+      "rb_x": 7.0,
+      "rb_y": -15.0,
+      "vref_pad_x": 8.9
     }
   },
   "devices_placed": 14,
@@ -832,7 +839,7 @@
       },
       {
         "name": "COLL",
-        "pin": false,
+        "pin": true,
         "layer": "Metal3",
         "rect_um": [
           65.95,
@@ -858,6 +865,21 @@
         "label_um": [
           -2.8,
           -1.0
+        ]
+      },
+      {
+        "name": "VREF",
+        "pin": true,
+        "layer": "Metal3",
+        "rect_um": [
+          8.9,
+          -19.5,
+          13.4,
+          -15.5
+        ],
+        "label_um": [
+          11.15,
+          -17.5
         ]
       }
     ],
@@ -1120,17 +1142,17 @@
     ],
     "bbox_um": [
       -11.55,
-      -3.0,
+      -20.0,
       78.45,
       28.79
     ]
   },
   "gds": {
     "path": "layout/pa/sg13g2_pa.gds",
-    "content_hash": "sha256:1f34b8e9650c16c7096fc6b8330a6246037497233f9fc29e8ada898fbc5c2544",
+    "content_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487",
     "bbox_um": [
       -11.55,
-      -3.0,
+      -20.0,
       78.45,
       28.79
     ]

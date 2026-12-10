@@ -15,7 +15,7 @@
         "check": "stream_readable",
         "role": "layout",
         "passed": true,
-        "content_hash": "sha256:1f34b8e9650c16c7096fc6b8330a6246037497233f9fc29e8ada898fbc5c2544"
+        "content_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487"
       },
       {
         "check": "top_cell_non_empty",
@@ -43,11 +43,11 @@
         "path": "layout/pa/sg13g2_pa.gds",
         "scope": "repo"
       },
-      "content_hash": "sha256:1f34b8e9650c16c7096fc6b8330a6246037497233f9fc29e8ada898fbc5c2544"
+      "content_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487"
     },
     "regeneration": {
       "generator": "layout/pa/generate.sh",
-      "regenerated_hash": "sha256:1f34b8e9650c16c7096fc6b8330a6246037497233f9fc29e8ada898fbc5c2544"
+      "regenerated_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487"
     }
   }
 }

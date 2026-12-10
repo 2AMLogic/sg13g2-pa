@@ -46,10 +46,11 @@ def probes_from(groups):
 
 def test_expectation_follows_the_drawn_devices_and_the_ports():
     groups = nets.expected_groups(SMALL)
-    assert set(groups) == {"COLL", "VB", "GND", "RFIN", "RFOUT", "VCC"}
+    assert set(groups) == {"COLL", "VB", "GND", "RFIN", "RFOUT", "VCC", "VREF"}
     assert groups["COLL"] == ["XQ1.C", "XQ2.C", "pin:COLL"]
-    assert set(groups["VB"]) == {"XQ1.B", "XQ2.B", "pin:VB"}
-    assert set(groups["GND"]) == {"XQ1.E", "XQ2.E", "pin:GND"}
+    assert set(groups["VB"]) == {"XQ1.B", "XQ2.B", "Rb.1", "pin:VB"}
+    assert set(groups["GND"]) == {"XQ1.E", "XQ2.E", "XQref.E", "TAP.B", "pin:GND"}
+    assert set(groups["VREF"]) == {"XQref.C", "XQref.B", "Rb.2", "pin:VREF"}
     assert groups["RFIN"] == ["pin:RFIN"]
     assert groups["RFOUT"] == ["pin:RFOUT"]
     assert groups["VCC"] == ["pin:VCC"]
@@ -57,31 +58,38 @@ def test_expectation_follows_the_drawn_devices_and_the_ports():
 
 def test_undrawn_devices_add_no_probe():
     groups = nets.expected_groups(SMALL)
-    assert "VREF" not in groups
     names = {n for members in groups.values() for n in members}
     assert not any(n.endswith(".S") for n in names)
-    assert not any(n.startswith(("XQref", "Rb", "Cin", "Cblock", "Lchoke", "Iref")) for n in names)
+    assert not any(n.startswith(("Cin", "Cblock", "Lchoke", "Iref")) for n in names)
+
+
+def test_one_substrate_net_is_required_for_the_single_tap():
+    text = SMALL.replace("XQ2 COLL VB GND GND", "XQ2 COLL VB GND VCC")
+    with pytest.raises(ValueError):
+        nets.expected_groups(text)
 
 
 def test_parse_reads_cards_not_comments():
     doc = nets.parse(SMALL)
     assert doc["name"] == "dut"
     assert doc["ports"] == ["RFIN", "RFOUT", "VCC", "GND"]
-    assert set(doc["devices"]) == {"XQ1", "XQ2"}
+    assert set(doc["devices"]) == {"XQ1", "XQ2", "XQref"}
     assert doc["devices"]["XQ1"] == {"model": "npn13G2", "nodes": ["COLL", "VB", "GND", "GND"]}
     assert doc["cards"]["Iref"]["nodes"] == ["VCC", "VREF"]
     assert doc["cards"]["Iref"]["value"] == "1m"
     assert doc["cards"]["Rb"]["params"] == ["m=1"]
-    assert "XQref" not in doc["devices"] and "ends" not in doc["cards"] and "ipin" not in doc["cards"]
+    assert doc["devices"]["XQref"]["nodes"] == ["VREF", "VREF", "GND", "GND"]
+    assert "ends" not in doc["cards"] and "ipin" not in doc["cards"]
 
 
 def test_expectation_on_the_committed_netlist():
     path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), NETLIST_REL)
     groups = nets.expected_groups(Path(path).read_text())
-    assert set(groups) == {"COLL", "VB", "GND", "RFIN", "RFOUT", "VCC"}
+    assert set(groups) == {"COLL", "VB", "GND", "RFIN", "RFOUT", "VCC", "VREF"}
     for term, net in (("C", "COLL"), ("B", "VB"), ("E", "GND")):
         assert {f"XQ{n}.{term}" for n in range(1, 15)} <= set(groups[net])
-    assert len(groups["COLL"]) == 15 and len(groups["VB"]) == 15 and len(groups["GND"]) == 15
+    assert len(groups["COLL"]) == 15 and len(groups["VB"]) == 16 and len(groups["GND"]) == 17
+    assert set(groups["VREF"]) == {"XQref.C", "XQref.B", "Rb.2", "pin:VREF"}
 
 
 def test_expectation_refuses_a_netlist_without_drawn_devices():
@@ -95,7 +103,7 @@ def test_verdict_match():
     assert out["status"] == "match"
     assert out["problems"] == []
     assert out["clusters"]["COLL"] == "COLL"
-    assert out["probe_count"] == out["found_count"] == 12
+    assert out["probe_count"] == out["found_count"] == 19
 
 
 def test_verdict_short_between_two_nets():

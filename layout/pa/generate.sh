@@ -16,8 +16,9 @@
 # (XQ<n>, via `klt gen bjt_array`), placed 2 rows x N/2 columns, then the
 # routing `layout/pa/route.py` draws over that placement: collectors to COLL,
 # bases to VB, emitters to GND, and the labelled pin shapes of RFIN, RFOUT, VCC
-# and GND. It draws no bias device (XQref), no resistor, capacitor, inductor
-# or substrate tie. See layout/README.md.
+# and GND (COLL and VREF are pins too). It also draws the bias branch (issue
+# #344): XQref, Rb and a substrate tap. It draws no Cin, Cblock or Lchoke (the
+# choke and Iref are off-chip, decision record 0007). See layout/README.md.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -74,7 +75,7 @@ r = json.load(open(report))
 routing = json.load(open(routing_path))
 rec = {
     "schema_version": 2,
-    "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). PDK npn13G2 cells placed by klt gen bjt_array and routed by layout/pa/route.py: collectors to COLL, bases to VB, emitters to GND, pin shapes for RFIN, RFOUT, VCC and GND. No other device and no substrate tie is drawn. See layout/README.md.",
+    "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). PDK npn13G2 cells placed by klt gen bjt_array and routed by layout/pa/route.py: collectors to COLL, bases to VB, emitters to GND, pin shapes for RFIN, RFOUT, VCC, GND, COLL and VREF; the bias branch XQref (an npn13G2 with collector and base on VREF), Rb (an rppd body stretched to 1 kohm, VB to VREF) and one ptap substrate tap on GND. No Cin, Cblock or Lchoke is drawn. See layout/README.md.",
     "netlist": {"path": netlist, "content_hash": sha(netlist)},
     "generator": {
         "script": script,

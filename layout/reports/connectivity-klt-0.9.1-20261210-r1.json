@@ -1,0 +1,1046 @@
+{
+  "schema_version": 1,
+  "kind": "layout-connectivity-record",
+  "date": "2026-12-10",
+  "status": "match",
+  "gds": {
+    "path": "layout/pa/sg13g2_pa.gds",
+    "content_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487"
+  },
+  "klt": {
+    "pin": "0.9.1",
+    "extract": "uvx --from klayout-tools==0.9.1 klt extract --format json --probe=name=<XQ<n>.<C|B|E>|pin:<net>>,layer=<role>,x=<um>,y=<um> (one per probe from `layout/pa/route.py --probes layout/pa/sg13g2_pa.gds`) --top sg13g2_pa --deck sg13g2 --pdk ihp-sg13g2 --pdk-root \"$PDK_ROOT\" -o <tmp>/extracted.spice layout/pa/sg13g2_pa.gds",
+    "components": "klt components --top sg13g2_pa over Metal1 (8/0), Via1 (19/0), Metal2 (10/0), Via2 (29/0) and Metal3 (30/0), labels on Metal3.text (30/25)"
+  },
+  "deck": {
+    "name": "sg13g2",
+    "content_hash": "sha256:1c95db40596afc5412e216009bcf0b775d1d74895b32738447eccbc76336dd15",
+    "released": true
+  },
+  "device_recognition": {
+    "device_count": 1,
+    "note": "HBT recognition is not required for this check: the curated deck recognises no npn13G2 (klayout-tools#1232), and each probe reads the metal under a terminal."
+  },
+  "expected_groups": {
+    "RFIN": [
+      "pin:RFIN"
+    ],
+    "RFOUT": [
+      "pin:RFOUT"
+    ],
+    "VCC": [
+      "pin:VCC"
+    ],
+    "GND": [
+      "TAP.B",
+      "XQ1.E",
+      "XQ10.E",
+      "XQ11.E",
+      "XQ12.E",
+      "XQ13.E",
+      "XQ14.E",
+      "XQ2.E",
+      "XQ3.E",
+      "XQ4.E",
+      "XQ5.E",
+      "XQ6.E",
+      "XQ7.E",
+      "XQ8.E",
+      "XQ9.E",
+      "XQref.E",
+      "pin:GND"
+    ],
+    "COLL": [
+      "XQ1.C",
+      "XQ10.C",
+      "XQ11.C",
+      "XQ12.C",
+      "XQ13.C",
+      "XQ14.C",
+      "XQ2.C",
+      "XQ3.C",
+      "XQ4.C",
+      "XQ5.C",
+      "XQ6.C",
+      "XQ7.C",
+      "XQ8.C",
+      "XQ9.C",
+      "pin:COLL"
+    ],
+    "VB": [
+      "Rb.1",
+      "XQ1.B",
+      "XQ10.B",
+      "XQ11.B",
+      "XQ12.B",
+      "XQ13.B",
+      "XQ14.B",
+      "XQ2.B",
+      "XQ3.B",
+      "XQ4.B",
+      "XQ5.B",
+      "XQ6.B",
+      "XQ7.B",
+      "XQ8.B",
+      "XQ9.B",
+      "pin:VB"
+    ],
+    "VREF": [
+      "Rb.2",
+      "XQref.B",
+      "XQref.C",
+      "pin:VREF"
+    ]
+  },
+  "verdict": {
+    "status": "match",
+    "problems": [],
+    "clusters": {
+      "COLL": 13,
+      "GND": 23,
+      "RFIN": 4,
+      "RFOUT": 22,
+      "VB": 12,
+      "VCC": 21,
+      "VREF": 2
+    },
+    "probe_count": 55,
+    "found_count": 55
+  },
+  "components": {
+    "status": "match",
+    "expected_nets": [
+      "COLL",
+      "GND",
+      "RFIN",
+      "RFOUT",
+      "VB",
+      "VCC",
+      "VREF"
+    ],
+    "component_count": 7,
+    "components": [
+      {
+        "labels": [
+          "RFIN"
+        ],
+        "bbox_um": {
+          "left": -11.55,
+          "bottom": -3.0,
+          "right": -7.05,
+          "top": 1.0
+        },
+        "conductors": {
+          "Metal3": 1
+        },
+        "vias": {}
+      },
+      {
+        "labels": [
+          "VB"
+        ],
+        "bbox_um": {
+          "left": -5.05,
+          "bottom": -15.5,
+          "right": 59.35,
+          "top": 11.42
+        },
+        "conductors": {
+          "Metal1": 17,
+          "Metal2": 3,
+          "Metal3": 3
+        },
+        "vias": {
+          "Via1": 141,
+          "Via2": 37
+        }
+      },
+      {
+        "labels": [
+          "GND"
+        ],
+        "bbox_um": {
+          "left": -0.45,
+          "bottom": -17.47,
+          "right": 65.45,
+          "top": 15.075
+        },
+        "conductors": {
+          "Metal1": 16,
+          "Metal2": 18,
+          "Metal3": 2
+        },
+        "vias": {
+          "Via1": 121,
+          "Via2": 252
+        }
+      },
+      {
+        "labels": [
+          "COLL"
+        ],
+        "bbox_um": {
+          "left": -0.45,
+          "bottom": 4.34,
+          "right": 71.95,
+          "top": 22.79
+        },
+        "conductors": {
+          "Metal1": 28,
+          "Metal2": 2,
+          "Metal3": 1
+        },
+        "vias": {
+          "Via1": 1470,
+          "Via2": 168
+        }
+      },
+      {
+        "labels": [
+          "VREF"
+        ],
+        "bbox_um": {
+          "left": 6.75,
+          "bottom": -19.5,
+          "right": 19.6,
+          "top": -10.32
+        },
+        "conductors": {
+          "Metal1": 5,
+          "Metal2": 4,
+          "Metal3": 1
+        },
+        "vias": {
+          "Via1": 116,
+          "Via2": 14
+        }
+      },
+      {
+        "labels": [
+          "VCC"
+        ],
+        "bbox_um": {
+          "left": 65.95,
+          "bottom": 24.79,
+          "right": 71.95,
+          "top": 28.79
+        },
+        "conductors": {
+          "Metal3": 1
+        },
+        "vias": {}
+      },
+      {
+        "labels": [
+          "RFOUT"
+        ],
+        "bbox_um": {
+          "left": 73.95,
+          "bottom": 18.79,
+          "right": 78.45,
+          "top": 22.79
+        },
+        "conductors": {
+          "Metal3": 1
+        },
+        "vias": {}
+      }
+    ]
+  },
+  "extract": {
+    "schema_version": 4,
+    "file": {
+      "path": "layout/pa/sg13g2_pa.gds",
+      "scope": "repo"
+    },
+    "deck": "sg13g2",
+    "top": "sg13g2_pa",
+    "dbu_um": 0.001,
+    "netlist_path": "/tmp/tmp.rPuOmcrFBp/extracted.spice",
+    "netlist_sha256": "72f14a7b2eaa2693a9c26fdb2f7e99a22a568066695a04dc66928d0929421e2d",
+    "netlist_normalized_sha256": "2f64e2f932097b35652cd5d4a756db4b3ccca75fd2698c558c3c8d5a79dfe888",
+    "status": "extracted",
+    "device_count": 1,
+    "net_count": 7,
+    "pin_count": 7,
+    "device_counts": {
+      "rppd": 1
+    },
+    "dummy_devices_dropped": 0,
+    "ignored_layers": [
+      {
+        "layer": 1,
+        "datatype": 20,
+        "shapes": 1
+      },
+      {
+        "layer": 26,
+        "datatype": 0,
+        "shapes": 1
+      },
+      {
+        "layer": 33,
+        "datatype": 0,
+        "shapes": 2
+      },
+      {
+        "layer": 51,
+        "datatype": 0,
+        "shapes": 2
+      },
+      {
+        "layer": 52,
+        "datatype": 0,
+        "shapes": 1
+      },
+      {
+        "layer": 63,
+        "datatype": 0,
+        "shapes": 23
+      }
+    ],
+    "device_recognition_only_layers": [
+      {
+        "layer": 7,
+        "datatype": 21,
+        "shapes": 1
+      },
+      {
+        "layer": 8,
+        "datatype": 2,
+        "shapes": 5
+      },
+      {
+        "layer": 10,
+        "datatype": 2,
+        "shapes": 1
+      },
+      {
+        "layer": 28,
+        "datatype": 0,
+        "shapes": 1
+      },
+      {
+        "layer": 30,
+        "datatype": 2,
+        "shapes": 6
+      },
+      {
+        "layer": 111,
+        "datatype": 0,
+        "shapes": 3
+      },
+      {
+        "layer": 128,
+        "datatype": 0,
+        "shapes": 1
+      }
+    ],
+    "device_classes": [
+      "nfet",
+      "pfet",
+      "cap_cmim",
+      "rfcmim",
+      "cap_cmomi",
+      "cap_cmomf",
+      "resistor",
+      "dantenna",
+      "dpantenna"
+    ],
+    "devices": [
+      {
+        "name": "$1",
+        "class": "rppd",
+        "nets": {
+          "a": "VB",
+          "b": "VREF",
+          "w": "GND"
+        },
+        "params": {
+          "r_ohm": 1000.671937,
+          "l_um": 1.675,
+          "w_um": 0.5,
+          "area_um2": 0.8375,
+          "perimeter_um": 4.35
+        },
+        "instance_path": []
+      }
+    ],
+    "nets": [
+      {
+        "name": "COLL",
+        "pin": true,
+        "device_count": 0,
+        "net_id": 13,
+        "pin_index": 4,
+        "label_positions_um": [
+          {
+            "text": "COLL",
+            "x_um": 68.95,
+            "y_um": 20.79
+          }
+        ]
+      },
+      {
+        "name": "GND",
+        "pin": true,
+        "device_count": 1,
+        "net_id": 23,
+        "pin_index": 0,
+        "label_positions_um": [
+          {
+            "text": "GND",
+            "x_um": 62.45,
+            "y_um": -1.0
+          }
+        ]
+      },
+      {
+        "name": "RFIN",
+        "pin": true,
+        "device_count": 0,
+        "net_id": 4,
+        "pin_index": 3,
+        "label_positions_um": [
+          {
+            "text": "RFIN",
+            "x_um": -9.3,
+            "y_um": -1.0
+          }
+        ]
+      },
+      {
+        "name": "RFOUT",
+        "pin": true,
+        "device_count": 0,
+        "net_id": 22,
+        "pin_index": 6,
+        "label_positions_um": [
+          {
+            "text": "RFOUT",
+            "x_um": 76.2,
+            "y_um": 20.79
+          }
+        ]
+      },
+      {
+        "name": "VB",
+        "pin": true,
+        "device_count": 1,
+        "net_id": 12,
+        "pin_index": 1,
+        "label_positions_um": [
+          {
+            "text": "VB",
+            "x_um": -2.8,
+            "y_um": -1.0
+          }
+        ]
+      },
+      {
+        "name": "VCC",
+        "pin": true,
+        "device_count": 0,
+        "net_id": 21,
+        "pin_index": 5,
+        "label_positions_um": [
+          {
+            "text": "VCC",
+            "x_um": 68.95,
+            "y_um": 26.79
+          }
+        ]
+      },
+      {
+        "name": "VREF",
+        "pin": true,
+        "device_count": 1,
+        "net_id": 2,
+        "pin_index": 2,
+        "label_positions_um": [
+          {
+            "text": "VREF",
+            "x_um": 11.15,
+            "y_um": -17.5
+          }
+        ]
+      }
+    ],
+    "warnings": [
+      "15 candidate 'dantenna' regions match every other drawn-layer predicate of that device class but are missing its device-recognition marker Recog.diode (99/31) -- so this geometry extracted as no device at all rather than as a diode, and the zero device count for this class is not evidence that the layout contains none. Draw the missing layer(s), or run `klt deck devices --deck sg13g2 --class dantenna` for the class's complete marker/requires/excludes set. See docs/cli/extract.md's 'Marker-gated and predicate-gated device classes' section. Note: this geometry also matches SiGe HBT (npn13G2/npn13G2l/npn13G2v), a device family this deck does not model, so it is probably not a diode at all -- see the sg13g2.py docstring section 'SiGe HBTs -- investigated, declined (issue #1232)'.",
+      "deck 'sg13g2' declares MOS flavour 'hv' scoped by marker layer 44/0, but that layer has no shapes in the layout; every MOS device binds to the deck's default flavour",
+      "6 layers (1/20, 26/0, 33/0, 51/0, 52/0, 63/0) carrying 30 shapes are outside 'sg13g2' deck's connectivity graph -- this geometry is invisible to extraction, so a net routed only through it extracts as multiple disconnected nets instead of one, which will silently mismatch a downstream `klt lvs` reference netlist -- see ignored_layers[] for the full per-layer shape counts. See docs/cli/extract.md's 'ignored_layers' field documentation."
+    ],
+    "black_box_regions": [],
+    "abstracted_cells": [],
+    "unmodelled_poly": [],
+    "merged_net_labels": [],
+    "split_net_labels": [],
+    "voltage_domain_warnings": [],
+    "missing_flavour_markers": [
+      {
+        "deck": "sg13g2",
+        "flavour": "hv",
+        "marker": "44/0"
+      }
+    ],
+    "unsupported_devices": [],
+    "unbiased_pmos_body_nets": [],
+    "single_terminal_nets": [],
+    "dead_metal": [],
+    "matched_device_groups": [],
+    "def_pin_promotion": null,
+    "pin_renames": null,
+    "rename_declared_pins": false,
+    "declared_pins": null,
+    "def_pins": null,
+    "label_layers": null,
+    "device_models": null,
+    "probes": [
+      {
+        "name": "XQ1.C",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQ1.B",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 12
+      },
+      {
+        "name": "XQ1.E",
+        "layer": "metal1",
+        "x_um": 3.35,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "XQ2.C",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQ2.B",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 12
+      },
+      {
+        "name": "XQ2.E",
+        "layer": "metal1",
+        "x_um": 12.05,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "XQ3.C",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQ3.B",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 12
+      },
+      {
+        "name": "XQ3.E",
+        "layer": "metal1",
+        "x_um": 20.75,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "XQ4.C",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQ4.B",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 12
+      },
+      {
+        "name": "XQ4.E",
+        "layer": "metal1",
+        "x_um": 29.45,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "XQ5.C",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQ5.B",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 12
+      },
+      {
+        "name": "XQ5.E",
+        "layer": "metal1",
+        "x_um": 38.15,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "XQ6.C",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQ6.B",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 12
+      },
+      {
+        "name": "XQ6.E",
+        "layer": "metal1",
+        "x_um": 46.85,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "XQ7.C",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQ7.B",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 12
+      },
+      {
+        "name": "XQ7.E",
+        "layer": "metal1",
+        "x_um": 55.55,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "XQ8.C",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQ8.B",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 12
+      },
+      {
+        "name": "XQ8.E",
+        "layer": "metal1",
+        "x_um": 3.35,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "XQ9.C",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQ9.B",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 12
+      },
+      {
+        "name": "XQ9.E",
+        "layer": "metal1",
+        "x_um": 12.05,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "XQ10.C",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQ10.B",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 12
+      },
+      {
+        "name": "XQ10.E",
+        "layer": "metal1",
+        "x_um": 20.75,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "XQ11.C",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQ11.B",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 12
+      },
+      {
+        "name": "XQ11.E",
+        "layer": "metal1",
+        "x_um": 29.45,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "XQ12.C",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQ12.B",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 12
+      },
+      {
+        "name": "XQ12.E",
+        "layer": "metal1",
+        "x_um": 38.15,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "XQ13.C",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQ13.B",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 12
+      },
+      {
+        "name": "XQ13.E",
+        "layer": "metal1",
+        "x_um": 46.85,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "XQ14.C",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQ14.B",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 12
+      },
+      {
+        "name": "XQ14.E",
+        "layer": "metal1",
+        "x_um": 55.55,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "XQref.C",
+        "layer": "metal0",
+        "x_um": 15.8,
+        "y_um": -15.54,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQref.B",
+        "layer": "metal0",
+        "x_um": 15.8,
+        "y_um": -17.81,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQref.E",
+        "layer": "metal1",
+        "x_um": 15.8,
+        "y_um": -16.678,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "Rb.1",
+        "layer": "metal0",
+        "x_um": 4.765,
+        "y_um": -15.0,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 12
+      },
+      {
+        "name": "Rb.2",
+        "layer": "metal0",
+        "x_um": 7.0,
+        "y_um": -15.0,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 2
+      },
+      {
+        "name": "TAP.B",
+        "layer": "metal0",
+        "x_um": 35.0,
+        "y_um": -15.755,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "pin:COLL",
+        "layer": "metal2",
+        "x_um": 68.95,
+        "y_um": 20.79,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 13
+      },
+      {
+        "name": "pin:GND",
+        "layer": "metal2",
+        "x_um": 62.45,
+        "y_um": -1.0,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 23
+      },
+      {
+        "name": "pin:RFIN",
+        "layer": "metal2",
+        "x_um": -9.3,
+        "y_um": -1.0,
+        "found": true,
+        "net": "RFIN",
+        "cluster_id": 4
+      },
+      {
+        "name": "pin:RFOUT",
+        "layer": "metal2",
+        "x_um": 76.2,
+        "y_um": 20.79,
+        "found": true,
+        "net": "RFOUT",
+        "cluster_id": 22
+      },
+      {
+        "name": "pin:VB",
+        "layer": "metal2",
+        "x_um": -2.8,
+        "y_um": -1.0,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 12
+      },
+      {
+        "name": "pin:VCC",
+        "layer": "metal2",
+        "x_um": 68.95,
+        "y_um": 26.79,
+        "found": true,
+        "net": "VCC",
+        "cluster_id": 21
+      },
+      {
+        "name": "pin:VREF",
+        "layer": "metal2",
+        "x_um": 11.15,
+        "y_um": -17.5,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 2
+      }
+    ],
+    "pdk": {
+      "variant": "ihp-sg13g2",
+      "root": {
+        "path": null,
+        "scope": "external"
+      },
+      "version": "fetched:0.3.0"
+    },
+    "provenance": {
+      "klt_version": "0.9.1",
+      "klt_git_commit": "4d0d29be4fd991f499d59e783a908082d5e24c56",
+      "klt_reinstall_spec": "klayout-tools==0.9.1",
+      "klayout_version": "0.30.14",
+      "pdk": {
+        "name": "ihp-sg13g2",
+        "source": "--pdk-root flag",
+        "version": "fetched:0.3.0"
+      },
+      "deck": {
+        "name": "sg13g2",
+        "content_hash": "sha256:1c95db40596afc5412e216009bcf0b775d1d74895b32738447eccbc76336dd15",
+        "released": true
+      },
+      "input": {
+        "content_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487",
+        "role": "layout"
+      }
+    },
+    "parasitics": null,
+    "spef_path": null,
+    "subcircuit": null,
+    "metrics": {
+      "extract__device__count": 1,
+      "extract__net__count": 7,
+      "extract__pin__count": 7
+    },
+    "timing": {
+      "stages": {
+        "read_layout": 0.001,
+        "device_extraction": 0.235,
+        "diagnostics": 0.0,
+        "netlist_write": 0.003,
+        "netlist_hash": 0.0,
+        "netlist_normalized_hash": 0.0
+      },
+      "total_seconds": 0.34,
+      "unattributed_seconds": 0.101
+    }
+  },
+  "extract_stderr": ""
+}

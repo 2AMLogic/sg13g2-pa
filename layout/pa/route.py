@@ -8,7 +8,9 @@
 Draws, on top of a `klt gen bjt_array` placement, the wiring the netlist
 `design/netlist/sg13g2-pa.spice` asks of the drawn HBTs -- collectors to COLL,
 bases to VB, emitters to GND -- and the labelled pin shapes of the ports
-RFIN, RFOUT, VCC and GND. It draws no other device and no substrate tie.
+RFIN, RFOUT, VCC and GND; and the bias branch (issue #344): a second HBT `XQref`
+with collector and base joined (net VREF), the resistor `Rb` (VB to VREF), and a
+substrate tap on GND. It draws no Cin, Cblock or Lchoke.
 
 Needs the pinned wheel's klayout.db:
 
@@ -41,8 +43,12 @@ ROLE = {"Metal1": "metal0", "Metal2": "metal1", "Metal3": "metal2"}
 TERMINALS = ("C", "B", "E")
 NET_OF = {"C": "COLL", "B": "VB", "E": "GND"}
 CARRIES = {"COLL": "collector", "GND": "emitter", "VB": "base", "RFIN": "none", "RFOUT": "none", "VCC": "none"}
-PORTS = (("RFIN", True), ("RFOUT", True), ("VCC", True), ("GND", True), ("COLL", False), ("VB", False))
-INSTANCE_NAME = re.compile(r"^XQ[0-9]+$")
+# COLL and VREF are pins so the off-chip Lchoke and Iref can attach (decision record 0007).
+PORTS = (("RFIN", True), ("RFOUT", True), ("VCC", True), ("GND", True), ("COLL", True), ("VB", False),
+         ("VREF", True))
+INSTANCE_NAME = re.compile(r"^XQ([0-9]+|ref)$")
+PROBE_TEXT = re.compile(r"^(Rb\.[12]|TAP\.B)$")
+RB_OHMS, RB_RSH, RB_W, RB_RZ_SPEC = 1000.0, 260.0, 0.5, 35.0  # ohm; rppd typ rsh ohm/sq; um; ohm.um
 TEXT_SIZE = 500
 PARAMS_UM = {
     "gap": 0.30,
@@ -60,6 +66,13 @@ PARAMS_UM = {
     "pad_width": 4.50,
     "pad_clearance": 2.00,
     "south_margin": 3.00,
+    "ref_x": 12.00,
+    "ref_y": -20.00,
+    "jumper_width": 1.36,
+    "tap_x": 35.00,
+    "rb_x": 7.00,
+    "rb_y": -15.00,
+    "vref_pad_x": 8.90,
 }
 
 
@@ -99,6 +112,9 @@ class Drawing:
 
     def box(self, layer, x0, y0, x1, y1):
         self.top.shapes(self.layout.layer(*LAYERS[layer])).insert(db.Box(x0, y0, x1, y1))
+
+    def raw(self, layer, datatype, x0, y0, x1, y1):
+        self.top.shapes(self.layout.layer(layer, datatype)).insert(db.Box(x0, y0, x1, y1))
 
     def text(self, layer, string, x, y):
         label = db.Text(string, db.Trans(int(x), int(y)))
@@ -150,6 +166,52 @@ def instance_shapes(layout, inst, layer):
     return out
 
 
+# Geometry of the PDK `rppd` cell (sg13g2_pr.gds, 0.5 x 0.5 um, w = 0.5 um), as (layer, datatype,
+# x0, y0, x1, y1) in nm with the body along y from 0 to 500. `rb_shapes` stretches the body: a
+# box above y = 500 moves up by the extension, a box ending at y = 500 grows by it.
+RPPD_CELL = (
+    (8, 0, 20, 630, 480, 930), (8, 0, 20, -430, 480, -130), (6, 0, 70, 700, 430, 860),
+    (6, 0, 70, -360, 430, -200), (14, 0, -180, 500, 680, 1110), (14, 0, -180, 0, 680, 500),
+    (14, 0, -180, -610, 680, 0), (5, 0, 0, 700, 500, 930), (5, 0, 0, 500, 500, 700),
+    (5, 0, 0, -430, 500, -200), (5, 0, 0, -200, 500, 0), (28, 0, -200, 0, 700, 500),
+    (8, 2, 20, 630, 480, 930), (8, 2, 20, -430, 480, -130), (111, 0, -180, 500, 680, 1110),
+    (111, 0, -200, 0, 700, 500), (111, 0, -180, -610, 680, 0), (128, 0, 0, 0, 500, 500),
+    (52, 0, 0, 0, 500, 500),
+)
+# Geometry of the PDK `ptap` cell, 0.78 um square.
+PTAP_CELL = (
+    (8, 0, 90, 90, 690, 690), (6, 0, 480, 480, 640, 640), (6, 0, 140, 480, 300, 640),
+    (6, 0, 480, 140, 640, 300), (6, 0, 140, 140, 300, 300), (1, 0, 0, 0, 780, 780),
+    (14, 0, -30, -30, 810, 810), (8, 2, 90, 90, 690, 690),
+)
+
+
+def rb_length_nm():
+    """Body length l (nm, 5 nm grid) at which the rppd compact model gives RB_OHMS at the typical
+    sheet resistance: R = rsh * leff / weff + 2 * rz, weff = w + 6 nm, rz = 35 ohm.um / w."""
+    weff = RB_W + 0.006
+    leff = (RB_OHMS - 2 * RB_RZ_SPEC / RB_W) * weff / RB_RSH
+    return int(round(leff * 1000 / GRID)) * GRID
+
+
+def rb_shapes(body_nm):
+    ext = body_nm - 500
+    out = []
+    for layer, dt, x0, y0, x1, y1 in RPPD_CELL:
+        if y0 >= 500:
+            y0, y1 = y0 + ext, y1 + ext
+        elif y1 == 500:
+            y1 += ext
+        out.append((layer, dt, x0, y0, x1, y1))
+    return out
+
+
+def rotated(box, tx, ty):
+    """A cell-frame box after R90 ((x, y) -> (-y, x)) and a shift."""
+    x0, y0, x1, y1 = box
+    return -y1 + tx, x0 + ty, -y0 + tx, x1 + ty
+
+
 def placed_devices(layout, top):
     """Every placed HBT: its bbox, its terminal rectangles and their metal."""
     children = [layout.cell(ci) for ci in top.each_child_cell()]
@@ -169,7 +231,7 @@ def placed_devices(layout, top):
         if inst.cell != cell:
             continue
         shapes = {layer: instance_shapes(layout, inst, layer) for layer in ("Metal1", "Metal2")}
-        entry = {"bbox": inst.bbox(), "terms": {}}
+        entry = {"bbox": inst.bbox(), "terms": {}, "trans": inst.trans}
         for term in TERMINALS:
             point = inst.trans * anchors[term]
             for layer in ("Metal2", "Metal1"):
@@ -215,10 +277,13 @@ def name_instances(devices, texts):
         if len(inside) != 1 or string in names:
             raise SystemExit(f"route.py: the instance text {string} names {len(inside)} devices")
         names[string] = inside[0]
-    if sorted(names, key=lambda s: int(s[2:])) != [f"XQ{n}" for n in range(1, len(devices) + 1)]:
+    core = sorted((n for n in names if n != "XQref"), key=lambda s: int(s[2:]))
+    if "XQref" in names:
+        order = [k for k in order if k != names["XQref"]]
+    if core != [f"XQ{n}" for n in range(1, len(order) + 1)]:
         raise SystemExit(f"route.py: the instance texts {sorted(names)} do not name "
-                         f"XQ1..XQ{len(devices)}")
-    if len(set(names.values())) != len(devices):
+                         f"XQ1..XQ{len(order)}")
+    if len(set(names.values())) != len(names):
         raise SystemExit("route.py: multiple instance texts name the same device; each HBT needs one name")
     return names
 
@@ -249,7 +314,7 @@ def device_conductors(draw, d, n_dev):
                        length_um=um(max(near.width(), near.height())))
 
 
-def route(layout, top, devices, names, params_um):
+def route(layout, top, devices, names, params_um, cell_name):
     p = {k: nm(v) for k, v in params_um.items()}
     draw = Drawing(layout, top)
     order = sorted(names, key=lambda s: int(s[2:]))
@@ -358,6 +423,71 @@ def route(layout, top, devices, names, params_um):
     draw.box("Metal3", coll_x[0], y0 + coll_bot, coll_x[1], north + pad_h)
     draw.wire("COLL", "collector trunk", "routing", "Metal3", coll_x[1] - coll_x[0], n_dev)
 
+
+    # ---- bias branch (issue #344): XQref (C and B joined = VREF), Rb (VB - VREF), substrate tap.
+    # XQref is a second placed npn13G2 wired like one row of the array: collector post and base
+    # strap on Metal1, the two joined by a Metal2 jumper west of the cell, the emitter strap east
+    # to the GND trunk (extended south). VREF leaves on a Metal3 pad over the jumper.
+    d1 = devices[names["XQ1"]]
+    dx = p["ref_x"] - (centre(d1["terms"]["C"]["rect"])[0] - post_half)
+    dy = p["ref_y"] - d1["bbox"].bottom
+    if d1["trans"].rot != 0 or d1["trans"].is_mirror():
+        raise SystemExit("route.py: the placed HBTs are rotated; XQref is placed unrotated")
+    ref_trans = db.Trans(db.Vector(d1["trans"].disp.x + dx, d1["trans"].disp.y + dy))
+    top.insert(db.CellInstArray(layout.cell(cell_name).cell_index(), ref_trans))
+    yr = p["ref_y"]
+    cx, xb = centre(d1["terms"]["C"]["rect"])[0] + dx, centre(d1["terms"]["B"]["rect"])[0] + dx
+    rx0, rx1 = cx - post_half, cx + post_half
+    jw = p["jumper_width"]
+    jx0 = rx0 - p["gap"] - jw
+    draw.text("instance name", "XQref", d1["bbox"].left + dx + nm(0.1), yr + nm(0.1))
+    draw.box("Metal1", rx0, yr + c_bot, rx1, yr + coll_top)
+    hw = p["base_farm_half_width"]
+    draw.farm("COLL", "ref", "routing", "Via1", grid(rx0 + inset[via1], yr + coll_bot + inset[via1],
+              rx1 - inset[via1], yr + coll_top - inset[via1], pitch), 1, record=False)
+    draw.farm("VB", "ref", "routing", "Via1", grid(xb - hw + inset[via1], yr + base_bot + inset[via1],
+              xb + hw - inset[via1], yr + b_bot - inset[via1], pitch), 1, record=False)
+    draw.box("Metal1", xb - hw, yr + base_bot, xb + hw, yr + b_top)
+    draw.box("Metal2", jx0, yr + base_bot, rx1, yr + gnd_bot - p["gap"])
+    draw.box("Metal2", jx0, yr + coll_bot, rx1, yr + coll_top)
+    draw.box("Metal2", jx0, yr + base_bot, jx0 + jw, yr + coll_top)
+    draw.box("Metal2", rx0, yr + gnd_bot, gnd_x[1], yr + gnd_top)
+    draw.box("Metal3", gnd_x[0], yr + gnd_bot, gnd_x[1], south)
+    x0f, x1f = gnd_x[0] + inset[via2], gnd_x[1] - inset[via2]
+    draw.farm("GND", "ref", "routing", "Via2", grid(x0f, yr + gnd_bot + inset[via2], x1f,
+              yr + gnd_top - inset[via2], pitch), 1, record=False)
+    # VREF pad on Metal3 over the jumper.
+    vx0 = p["vref_pad_x"]
+    vpad = (vx0, yr + nm(0.5), vx0 + p["pad_width"], yr + nm(0.5) + pad_h)
+    draw.box("Metal3", *vpad)
+    draw.farm("VREF", "ref", "routing", "Via2", grid(max(jx0, vpad[0]) + inset[via2], max(yr + base_bot, vpad[1]) + inset[via2],
+              min(jx0 + jw, vpad[2]) - inset[via2], min(yr + coll_top, vpad[3]) - inset[via2], pitch), 1, record=False)
+    # Rb: rppd, body along x, 1 kohm at the typical sheet resistance; VB side west, VREF side east.
+    body = rb_length_nm()
+    ext = body - 500
+    rtx, rty = p["rb_x"] - 280, p["rb_y"] - 250
+    for layer, dt, x0, y0, x1, y1 in rb_shapes(body):
+        draw.raw(layer, dt, *rotated((x0, y0, x1, y1), rtx, rty))
+    west = (rtx - 780 - ext, rty + 250)   # top head: Metal1 pad centre, the VB end
+    east = (rtx + 280, rty + 250)         # bottom head: the VREF end
+    for (px, py), label in ((west, "Rb.1"), (east, "Rb.2")):
+        draw.text("instance name", label, px, py)
+    half1, half2, half3 = via1 // 2, via2 // 2, nm(0.25)
+    draw.box("Via1", west[0] - half1, west[1] - half1, west[0] + half1, west[1] + half1)
+    draw.box("Metal2", west[0] - half3, west[1] - half3, west[0] + half3, west[1] + half3)
+    draw.box("Via2", west[0] - half2, west[1] - half2, west[0] + half2, west[1] + half2)
+    draw.box("Metal3", vb_x[1] - nm(0.5), west[1] - nm(0.5), west[0] + half3 + nm(0.25), west[1] + nm(0.5))
+    draw.box("Metal3", vb_x[0], west[1] - nm(0.5), vb_x[1], south)
+    draw.box("Via1", east[0] - half1, east[1] - half1, east[0] + half1, east[1] + half1)
+    draw.box("Metal2", east[0] - half3, east[1] - half3, jx0 + nm(0.5), east[1] + half3)
+    # Substrate tap: the PDK ptap cell's geometry on the emitter strap's Metal2 (GND).
+    tx, ty = p["tap_x"] - 390, yr + (gnd_bot + gnd_top) // 2 // GRID * GRID - 390
+    for layer, dt, x0, y0, x1, y1 in PTAP_CELL:
+        draw.raw(layer, dt, x0 + tx, y0 + ty, x1 + tx, y1 + ty)
+    tc = (tx + 390, ty + 390)
+    draw.text("instance name", "TAP.B", *tc)
+    draw.box("Via1", tc[0] - half1, tc[1] - half1, tc[0] + half1, tc[1] + half1)
+
     pad_w = p["pad_width"]
     pads = {
         "VB": (vb_x[0], south, vb_x[1], south + pad_h),
@@ -366,14 +496,15 @@ def route(layout, top, devices, names, params_um):
         "COLL": (coll_x[0], north, coll_x[1], north + pad_h),
         "RFOUT": (coll_x[1] + p["pad_clearance"], north, coll_x[1] + p["pad_clearance"] + pad_w, north + pad_h),
         "VCC": (coll_x[0], north + pad_h + p["pad_clearance"], coll_x[1], north + 2 * pad_h + p["pad_clearance"]),
+        "VREF": vpad,
     }
     for name, is_port in PORTS:
         x0p, y0p, x1p, y1p = pads[name]
-        if name in ("RFIN", "RFOUT", "VCC"):
+        if name in ("RFIN", "RFOUT", "VCC"):  # VREF's pad is drawn with its via farm
             draw.box("Metal3", x0p, y0p, x1p, y1p)
         if is_port:
             draw.box("Metal3.pin", x0p, y0p, x1p, y1p)
-        if name not in ("VB", "GND", "COLL"):  # these nets' trunks run on to the label
+        if name not in ("VB", "GND", "COLL", "VREF"):  # these nets' trunks run on to the label
             draw.wire(name, "pad", "routing", "Metal3", min(x1p - x0p, y1p - y0p), 0)
         cx, cy = (x0p + x1p) // 2, (y0p + y1p) // 2
         draw.text("Metal3.text", name, cx, cy)
@@ -426,12 +557,19 @@ def probes(layout, top):
     _cell, devices = placed_devices(layout, top)
     names = name_instances(devices, instance_texts(layout, top))
     out = []
-    for name in sorted(names, key=lambda s: int(s[2:])):
+    for name in sorted(names, key=lambda s: (s == "XQref", int(s[2:]) if s != "XQref" else 0)):
         for term in TERMINALS:
             d = devices[names[name]]["terms"][term]
             x, y = centre(d["rect"])
-            out.append({"name": f"{name}.{term}", "net": NET_OF[term], "layer": ROLE[d["layer"]],
+            net = "VREF" if name == "XQref" and term in "CB" else NET_OF[term]
+            out.append({"name": f"{name}.{term}", "net": net, "layer": ROLE[d["layer"]],
                         "x": um(x), "y": um(y)})
+    # Rb's two Metal1 end pads and the substrate tap's Metal1 pad, named by texts on 63/0.
+    nets = {"Rb.1": "VB", "Rb.2": "VREF", "TAP.B": "GND"}
+    for string, point in sorted(instance_texts(layout, top), key=lambda t: t[0]):
+        if PROBE_TEXT.match(string):
+            out.append({"name": string, "net": nets[string], "layer": ROLE["Metal1"],
+                        "x": um(point.x), "y": um(point.y)})
     labels = sorted((text_at(s) for s in top.shapes(layout.layer(*LAYERS["Metal3.text"])).each()
                      if s.is_text()), key=lambda t: t[0])
     for string, point in labels:
@@ -515,7 +653,7 @@ def main(argv=None):
     top = single_top(layout)
     _cell, devices = placed_devices(layout, top)
     names = name_instances(devices, None)
-    routing = route(layout, top, devices, names, PARAMS_UM)
+    routing = route(layout, top, devices, names, PARAMS_UM, _cell)
     options = db.SaveLayoutOptions()
     options.format = "GDS2"
     options.gds2_write_timestamps = False

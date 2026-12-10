@@ -8,16 +8,19 @@
 An expected group is one netlist net and the probes that must share one
 extracted cluster: every drawn device terminal on that net (`XQ<n>.<C|B|E>`)
 and the layout's own label for the net (`pin:<net>`). Only `XQ<n>` instances
-of the PDK HBT are drawn; every other card (the bias device, the passives, the
-reference source) is read and adds no probe. The substrate terminal is not
-probed: the layout draws no substrate tie.
+of the PDK HBT (the core `XQ<n>` and the bias device `XQref`) are drawn, with the
+resistor `Rb` (probes `Rb.1`, `Rb.2` on its Metal1 end pads) and one substrate
+tap (probe `TAP.B`, on the net the HBTs' substrate terminal names). Every other
+card (Cin, Cblock, Lchoke, Iref) is read and adds no probe: they are not drawn
+on chip (decision record 0007) or not yet drawn.
 """
 import json
 import re
 import sys
 
 TERMINALS = ("C", "B", "E")
-DRAWN = re.compile(r"^XQ[0-9]+$")
+DRAWN = re.compile(r"^XQ([0-9]+|ref)$")
+DRAWN_PASSIVES = ("Rb",)
 
 
 def parse(text):
@@ -50,6 +53,14 @@ def expected_groups(text):
     for dev, device in doc["devices"].items():
         for term, net in zip(TERMINALS, device["nodes"][:3], strict=True):
             groups.setdefault(net, set()).add(f"{dev}.{term}")
+    for card in DRAWN_PASSIVES:
+        if card in doc["cards"] and len(doc["cards"][card]["nodes"]) == 2:
+            for i, net in enumerate(doc["cards"][card]["nodes"], 1):
+                groups.setdefault(net, set()).add(f"{card}.{i}")
+    substrates = {d["nodes"][3] for d in doc["devices"].values() if len(d["nodes"]) > 3}
+    if len(substrates) != 1:
+        raise ValueError(f"the drawn HBTs name {len(substrates)} substrate nets; one tap is drawn")
+    groups.setdefault(substrates.pop(), set()).add("TAP.B")
     for net in groups:
         groups[net].add(f"pin:{net}")
     return {net: sorted(members) for net, members in groups.items()}
