@@ -57,7 +57,7 @@ def test_committed_stream_passes_the_pin_check():
     route.check_pins(layout, top)
 
 
-@pytest.mark.parametrize("port", ["RFIN", "RFOUT", "VCC", "GND"])
+@pytest.mark.parametrize("port", ["RFIN", "RFOUT", "VCC", "GND", "COLL", "VREF"])
 def test_removed_or_displaced_pin_fails(port):
     layout, top = routed_layout()
     pin_layer = layout.layer(*route.LAYERS["Metal3.pin"])
@@ -88,3 +88,24 @@ def test_vb_strap_rows_serve_one_row_of_devices():
     strap = ("base strap, Metal1", "base strap, Metal2", "base strap-to-trunk via farm")
     vb = [c for c in prov["routing"]["conductors"] if c["net"] == "VB" and c["segment"] in strap]
     assert len(vb) == 3 and all(c["devices_served"] == per_row and c["count"] == 2 for c in vb)
+
+
+def test_rb_body_length_hits_one_kilohm_at_typical_sheet_resistance():
+    body = route.rb_length_nm()
+    weff = route.RB_W + 0.006
+    ohms = route.RB_RSH * (body / 1000) / weff + 2 * route.RB_RZ_SPEC / route.RB_W
+    assert body % route.GRID == 0
+    assert abs(ohms - route.RB_OHMS) < 1.0
+
+
+def test_rb_stretch_keeps_the_pdk_cell_at_its_own_length():
+    assert sorted(route.rb_shapes(500)) == sorted(route.RPPD_CELL)
+    longer = route.rb_shapes(1675)
+    body = [s for s in longer if s[:2] == (28, 0)]
+    assert body == [(28, 0, -200, 0, 700, 1675)]
+
+
+def test_bias_branch_is_named_and_probed():
+    layout, top = routed_layout()
+    names = {p["name"] for p in route.probes(layout, top)}
+    assert {"XQref.C", "XQref.B", "XQref.E", "Rb.1", "Rb.2", "TAP.B", "pin:VREF"} <= names

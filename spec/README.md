@@ -10,6 +10,8 @@
   is ratified (operator, 2026-11-30); records are append-only, so its own
   status line still reads PROPOSED — the ratification is recorded in
   [`0006-ratify-dr-0004.md`](decision-records/0006-ratify-dr-0004.md).
+  [`0007-lchoke-iref-off-chip.md`](decision-records/0007-lchoke-iref-off-chip.md)
+  records the operator's ruling that `Lchoke` and `Iref` are off-chip.
 
 See the repo README for scope. Agents do not relax a RATIFIED row to make a
 result pass; a spec change needs a new decision record.

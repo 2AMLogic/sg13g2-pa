@@ -3,12 +3,13 @@
 `smoke/` runs DRC and LVS on a PDK reference cell. `pa/` holds the PA layout.
 Both use `klayout-tools==0.9.1` as recorded in `toolchain.json`.
 
-## `pa/`: PA core placement and routing (T1 item 2)
+## `pa/`: PA core placement, routing and bias branch (T1 item 2)
 
 `pa/sg13g2_pa.gds` is **reproducibly generated** by `pa/generate.sh` from the
 committed netlist `design/netlist/sg13g2-pa.spice`, in two steps: `klt gen
 bjt_array` places one PDK `npn13G2` cell per `XQ<n>` device in two rows, then
-`pa/route.py` draws the wiring over that placement. `pa/provenance.json`
+`pa/route.py` draws the wiring over that placement and the bias branch
+(`XQref`, `Rb`, one substrate tap, below the array). `pa/provenance.json`
 records the netlist's sha256, both generator scripts' sha256, the `klt` pin,
 the PDK release, the GDS sha256, and the routing's levels, ports and conductor
 table. Regenerate with `layout/pa/generate.sh` (needs the pinned PDK; `source
@@ -31,8 +32,8 @@ klayout-tools==0.9.1 python`), still a throwaway environment.
 
 `klt gen bjt_array` with two rows and one column per pair of devices: 14 PDK
 `npn13G2` cells on an 8.7 x 9.11 um pitch, cells spanning 58.9 x 16.22 um. The
-routed stream's bounding box is 90.0 x 31.79 um (x -11.55 to 78.45, y -3.0 to
-28.79). Each instance carries its netlist name as a text on 63/0: `XQ1` to
+routed array's bounding box is 90.0 x 31.79 um (x -11.55 to 78.45, y -3.0 to
+28.79); with the bias branch the stream is 90.0 x 48.79 um (y -20.0 to 28.79). Each instance carries its netlist name as a text on 63/0: `XQ1` to
 `XQ7` along the south row and `XQ8` to `XQ14` along the north row, west to
 east. The 14 devices are identical and in parallel, so that assignment is a
 convention for the checks and for #39, not a netlist fact.
@@ -60,6 +61,27 @@ over a cell's contact bars. The parameters are in `pa/provenance.json` under
 `params.routing`; the levels it derived from the cells are under
 `routing.levels_um`.
 
+### Bias branch drawn by `pa/route.py` (issue #344)
+
+Drawn below the array (y -20.0 to -10.3). Coordinates are um.
+
+| Device | What is drawn | Where |
+|---|---|---|
+| `XQref` | a second PDK `npn13G2` cell (the same fixed cell as the array; `Nx` is not honoured, as for `XQ<n>`), named by an `XQref` text on 63/0. Collector post and base strap wired like one array row; a Metal2 jumper 1.36 um wide west of the cell joins collector and base, which is `VREF`; the emitter strap runs east on Metal2 to the GND trunk, which is extended south to meet it | cell lower-left (12.45, -20.0); jumper x 10.34 to 11.70 |
+| `Rb` | an `rppd` poly resistor: the PDK `rppd` cell's own shapes (`sg13g2_pr.gds`, w = 0.5 um) with the body stretched to l = 1.675 um, rotated to run along x. The west end (`Rb.1`, VB) goes up Via1 and Via2 to a Metal3 stub on the VB trunk, which is extended south; the east end (`Rb.2`, VREF) goes by Metal2 to the jumper | end pads at (4.765, -15.0) and (7.0, -15.0) |
+| substrate tap | the PDK `ptap` cell's shapes (one tap, 0.78 um square) under the emitter strap, joined to it by one Via1 | pad centre (35.0, -15.755) |
+| `VREF` pad | Metal3 over the jumper through a Via2 farm, with a label and a pin shape | see the port table |
+
+`Rb`'s length comes from the PDK compact model (`resistors_mod.lib`, `rppd`):
+R = rsh x leff / weff + 2 x rz, with weff = w + 6 nm, rz = 35 Ohm.um / w and
+the typical rsh of 260 Ohm/sq, gives 1.000 kOhm at l = 1.675 um. That is a
+nominal figure from the model's parameters, not an extraction; the model's
+corner rsh (234 to 286 Ohm/sq) moves the sheet part by about -10% to +10%.
+The two cell copies (`RPPD_CELL`, `PTAP_CELL` in `route.py`) are in the script
+because `klt gen --pdk-pcell` cannot load the PDK's PCell library at the
+pinned release (already filed upstream:
+[klayout-tools#4236](https://github.com/2AMLogic/klayout-tools/issues/4236)).
+
 #### Where the ports terminate (pin shapes and labels, no pads)
 
 Coordinates are um in the top cell's frame, `[x0, y0, x1, y1]`. Every name is
@@ -69,12 +91,13 @@ purpose. There are no bond pads.
 
 | Net | Metal3 shape | Label at | Pin | What it reaches |
 |---|---|---|---|---|
-| `RFIN` | `[-11.55, -3.0, -7.05, 1.0]` | `(-9.3, -1.0)` | yes | nothing else: `Cin` is not drawn. The shape sits 2 um west of the VB trunk |
-| `VB` | trunk `[-5.05, -3.0, -0.55, 11.34]` | `(-2.8, -1.0)` | no (internal net) | the 14 bases |
-| `GND` | trunk `[59.45, -3.0, 65.45, 15.075]` | `(62.45, -1.0)` | yes, `[59.45, -3.0, 65.45, 1.0]` | the 14 emitters |
-| `COLL` | trunk `[65.95, 6.265, 71.95, 22.79]` | `(68.95, 20.79)` | no (internal net) | the 14 collectors |
-| `RFOUT` | `[73.95, 18.79, 78.45, 22.79]` | `(76.2, 20.79)` | yes | nothing else: `Cblock` is not drawn. 2 um east of the COLL trunk |
-| `VCC` | `[65.95, 24.79, 71.95, 28.79]` | `(68.95, 26.79)` | yes | nothing else: `Lchoke` and `Iref` are not drawn. 2 um north of the COLL trunk |
+| `RFIN` | `[-11.55, -3.0, -7.05, 1.0]` | `(-9.3, -1.0)` | yes | nothing else: `Cin` is not drawn yet. The shape sits 2 um west of the VB trunk |
+| `VB` | trunk `[-5.05, -15.5, -0.55, 11.34]` | `(-2.8, -1.0)` | no (internal net) | the 14 bases and `Rb`'s west end |
+| `GND` | trunk `[59.45, -17.47, 65.45, 15.075]` | `(62.45, -1.0)` | yes, `[59.45, -3.0, 65.45, 1.0]` | the 14 emitters, `XQref`'s emitter and the substrate tap |
+| `COLL` | trunk `[65.95, 6.265, 71.95, 22.79]` | `(68.95, 20.79)` | yes, `[65.95, 18.79, 71.95, 22.79]` | the 14 collectors; the off-chip `Lchoke` attaches here |
+| `RFOUT` | `[73.95, 18.79, 78.45, 22.79]` | `(76.2, 20.79)` | yes | nothing else: `Cblock` is not drawn yet. 2 um east of the COLL trunk |
+| `VCC` | `[65.95, 24.79, 71.95, 28.79]` | `(68.95, 26.79)` | yes | nothing on chip: `Lchoke` and `Iref` are off-chip. 2 um north of the COLL trunk |
+| `VREF` | `[8.9, -19.5, 13.4, -15.5]` | `(11.15, -17.5)` | yes | `XQref`'s collector and base, and `Rb`'s east end |
 
 ### Checks (local; each needs the pinned PDK)
 
@@ -91,8 +114,8 @@ uvx --from klayout-tools==0.9.1 python layout/pa/route.py --check-rules \
 `generate.sh` runs `route.py --check-rules` on every stream it writes, so
 `--check` covers it too. `check-connectivity.sh` writes a dated, append-only
 report under `reports/` and exits non-zero on any mismatch; its probe step first
-requires one pin shape (30/2) on Metal3 under each of the RFIN, RFOUT, VCC and
-GND labels (COLL and VB stay internal labels). The
+requires one pin shape (30/2) on Metal3 under each of the RFIN, RFOUT, VCC,
+GND, COLL and VREF labels (VB stays an internal label). The
 electromigration record is `python3 -I layout/pa/em.py --provenance
 layout/pa/provenance.json --record <psat-sweep record.json> --netlist
 design/netlist/sg13g2-pa.spice --out layout/reports/em-<date>.json --markdown`;
@@ -100,44 +123,70 @@ it also refuses to overwrite.
 
 ### What this layout is, and is not
 
-- **Routing of the array only.** The 14 placed HBTs are wired to the netlist's
-  connectivity: collectors to `COLL`, bases to `VB`, emitters to `GND`, and
-  the ports `RFIN`, `RFOUT`, `VCC` and `GND` terminate at the labelled Metal3
-  shapes above. The cells are unchanged PDK `npn13G2`; the routing adds metal
-  and vias only, on Metal1 to Metal3.
-- **Not drawn:** the bias device `XQref`, `Rb`, `Cin`, `Cblock` and `Lchoke`.
-  The choke is an inductor and inductor sourcing is deferred (decision record
-  0001, D-1); no inductor model or spiral is built here. Where the choke and
-  match live (on-chip or off-chip) is not decided by this layout. No substrate
-  tap is drawn either, so the HBTs' fourth (substrate) terminal is not
-  connected by this layout.
-- **`RFIN`, `RFOUT` and `VCC` are isolated pin shapes.** In the netlist each
-  connects only through a device that is not drawn (`Cin`, `Cblock`,
-  `Lchoke`/`Iref`), so in the layout nothing joins them. The gaps to the nets
-  they will connect to are left clear for those devices; drawing them, or
-  handling them off-chip, is #39's decision. The netlist is not edited to fit
-  the layout.
+- **Routing of the array and the bias branch.** The 14 placed HBTs are wired
+  to the netlist's connectivity: collectors to `COLL`, bases to `VB`, emitters
+  to `GND`. The bias branch wires `XQref` (collector and base to `VREF`,
+  emitter to `GND`), `Rb` (`VB` to `VREF`) and a substrate tap (`GND`). The
+  ports `RFIN`, `RFOUT`, `VCC`, `GND`, `COLL` and `VREF` terminate at the
+  labelled Metal3 shapes above. The HBT cells are unchanged PDK `npn13G2`;
+  the routing adds metal and vias only, on Metal1 to Metal3. `Rb` and the tap
+  are the PDK cells' shapes (see "Bias branch").
+- **Off-chip (decision record 0007):** `Lchoke` (`VCC` to `COLL`) and `Iref`
+  (`VCC` to `VREF`, 1 mA). They are not drawn; `COLL` and `VREF` are pins so
+  they can attach. The choke is an inductor and inductor sourcing is
+  deferred (decision record 0001, D-1); no inductor model or spiral is built.
+  The record states the LVS reference derivation (delete both cards, append
+  `COLL` and `VREF` to the port list); the netlist is not edited.
+- **Not drawn yet:** `Cin` (`VB` to `RFIN`) and `Cblock` (`RFOUT` to `COLL`),
+  which the operator's ruling puts on-chip. At 100 pF each they are about
+  65,500 um2 of MIM apiece and at least twelve MIMs each against the foundry's
+  5,625 um2 per-MIM limit (decision record 0007), so they are left open on
+  #344. Until they are drawn `RFIN` and `RFOUT` are isolated pin shapes with
+  clear gaps to the nets they will connect to.
+- **One substrate tap is drawn, adequacy is not shown.** The HBTs' fourth
+  (substrate) terminal is tied to `GND` through one `ptap`; no guard ring and
+  no substrate-resistance estimate backs it.
 - **Connectivity: `match`.** `layout/pa/check-connectivity.sh` runs the check
   #330 names: `klt extract` on the curated `sg13g2` deck at `klt` 0.9.1 with a
   point-to-net probe (`--probe`) at every drawn terminal of every `XQ<n>` and
   at every labelled net, and `pa/nets.py` compares the probes' `cluster_id`s
   with the netlist. HBT recognition is not needed: the deck still recognises
   0 devices, and each probe reads the metal under a terminal. Record:
-  `reports/connectivity-klt-0.9.1-20261207-r3.json`. 48 of 48 probes found;
-  `COLL`, `VB` and `GND` each in exactly one cluster holding exactly its 14
-  terminals and its own label; `RFIN`, `RFOUT` and `VCC` each a cluster of
-  their own; no probe of one net in another net's cluster. A `klt components`
-  pass over Metal1/Via1/Metal2/Via2/Metal3 is the cross-check: exactly six
+  `reports/connectivity-klt-0.9.1-20261210-r1.json` (the bias branch added;
+  the earlier `...20261207-r3.json` is superseded and kept). 55 of 55 probes
+  found; `COLL` in exactly one cluster holding its 14 collectors and its
+  label, `VB` its 14 bases, `Rb.1` and its label, `GND` its 14 emitters,
+  `XQref.E`, `TAP.B` and its label, `VREF` `XQref.C`, `XQref.B`, `Rb.2` and
+  its label; `RFIN`, `RFOUT` and `VCC` each a cluster of their own; no probe of one net in another net's cluster. A `klt components`
+  pass over Metal1/Via1/Metal2/Via2/Metal3 is the cross-check: exactly seven
   components, one label each, so no stray island (`dead_metal` is empty). The
   checker was exercised on three altered copies of the stream: with the via
   farms into the north row's collector and emitter straps erased it reports 14
   probes not found (and 8 components); with a 0.2 x 0.4 um Metal2 bridge
   between a base strap and an emitter strap it reports the short (and 5
   components); with a floating 1 x 1 um Metal2 rectangle the probes still
-  match but the component count is 7. `klt extract --probe` answered at 0.9.1,
+  match but the component count is 7 (that run predates the bias branch, whose
+  nets make the baseline 7). Two further altered copies of the routed bias
+  branch were run at the new baseline: with 1.5 um of the `VREF` jumper's
+  Metal2 removed it reports `XQref.C` not found (and 8 components); with a
+  Metal2 bridge from `Rb`'s VREF stub to the emitter strap it reports the
+  `VREF`/`GND` short (and 6 components). `klt extract --probe` answered at 0.9.1,
   so no substitute checker was needed and no tool gap was filed for it.
-- **DRC is `clean`; no LVS result is claimed** (items 3 and 4). `klt drc` on
-  the routed stream at `klt` 0.9.1 is `reports/drc-klt-0.9.1.json`,
+- **DRC is `clean`; no LVS result is claimed** (items 3 and 4). With the
+  bias branch drawn, `klt drc` on the current stream (GDS sha256 `6f50f452...`)
+  at `klt` 0.9.1 is `reports/drc-klt-0.9.1-20261210.json`: `status: clean`, 0
+  violations, 24 rules checked on 10 layers and 38 inapplicable. The new
+  shapes sit on layers the curated deck has few or no rules for: SalBlock
+  (28/0), the resistor marker layers (111/0, 128/0, 52/0) and the pin layers
+  are in the stream "without rules", so the curated deck says nothing about
+  `Rb`'s own geometry; GatPoly (5/0), Activ (1/0), pSD (14/0) and Cont (6/0)
+  are checked. An independent run of the foundry's `ihp-sg13g2.drc`
+  (IHP-Open-PDK v0.3.0, KLayout 0.30.12, `tables=main`, deep mode) on the
+  same GDS returned zero markers (`reports/drc-foundry-ihp-sg13g2-20261210.lyrdb`). `route.py --check-rules` is all zeros. `cont.width.1`
+  (#58) is not waived and is not re-opened here. The paragraph below describes
+  the earlier array-only stream (GDS sha256 `1f34b8e9...`), whose report is
+  `reports/drc-klt-0.9.1.json` and is superseded for the current GDS:
+  `klt drc` on the routed stream at `klt` 0.9.1 is `reports/drc-klt-0.9.1.json`,
   `status: clean`, 0 violations, and `klt drc --check` on it reports `match`
   against the committed GDS, sha256 `1f34b8e9...`.
   The routing brings five rules into play that had nothing to measure on the
@@ -176,6 +225,12 @@ it also refuses to overwrite.
   report is cited as T1 item 3 in `manifests/sg13g2-pa.json`. The item-2
   envelope (`evidence/item2.json`) only checks that the stream reads, has a
   non-empty top cell and a dbu on grid, and binds the GDS by content hash.
+- **Electromigration: the bias branch is not in the table.** The EM record
+  below prices the array's conductors from the provenance at the time it was
+  written and is not regenerated here: `XQref`, `Rb`, the tap and the GND and
+  VB trunk extensions carry the reference current (nominally 1 mA from the
+  off-chip `Iref`) and are not priced. The record binds the earlier provenance
+  and is stale against the current GDS.
 - **Electromigration: recorded against the DRAFT row, and not met at the
   worst-cell current.** `reports/em-20261207-r3.json` comes from `pa/em.py`,
   which prices the conductor table in `pa/provenance.json` against the (P)
