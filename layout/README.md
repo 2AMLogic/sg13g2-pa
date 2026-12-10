@@ -8,8 +8,9 @@ Both use `klayout-tools==0.9.1` as recorded in `toolchain.json`.
 `pa/sg13g2_pa.gds` is **reproducibly generated** by `pa/generate.sh` from the
 committed netlist `design/netlist/sg13g2-pa.spice`, in two steps: `klt gen
 bjt_array` places one PDK `npn13G2` cell per `XQ<n>` device in two rows, then
-`pa/route.py` draws the wiring over that placement and the bias branch
-(`XQref`, `Rb`, one substrate tap, below the array). `pa/provenance.json`
+`pa/route.py` draws the wiring over that placement, the bias branch
+(`XQref`, `Rb`, one substrate tap, below the array) and the two capacitors
+`Cin` and `Cblock` (west and east of the circuit). `pa/provenance.json`
 records the netlist's sha256, both generator scripts' sha256, the `klt` pin,
 the PDK release, the GDS sha256, and the routing's levels, ports and conductor
 table. Regenerate with `layout/pa/generate.sh` (needs the pinned PDK; `source
@@ -33,7 +34,9 @@ klayout-tools==0.9.1 python`), still a throwaway environment.
 `klt gen bjt_array` with two rows and one column per pair of devices: 14 PDK
 `npn13G2` cells on an 8.7 x 9.11 um pitch, cells spanning 58.9 x 16.22 um. The
 routed array's bounding box is 90.0 x 31.79 um (x -11.55 to 78.45, y -3.0 to
-28.79); with the bias branch the stream is 90.0 x 48.79 um (y -20.0 to 28.79). Each instance carries its netlist name as a text on 63/0: `XQ1` to
+28.79); with the bias branch the circuit is 90.0 x 48.79 um (y -20.0 to 28.79), and
+with the two capacitors the stream is 632.2 x 302.2 um (x -286.1 to 346.1, y
+-110.6 to 191.6). Each instance carries its netlist name as a text on 63/0: `XQ1` to
 `XQ7` along the south row and `XQ8` to `XQ14` along the north row, west to
 east. The 14 devices are identical and in parallel, so that assignment is a
 convention for the checks and for #39, not a netlist fact.
@@ -82,6 +85,47 @@ because `klt gen --pdk-pcell` cannot load the PDK's PCell library at the
 pinned release (already filed upstream:
 [klayout-tools#4236](https://github.com/2AMLogic/klayout-tools/issues/4236)).
 
+### Capacitors drawn by `pa/route.py` (issue #344)
+
+`Cin` (`VB` to `RFIN`) and `Cblock` (`RFOUT` to `COLL`) are 100 pF cards in the
+netlist. Each is drawn as **12 MIM tiles, 3 columns x 4 rows**, of one cell
+`sg13g2_pa_cmim_tile` placed as an array at a 75.5 um pitch (tile and gap
+below). Coordinates are um.
+
+| | `Cin` | `Cblock` |
+|---|---|---|
+| array (x0, y0, x1, y1) | -285.5, -110.0, -60.0, 191.0 (west of the circuit) | 120.0, -110.0, 345.5, 191.0 (east of it) |
+| bottom plate, Metal5 | `RFIN` | `RFOUT` |
+| top plate, TopMetal1 | `VB` | `COLL` |
+| bottom plate leaves | Metal5 tab, then Via4, Metal4, Via3, a 4 um Metal3 strip into the `RFIN` pad | the same, into the `RFOUT` pad |
+| top plate leaves | TopMetal1 strap, TopVia1 onto a separate Metal5 island, Via4, Metal4, Via3, a 4 um Metal3 strip at y = 7 into the `VB` trunk | the same at y = 12, into the `COLL` trunk |
+
+A tile is the PDK `cmim` cell's own construction at a larger side: the MIM
+(36/0) 74.5 um square, Metal5 0.60 um outside it (the bottom plate; the 1.00 um
+gap between tiles lets the rims overlap, so the 12 plates are one sheet), a
+TopMetal1 plate 0.345 um inside it, and 3,364 Vmim 0.42 um squares on the cell's
+1.26 um pitch joining the MIM to that plate. The top plates are joined by 6 um
+TopMetal1 straps across the gaps (a mesh, so one strap is not a single point of
+failure). The plates are bottom = pad side, top = internal side so the
+substrate-coupled Metal5 sheet sits on the nets that already face a pad. That
+choice is the layout's; the netlist cards carry no polarity.
+
+Each tile is under the foundry's `Mim_g` limit (5,625 um2): 74.5 um square is
+5,550 um2. The two capacitors are 2 x 66,603 = 133,206 um2 of MIM, under the
+recommended 174,800 um2 per chip (`Mim_gR`; decision record 0007's estimate of
+about 131,000 um2 stands within 2%). **The capacitance is nominal, from the
+PDK compact model's parameters, not extracted:** `cmim_core` in
+`capacitors_mod.lib` is C = CJ x area + CJSW x perimeter with typical
+CJ = 1.5 fF/um2 and CJSW = 40 aF/um, which gives 8.337 pF per tile and
+**100.05 pF per capacitor** at the typical corner (the PDK's own 7 um cell gives the
+74.62 fF decision record 0007 quotes by the same formula). The model's
+`cap_carea` corners (0.9x of CJ at the low corner) move that by the same
+fraction, so the capacitors are not 100 pF at every corner. The routing
+(straps, tabs, Via and Metal stacks) adds resistance and the 12 Metal5 plates
+couple to the substrate; **neither is modelled or extracted**, so no
+simulated figure in this repository includes them: the simulation records
+still use ideal 100 pF capacitors.
+
 #### Where the ports terminate (pin shapes and labels, no pads)
 
 Coordinates are um in the top cell's frame, `[x0, y0, x1, y1]`. Every name is
@@ -91,11 +135,11 @@ purpose. There are no bond pads.
 
 | Net | Metal3 shape | Label at | Pin | What it reaches |
 |---|---|---|---|---|
-| `RFIN` | `[-11.55, -3.0, -7.05, 1.0]` | `(-9.3, -1.0)` | yes | nothing else: `Cin` is not drawn yet. The shape sits 2 um west of the VB trunk |
-| `VB` | trunk `[-5.05, -15.5, -0.55, 11.34]` | `(-2.8, -1.0)` | no (internal net) | the 14 bases and `Rb`'s west end |
+| `RFIN` | `[-11.55, -3.0, -7.05, 1.0]` | `(-9.3, -1.0)` | yes | `Cin`'s bottom plate, by a Metal3 strip from the west. The shape sits 2 um west of the VB trunk |
+| `VB` | trunk `[-5.05, -15.5, -0.55, 11.34]` | `(-2.8, -1.0)` | no (internal net) | the 14 bases, `Rb`'s west end and `Cin`'s top plate (Metal3 strip at y = 7 from the west) |
 | `GND` | trunk `[59.45, -17.47, 65.45, 15.075]` | `(62.45, -1.0)` | yes, `[59.45, -3.0, 65.45, 1.0]` | the 14 emitters, `XQref`'s emitter and the substrate tap |
-| `COLL` | trunk `[65.95, 6.265, 71.95, 22.79]` | `(68.95, 20.79)` | yes, `[65.95, 18.79, 71.95, 22.79]` | the 14 collectors; the off-chip `Lchoke` attaches here |
-| `RFOUT` | `[73.95, 18.79, 78.45, 22.79]` | `(76.2, 20.79)` | yes | nothing else: `Cblock` is not drawn yet. 2 um east of the COLL trunk |
+| `COLL` | trunk `[65.95, 6.265, 71.95, 22.79]` | `(68.95, 20.79)` | yes, `[65.95, 18.79, 71.95, 22.79]` | the 14 collectors and `Cblock`'s top plate (Metal3 strip at y = 12 to the east); the off-chip `Lchoke` attaches here |
+| `RFOUT` | `[73.95, 18.79, 78.45, 22.79]` | `(76.2, 20.79)` | yes | `Cblock`'s bottom plate, by a Metal3 strip to the east. 2 um east of the COLL trunk |
 | `VCC` | `[65.95, 24.79, 71.95, 28.79]` | `(68.95, 26.79)` | yes | nothing on chip: `Lchoke` and `Iref` are off-chip. 2 um north of the COLL trunk |
 | `VREF` | `[8.9, -19.5, 13.4, -15.5]` | `(11.15, -17.5)` | yes | `XQref`'s collector and base, and `Rb`'s east end |
 
@@ -109,13 +153,23 @@ uvx --from "klayout-tools==0.9.1" klt drc --format json --deck sg13g2 \
 layout/pa/check-connectivity.sh
 uvx --from klayout-tools==0.9.1 python layout/pa/route.py --check-rules \
     layout/pa/sg13g2_pa.gds
+klayout -b -r "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/ihp-sg13g2.drc" \
+    -rd input=layout/pa/sg13g2_pa.gds -rd topcell=sg13g2_pa -rd tables=main \
+    -rd threads=2 -rd report=<new>.lyrdb
+klayout -b -r "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2_maximal.drc" \
+    -rd input=layout/pa/sg13g2_pa.gds -rd topcell=sg13g2_pa -rd threads=2 \
+    -rd report=<new>.lyrdb
 ```
 
 `generate.sh` runs `route.py --check-rules` on every stream it writes, so
 `--check` covers it too. `check-connectivity.sh` writes a dated, append-only
 report under `reports/` and exits non-zero on any mismatch; its probe step first
 requires one pin shape (30/2) on Metal3 under each of the RFIN, RFOUT, VCC,
-GND, COLL and VREF labels (VB stays an internal label). The
+GND, COLL and VREF labels (VB stays an internal label). The foundry's main
+runset has no `MIM.a/b/e/f/g` or slit rules (it runs `MIM.c`, `MIM.d` and
+`MIM.gR`); the second `klayout` command above, the foundry's `sg13g2_maximal.drc`,
+does, and flags `MIM.g`, `MIM.h`, `MIM.b` and `MIM.e` on altered copies of the
+stream (checked for this change). The
 electromigration record is `python3 -I layout/pa/em.py --provenance
 layout/pa/provenance.json --record <psat-sweep record.json> --netlist
 design/netlist/sg13g2-pa.spice --out layout/reports/em-<date>.json --markdown`;
@@ -129,38 +183,46 @@ it also refuses to overwrite.
   emitter to `GND`), `Rb` (`VB` to `VREF`) and a substrate tap (`GND`). The
   ports `RFIN`, `RFOUT`, `VCC`, `GND`, `COLL` and `VREF` terminate at the
   labelled Metal3 shapes above. The HBT cells are unchanged PDK `npn13G2`;
-  the routing adds metal and vias only, on Metal1 to Metal3. `Rb` and the tap
-  are the PDK cells' shapes (see "Bias branch").
+  the routing adds metal and vias only, on Metal1 to Metal3 for the array and
+  the bias branch, and on Metal3 to TopMetal1 for the capacitors. `Rb` and
+  the tap are the PDK cells' shapes (see "Bias branch").
+- **On chip, drawn: `Cin` and `Cblock`** (see "Capacitors drawn by
+  `pa/route.py`"), 12 MIM tiles each, nominal 100.05 pF at the typical corner.
 - **Off-chip (decision record 0007):** `Lchoke` (`VCC` to `COLL`) and `Iref`
   (`VCC` to `VREF`, 1 mA). They are not drawn; `COLL` and `VREF` are pins so
   they can attach. The choke is an inductor and inductor sourcing is
   deferred (decision record 0001, D-1); no inductor model or spiral is built.
   The record states the LVS reference derivation (delete both cards, append
   `COLL` and `VREF` to the port list); the netlist is not edited.
-- **Not drawn yet:** `Cin` (`VB` to `RFIN`) and `Cblock` (`RFOUT` to `COLL`),
-  which the operator's ruling puts on-chip. At 100 pF each they are about
-  65,500 um2 of MIM apiece and at least twelve MIMs each against the foundry's
-  5,625 um2 per-MIM limit (decision record 0007), so they are left open on
-  #344. Until they are drawn `RFIN` and `RFOUT` are isolated pin shapes with
-  clear gaps to the nets they will connect to.
 - **One substrate tap is drawn, adequacy is not shown.** The HBTs' fourth
   (substrate) terminal is tied to `GND` through one `ptap`; no guard ring and
   no substrate-resistance estimate backs it.
 - **Connectivity: `match`.** `layout/pa/check-connectivity.sh` runs the check
   #330 names: `klt extract` on the curated `sg13g2` deck at `klt` 0.9.1 with a
-  point-to-net probe (`--probe`) at every drawn terminal of every `XQ<n>` and
-  at every labelled net, and `pa/nets.py` compares the probes' `cluster_id`s
+  point-to-net probe (`--probe`) at every drawn terminal of every `XQ<n>`, on
+  each of the 12 tiles' plates of `Cin` and `Cblock` (Metal5 or TopMetal1, the
+  deck's `metal4` / `metal5` roles) and at every labelled net, and `pa/nets.py`
+  compares the probes' `cluster_id`s
   with the netlist. HBT recognition is not needed: the deck still recognises
   0 devices, and each probe reads the metal under a terminal. Record:
-  `reports/connectivity-klt-0.9.1-20261210-r1.json` (the bias branch added;
-  the earlier `...20261207-r3.json` is superseded and kept). 55 of 55 probes
-  found; `COLL` in exactly one cluster holding its 14 collectors and its
-  label, `VB` its 14 bases, `Rb.1` and its label, `GND` its 14 emitters,
-  `XQref.E`, `TAP.B` and its label, `VREF` `XQref.C`, `XQref.B`, `Rb.2` and
-  its label; `RFIN`, `RFOUT` and `VCC` each a cluster of their own; no probe of one net in another net's cluster. A `klt components`
-  pass over Metal1/Via1/Metal2/Via2/Metal3 is the cross-check: exactly seven
-  components, one label each, so no stray island (`dead_metal` is empty). The
-  checker was exercised on three altered copies of the stream: with the via
+  `reports/connectivity-klt-0.9.1-20261210-r2.json` (the capacitors added; the
+  earlier `...20261210-r1.json` and `...20261207-r3.json` are superseded and
+  kept). 103 of 103 probes found; `COLL` in exactly one cluster holding its 14
+  collectors, `Cblock`'s 12 top-plate probes and its label; `VB` its 14 bases,
+  `Rb.1`, `Cin`'s 12 top-plate probes and its label; `RFIN` `Cin`'s 12
+  bottom-plate probes and its label; `RFOUT` `Cblock`'s 12 bottom-plate probes
+  and its label; `GND` its 14 emitters, `XQref.E`, `TAP.B` and its label;
+  `VREF` `XQref.C`, `XQref.B`, `Rb.2` and its label; `VCC` a cluster of its own;
+  no probe of one net in another net's cluster. A `klt components` pass over
+  Metal1 to TopMetal1 and their vias (Via1 to Via4, TopVia1) is the
+  cross-check: exactly seven components, one label each, so no stray island
+  (`dead_metal` is empty). The checker was exercised on altered copies of the
+  stream. For the capacitors: with the TopMetal1 straps around `Cin`'s corner
+  tile erased (the 12 plates are a mesh, so one strap does not open it) it
+  reports `VB` open across 2 clusters; with every TopVia1 farm erased it
+  reports `COLL` and `VB` open; with a Metal5 bridge from `Cblock`'s bottom
+  tab to its top-plate island it reports the `RFOUT`/`COLL` short. Earlier, on
+  the array and the bias branch: with the via
   farms into the north row's collector and emitter straps erased it reports 14
   probes not found (and 8 components); with a 0.2 x 0.4 um Metal2 bridge
   between a base strap and an emitter strap it reports the short (and 5
@@ -173,14 +235,35 @@ it also refuses to overwrite.
   `VREF`/`GND` short (and 6 components). `klt extract --probe` answered at 0.9.1,
   so no substitute checker was needed and no tool gap was filed for it.
 - **DRC is `clean`; no LVS result is claimed** (items 3 and 4). With the
-  bias branch drawn, `klt drc` on the current stream (GDS sha256 `6f50f452...`)
-  at `klt` 0.9.1 is `reports/drc-klt-0.9.1-20261210.json`: `status: clean`, 0
-  violations, 24 rules checked on 10 layers and 38 inapplicable. The new
-  shapes sit on layers the curated deck has few or no rules for: SalBlock
-  (28/0), the resistor marker layers (111/0, 128/0, 52/0) and the pin layers
-  are in the stream "without rules", so the curated deck says nothing about
-  `Rb`'s own geometry; GatPoly (5/0), Activ (1/0), pSD (14/0) and Cont (6/0)
-  are checked. An independent run of the foundry's `ihp-sg13g2.drc`
+  capacitors drawn, `klt drc` on the current stream (GDS sha256 `83c6fc42...`)
+  at `klt` 0.9.1 is `reports/drc-klt-0.9.1-20261210-r2.json` (and the undated
+  `reports/drc-klt-0.9.1.json` item 3 cites): `status: clean`, 0
+  violations, 42 rules checked on 17 layers and 20 inapplicable. The earlier
+  report for the bias-branch stream (GDS `6f50f452...`),
+  `reports/drc-klt-0.9.1-20261210.json`, is superseded and kept. The capacitors
+  bring Metal4, Metal5, TopMetal1, MIM, Via3, Via4 and TopVia1 rules into
+  play (`metal5.enclosing.mim.1`, `mim.enclosing.topvia1.1`,
+  `topmetal1.space.1`, `topmetal1.width.1` and the via and metal rules for
+  those levels); Vmim (129/0) is "without rules" in the curated deck, so
+  nothing there measures the Vmim farm. The bias branch's earlier note stands:
+  `Rb`'s own geometry is not measured by the curated deck, and `cont.width.1`
+  (#58) is not waived and not re-opened here.
+  The foundry's *main* runset (`ihp-sg13g2.drc`, `tables=main`) on this stream
+  returned zero markers (`reports/drc-foundry-ihp-sg13g2-20261210-r2.lyrdb`),
+  but that runset runs only `MIM.c`, `MIM.d` and `MIM.gR` from the MIM table:
+  it has no `MIM.a`, `MIM.b`, `MIM.e`, `MIM.f`, `MIM.g`, `MIM.h` or the slit rules.
+  The foundry's `sg13g2_maximal.drc` (same PDK and KLayout, deep mode) has them,
+  and on this stream returned zero markers
+  (`reports/drc-foundry-maximal-ihp-sg13g2-20261210.lyrdb`); it flags `MIM.g`
+  and `MIM.h` on a 6,400 um2 MIM without plates, and `MIM.b` and `MIM.e` on a
+  MIM and a TopMetal1 shape 0.3 um from the Cin array (altered copies, checked
+  for this change; the copies are not kept). Antenna rules were not run.
+  `route.py --check-rules` is all zeros, with Via3, Via4, Metal4 and Metal5
+  enclosure and off-grid checks added for this change. What follows is the
+  earlier text for the bias-branch and array-only streams; it keeps the
+  statement of the deck's limits, and "the same GDS" below means that earlier
+  stream.
+  An independent run of the foundry's `ihp-sg13g2.drc`
   (IHP-Open-PDK v0.3.0, KLayout 0.30.12, `tables=main`, deep mode) on the
   same GDS returned zero markers (`reports/drc-foundry-ihp-sg13g2-20261210.lyrdb`). `route.py --check-rules` is all zeros. `cont.width.1`
   (#58) is not waived and is not re-opened here. The paragraph below describes
@@ -229,8 +312,10 @@ it also refuses to overwrite.
   below prices the array's conductors from the provenance at the time it was
   written and is not regenerated here: `XQref`, `Rb`, the tap and the GND and
   VB trunk extensions carry the reference current (nominally 1 mA from the
-  off-chip `Iref`) and are not priced. The record binds the earlier provenance
-  and is stale against the current GDS.
+  off-chip `Iref`) and are not priced; neither are the capacitors' tabs,
+  straps and via stacks, which carry the RF signal current (nothing in this
+  repository estimates it). The record binds the earlier provenance and is
+  stale against the current GDS.
 - **Electromigration: recorded against the DRAFT row, and not met at the
   worst-cell current.** `reports/em-20261207-r3.json` comes from `pa/em.py`,
   which prices the conductor table in `pa/provenance.json` against the (P)

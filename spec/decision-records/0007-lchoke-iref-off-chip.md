@@ -70,3 +70,18 @@ or test fixture and are not drawn in `layout/pa/sg13g2_pa.gds`.
   draws it as an `rppd` poly resistor stretched to 1 kOhm at the typical
   sheet resistance (260 Ohm/sq); which resistor type the design intends is
   unrecorded, and the `rppd` choice is the layout's, open to change.
+
+## Follow-up (2026-12-10, #344): `Cin` and `Cblock` are drawn
+
+Appended; nothing above is edited. The "left open on #344" item is closed in
+the layout, under the standing ruling that both capacitors are on-chip, at the
+card values (100 pF each). No value was changed and no spec row is touched.
+Each capacitor is 12 tiles of a 74.5 um MIM (5,550 um2, under `Mim_g`'s
+5,625 um2), 66,603 um2 each and 133,206 um2 together, against the 174,800 um2
+`Mim_gR` recommendation; the estimate of about 131,000 um2 above was within
+2% of that. The capacitance is nominal from the `cmim_core` parameters
+(100.05 pF each at the typical corner), not extracted, and `layout/README.md`
+("Capacitors drawn by `pa/route.py`") states what is and is not modelled. The
+choice of which plate sits on which net (bottom plate on `RFIN` / `RFOUT`) is
+the layout's. Whether 100 pF values suit the design remains the operator's
+question; they were not shrunk here.

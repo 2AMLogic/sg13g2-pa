@@ -47,12 +47,13 @@ def probes_from(groups):
 def test_expectation_follows_the_drawn_devices_and_the_ports():
     groups = nets.expected_groups(SMALL)
     assert set(groups) == {"COLL", "VB", "GND", "RFIN", "RFOUT", "VCC", "VREF"}
-    assert groups["COLL"] == ["XQ1.C", "XQ2.C", "pin:COLL"]
-    assert set(groups["VB"]) == {"XQ1.B", "XQ2.B", "Rb.1", "pin:VB"}
+    tiles = range(1, nets.CAP_TILES + 1)
+    assert set(groups["COLL"]) == {"XQ1.C", "XQ2.C", "pin:COLL", *(f"Cblock.2#{k}" for k in tiles)}
+    assert set(groups["VB"]) == {"XQ1.B", "XQ2.B", "Rb.1", "pin:VB", *(f"Cin.1#{k}" for k in tiles)}
     assert set(groups["GND"]) == {"XQ1.E", "XQ2.E", "XQref.E", "TAP.B", "pin:GND"}
     assert set(groups["VREF"]) == {"XQref.C", "XQref.B", "Rb.2", "pin:VREF"}
-    assert groups["RFIN"] == ["pin:RFIN"]
-    assert groups["RFOUT"] == ["pin:RFOUT"]
+    assert set(groups["RFIN"]) == {"pin:RFIN", *(f"Cin.2#{k}" for k in tiles)}
+    assert set(groups["RFOUT"]) == {"pin:RFOUT", *(f"Cblock.1#{k}" for k in tiles)}
     assert groups["VCC"] == ["pin:VCC"]
 
 
@@ -60,7 +61,7 @@ def test_undrawn_devices_add_no_probe():
     groups = nets.expected_groups(SMALL)
     names = {n for members in groups.values() for n in members}
     assert not any(n.endswith(".S") for n in names)
-    assert not any(n.startswith(("Cin", "Cblock", "Lchoke", "Iref")) for n in names)
+    assert not any(n.startswith(("Lchoke", "Iref")) for n in names)
 
 
 def test_one_substrate_net_is_required_for_the_single_tap():
@@ -88,7 +89,8 @@ def test_expectation_on_the_committed_netlist():
     assert set(groups) == {"COLL", "VB", "GND", "RFIN", "RFOUT", "VCC", "VREF"}
     for term, net in (("C", "COLL"), ("B", "VB"), ("E", "GND")):
         assert {f"XQ{n}.{term}" for n in range(1, 15)} <= set(groups[net])
-    assert len(groups["COLL"]) == 15 and len(groups["VB"]) == 16 and len(groups["GND"]) == 17
+    assert len(groups["COLL"]) == 15 + 12 and len(groups["VB"]) == 16 + 12 and len(groups["GND"]) == 17
+    assert len(groups["RFIN"]) == len(groups["RFOUT"]) == 1 + 12
     assert set(groups["VREF"]) == {"XQref.C", "XQref.B", "Rb.2", "pin:VREF"}
 
 
@@ -103,7 +105,7 @@ def test_verdict_match():
     assert out["status"] == "match"
     assert out["problems"] == []
     assert out["clusters"]["COLL"] == "COLL"
-    assert out["probe_count"] == out["found_count"] == 19
+    assert out["probe_count"] == out["found_count"] == 19 + 4 * 12
 
 
 def test_verdict_short_between_two_nets():
@@ -193,3 +195,20 @@ def test_check_cli_exit_status(tmp_path, capsys):
     assert nets.main([]) == 2
     assert nets.main(["--expect", str(netlist)]) == 0
     capsys.readouterr()
+
+
+def test_capacitor_plate_open_between_tiles_is_reported():
+    groups = nets.expected_groups(SMALL)
+    probes = probes_from(groups)
+    for p in probes:
+        if p["name"] == "Cin.2#7":  # one tile's bottom plate falls off the RFIN net
+            p["cluster_id"] = "island"
+    verdict = nets.check(probes, groups)
+    assert verdict["status"] == "mismatch"
+    assert any("open: RFIN" in x for x in verdict["problems"])
+
+
+def test_tile_count_matches_the_router():
+    pytest.importorskip("klayout.db")
+    import route
+    assert nets.CAP_TILES == route.CAP_COLS * route.CAP_ROWS

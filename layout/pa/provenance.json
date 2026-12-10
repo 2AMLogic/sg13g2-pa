@@ -1,15 +1,15 @@
 {
   "schema_version": 2,
-  "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). PDK npn13G2 cells placed by klt gen bjt_array and routed by layout/pa/route.py: collectors to COLL, bases to VB, emitters to GND, pin shapes for RFIN, RFOUT, VCC, GND, COLL and VREF; the bias branch XQref (an npn13G2 with collector and base on VREF), Rb (an rppd body stretched to 1 kohm, VB to VREF) and one ptap substrate tap on GND. No Cin, Cblock or Lchoke is drawn. See layout/README.md.",
+  "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). PDK npn13G2 cells placed by klt gen bjt_array and routed by layout/pa/route.py: collectors to COLL, bases to VB, emitters to GND, pin shapes for RFIN, RFOUT, VCC, GND, COLL and VREF; the bias branch XQref (an npn13G2 with collector and base on VREF), Rb (an rppd body stretched to 1 kohm, VB to VREF) and one ptap substrate tap on GND; and Cin (VB to RFIN) and Cblock (RFOUT to COLL), each 12 MIM tiles (Metal5 bottom plate, TopMetal1 top plate) of 74.5 um, 100.05 pF nominal from the cmim model parameters, not extracted. No Lchoke or Iref is drawn (off-chip, decision record 0007). See layout/README.md.",
   "netlist": {
     "path": "design/netlist/sg13g2-pa.spice",
     "content_hash": "sha256:b10bc89410f84bd0051a7009fd1648c1d12a46bda2ffebfc54bd0e6e33f056c6"
   },
   "generator": {
     "script": "layout/pa/generate.sh",
-    "script_content_hash": "sha256:e4823f95804ede1b5320ea74307eb379dc8c09b1f58fe9e0589fcabd6e455f4d",
+    "script_content_hash": "sha256:d90758958cb5f15785923e01e3331a651cde8798be651701eb4def474c6ac06b",
     "routing_script": "layout/pa/route.py",
-    "routing_script_content_hash": "sha256:97d8cbb6930c4ec910459b82ca01a07ce9e261ba84e1b474f8d970550b9979f1",
+    "routing_script_content_hash": "sha256:718f5fa6994b6f8e74815b638a386c8e096b54b00aa79ad5d2535f668ad976ff",
     "note": "A commit id cannot name the commit that contains its own provenance file; the scripts' content hashes are recorded instead."
   },
   "klt": {
@@ -48,7 +48,24 @@
       "tap_x": 35.0,
       "rb_x": 7.0,
       "rb_y": -15.0,
-      "vref_pad_x": 8.9
+      "vref_pad_x": 8.9,
+      "mim_side": 74.5,
+      "mim_gap": 1.0,
+      "mim_m5_enclosure": 0.6,
+      "mim_tm1_inset": 0.345,
+      "mim_vmim_inset": 0.765,
+      "mim_vmim_pitch": 1.26,
+      "cap_y0": -110.0,
+      "cin_x_east": -60.0,
+      "cblock_x_west": 120.0,
+      "cap_tab_width": 4.0,
+      "cap_land_width": 7.0,
+      "cap_land_height": 6.0,
+      "cap_land_offset": 4.0,
+      "cap_topvia_pitch": 0.9,
+      "cap_strap_width": 6.0,
+      "cin_top_y": 7.0,
+      "cblock_top_y": 12.0
     }
   },
   "devices_placed": 14,
@@ -1140,21 +1157,49 @@
         "width_um": 4.0
       }
     ],
+    "capacitors": {
+      "Cin": {
+        "tiles": 12,
+        "tile_side_um": 74.5,
+        "mim_area_um2": 66603.0,
+        "nominal_ff": 100047.5,
+        "array_um": [
+          -285.5,
+          -110.0,
+          -60.0,
+          191.0
+        ],
+        "vmim_per_tile": 3364
+      },
+      "Cblock": {
+        "tiles": 12,
+        "tile_side_um": 74.5,
+        "mim_area_um2": 66603.0,
+        "nominal_ff": 100047.5,
+        "array_um": [
+          120.0,
+          -110.0,
+          345.5,
+          191.0
+        ],
+        "vmim_per_tile": 3364
+      }
+    },
     "bbox_um": [
-      -11.55,
-      -20.0,
-      78.45,
-      28.79
+      -286.1,
+      -110.6,
+      346.1,
+      191.6
     ]
   },
   "gds": {
     "path": "layout/pa/sg13g2_pa.gds",
-    "content_hash": "sha256:6f50f452cdc36a502d13c541a5c6a8e2e84e723ccc94622dd66d45ea4657e487",
+    "content_hash": "sha256:83c6fc423ad7a40d247850d18feeccf3c222891d804f3d8ea2aa3269dffa8b81",
     "bbox_um": [
-      -11.55,
-      -20.0,
-      78.45,
-      28.79
+      -286.1,
+      -110.6,
+      346.1,
+      191.6
     ]
   },
   "generator_notes": [

@@ -10,7 +10,10 @@ Draws, on top of a `klt gen bjt_array` placement, the wiring the netlist
 bases to VB, emitters to GND -- and the labelled pin shapes of the ports
 RFIN, RFOUT, VCC and GND; and the bias branch (issue #344): a second HBT `XQref`
 with collector and base joined (net VREF), the resistor `Rb` (VB to VREF), and a
-substrate tap on GND. It draws no Cin, Cblock or Lchoke.
+substrate tap on GND; and the two capacitors `Cin` (VB to RFIN) and `Cblock`
+(RFOUT to COLL), each a 3 x 4 tiling of MIM capacitors (Metal5 bottom plate,
+TopMetal1 top plate) wired to the existing nets. It draws no Lchoke or Iref
+(off-chip, decision record 0007).
 
 Needs the pinned wheel's klayout.db:
 
@@ -38,8 +41,11 @@ LAYERS = {
     "Cont": (6, 0), "Metal1": (8, 0), "Via1": (19, 0, 190), "Metal2": (10, 0),
     "Via2": (29, 0, 190), "Metal3": (30, 0), "Metal3.text": (30, 25), "Metal3.pin": (30, 2),
     "instance name": (63, 0),
+    "Via3": (49, 0, 190), "Metal4": (50, 0), "Via4": (66, 0, 190), "Metal5": (67, 0),
+    "TopVia1": (125, 0, 420), "TopMetal1": (126, 0), "MIM": (36, 0), "Vmim": (129, 0, 420),
 }
-ROLE = {"Metal1": "metal0", "Metal2": "metal1", "Metal3": "metal2"}
+ROLE = {"Metal1": "metal0", "Metal2": "metal1", "Metal3": "metal2", "Metal4": "metal3",
+        "Metal5": "metal4", "TopMetal1": "metal5"}
 TERMINALS = ("C", "B", "E")
 NET_OF = {"C": "COLL", "B": "VB", "E": "GND"}
 CARRIES = {"COLL": "collector", "GND": "emitter", "VB": "base", "RFIN": "none", "RFOUT": "none", "VCC": "none"}
@@ -47,7 +53,13 @@ CARRIES = {"COLL": "collector", "GND": "emitter", "VB": "base", "RFIN": "none", 
 PORTS = (("RFIN", True), ("RFOUT", True), ("VCC", True), ("GND", True), ("COLL", True), ("VB", False),
          ("VREF", True))
 INSTANCE_NAME = re.compile(r"^XQ([0-9]+|ref)$")
-PROBE_TEXT = re.compile(r"^(Rb\.[12]|TAP\.B)$")
+PROBE_TEXT = re.compile(r"^(Rb\.[12]|TAP\.B|(Cin|Cblock)\.[12]#[0-9]+)$")
+# Capacitor terminal -> (net, plate). Netlist: `Cin VB RFIN`, `Cblock RFOUT COLL`. The bottom plate
+# (Metal5) takes the pad side (RFIN, RFOUT); the top plate (TopMetal1) the internal side (VB, COLL).
+CAP_PLATES = {"Cin.1": ("VB", "TopMetal1"), "Cin.2": ("RFIN", "Metal5"),
+              "Cblock.1": ("RFOUT", "Metal5"), "Cblock.2": ("COLL", "TopMetal1")}
+CAP_COLS, CAP_ROWS = 3, 4
+CAP_TILE_CELL = "sg13g2_pa_cmim_tile"  # MIM tiles per capacitor: 12 x 8.33 pF nominal
 RB_OHMS, RB_RSH, RB_W, RB_RZ_SPEC = 1000.0, 260.0, 0.5, 35.0  # ohm; rppd typ rsh ohm/sq; um; ohm.um
 TEXT_SIZE = 500
 PARAMS_UM = {
@@ -73,7 +85,25 @@ PARAMS_UM = {
     "rb_x": 7.00,
     "rb_y": -15.00,
     "vref_pad_x": 8.90,
+    "mim_side": 74.50,
+    "mim_gap": 1.00,
+    "mim_m5_enclosure": 0.60,
+    "mim_tm1_inset": 0.345,
+    "mim_vmim_inset": 0.765,
+    "mim_vmim_pitch": 1.26,
+    "cap_y0": -110.00,
+    "cin_x_east": -60.00,
+    "cblock_x_west": 120.00,
+    "cap_tab_width": 4.00,
+    "cap_land_width": 7.00,
+    "cap_land_height": 6.00,
+    "cap_land_offset": 4.00,
+    "cap_topvia_pitch": 0.90,
+    "cap_strap_width": 6.00,
+    "cin_top_y": 7.00,
+    "cblock_top_y": 12.00,
 }
+MIM_C_FF_PER_UM2, MIM_C_FF_PER_UM = 1.5, 0.04  # cap_mod cmim_core: CJ = 1.5 fF/um2, CJSW = 40 aF/um
 
 
 def nm(microns):
@@ -214,16 +244,21 @@ def rotated(box, tx, ty):
 
 def placed_devices(layout, top):
     """Every placed HBT: its bbox, its terminal rectangles and their metal."""
-    children = [layout.cell(ci) for ci in top.each_child_cell()]
+    def terminal_texts(cell):
+        found = {}
+        for li in layout.layer_indexes():
+            for s in cell.shapes(li).each():
+                if s.is_text() and s.text_string in TERMINALS:
+                    found[s.text_string] = text_at(s)[1]
+        return found
+
+    # The capacitor tile cell (CAP_TILE_CELL) is a second child; the HBT is the one with C/B/E texts.
+    children = [c for c in (layout.cell(ci) for ci in top.each_child_cell()) if terminal_texts(c)]
     if len(children) != 1:
         raise SystemExit(f"route.py: expected one device cell under {top.name}, found "
                          f"{[c.name for c in children]}")
     cell = children[0]
-    anchors = {}
-    for li in layout.layer_indexes():
-        for s in cell.shapes(li).each():
-            if s.is_text() and s.text_string in TERMINALS:
-                anchors[s.text_string] = text_at(s)[1]
+    anchors = terminal_texts(cell)
     if sorted(anchors) != sorted(TERMINALS):
         raise SystemExit(f"route.py: {cell.name} carries no C/B/E terminal texts")
     devices = []
@@ -312,6 +347,100 @@ def device_conductors(draw, d, n_dev):
         draw.conductor(net, label, "pdk-cell", "Cont", "unpriced", devices=1, count=n_dev,
                        width_um=um(min(near.width(), near.height())),
                        length_um=um(max(near.width(), near.height())))
+
+
+def nominal_cap_ff(side_um):
+    """cmim_core (capacitors_mod.lib, typical): CJ x area + CJSW x perimeter, side in um."""
+    return MIM_C_FF_PER_UM2 * side_um * side_um + MIM_C_FF_PER_UM * 4 * side_um
+
+
+def mim_tile(layout, p):
+    """One MIM tile in its own cell, origin at the MIM's lower-left corner: the MIM (36/0), the
+    Metal5 bottom plate 0.60 um outside it, the TopMetal1 top plate 0.345 um inside it and a Vmim
+    farm joining the MIM to the top plate. Insets and via pitch are the PDK cmim cell's own."""
+    side, enc, ins = nm(p["mim_side"]), nm(p["mim_m5_enclosure"]), nm(p["mim_tm1_inset"])
+    vin, vpitch, vsize = nm(p["mim_vmim_inset"]), nm(p["mim_vmim_pitch"]), LAYERS["Vmim"][2]
+    cell = layout.create_cell(CAP_TILE_CELL)
+
+    def put(layer, x0, y0, x1, y1):
+        cell.shapes(layout.layer(*LAYERS[layer][:2])).insert(db.Box(x0, y0, x1, y1))
+
+    put("MIM", 0, 0, side, side)
+    put("Metal5", -enc, -enc, side + enc, side + enc)
+    put("TopMetal1", ins, ins, side - ins, side - ins)
+    count = (side - 2 * vin - vsize) // vpitch + 1
+    slack = side - 2 * vin - ((count - 1) * vpitch + vsize)
+    start = vin + slack // 2 // GRID * GRID
+    for i in range(count):
+        for j in range(count):
+            put("Vmim", start + i * vpitch, start + j * vpitch, start + i * vpitch + vsize,
+                start + j * vpitch + vsize)
+    return cell, count
+
+
+def via_stack(draw, rect, vias, p):
+    """A farm of each via layer in `vias` over `rect`, each inset by its metal enclosure."""
+    for via in vias:
+        pitch = nm(p["cap_topvia_pitch"]) if via == "TopVia1" else nm(p["via_pitch"])
+        inset = (nm(0.42) if via == "TopVia1" else nm(p["via_enclosure"])) + LAYERS[via][2] // 2
+        x0, y0, x1, y1 = rect
+        draw.farm("-", "cap", "routing", via, grid(x0 + inset, y0 + inset, x1 - inset, y1 - inset, pitch),
+                  0, record=False)
+
+
+def draw_cap(draw, top, tile, p, name, x0, outward, bottom_y, bottom_end, top_y, top_end):
+    """One capacitor: CAP_COLS x CAP_ROWS tiles on a shared Metal5 sheet (the bottom plate) and one
+    TopMetal1 network (the top plate; straps cross the gaps). Both plates leave the array on the
+    side facing the circuit (`outward` is +1 or -1 in x) and drop to Metal3: the bottom plate by a
+    Metal5 tab, the top plate by a TopMetal1 strap onto a separate Metal5 island (TopVia1), then
+    Via4, Metal4 and Via3. Metal3 strips run to `bottom_end` (into the pad, over `bottom_y`, a
+    (y0, y1) pair) and `top_end` (into the trunk, centred on `top_y`)."""
+    side, gap = nm(p["mim_side"]), nm(p["mim_gap"])
+    pitch, ins, strap = side + gap, nm(p["mim_tm1_inset"]), nm(p["cap_strap_width"])
+    land_w, land_h, off = nm(p["cap_land_width"]), nm(p["cap_land_height"]), nm(p["cap_land_offset"])
+    y0 = nm(p["cap_y0"])
+    width, height = CAP_COLS * side + (CAP_COLS - 1) * gap, CAP_ROWS * side + (CAP_ROWS - 1) * gap
+    top.insert(db.CellInstArray(tile.cell_index(), db.Trans(x0, y0), db.Vector(pitch, 0),
+                                db.Vector(0, pitch), CAP_COLS, CAP_ROWS))
+    for r in range(CAP_ROWS):
+        for c in range(CAP_COLS):
+            ox, oy = x0 + c * pitch, y0 + r * pitch
+            for term in (1, 2):
+                draw.text("instance name", f"{name}.{term}#{r * CAP_COLS + c + 1}", ox + side // 2, oy + side // 2)
+            if c + 1 < CAP_COLS:
+                draw.box("TopMetal1", ox + side - ins - nm(1.0), oy + (side - strap) // 2,
+                         ox + pitch + ins + nm(1.0), oy + (side + strap) // 2)
+            if r + 1 < CAP_ROWS:
+                draw.box("TopMetal1", ox + (side - strap) // 2, oy + side - ins - nm(1.0),
+                         ox + (side + strap) // 2, oy + pitch + ins + nm(1.0))
+    edge = x0 + width if outward > 0 else x0  # the MIM edge facing the circuit
+
+    def span(u0, u1, *more):  # x extent of [u0, u1] outward of the edge, joined with the x values in `more`
+        xs = [edge + outward * u0, edge + outward * u1, *more]
+        return min(xs), max(xs)
+
+    by0, by1 = bottom_y
+    lx0, lx1 = span(off, off + land_w)
+    tab0, tab1 = span(-nm(1.0), off + land_w)
+    draw.box("Metal5", tab0, by0, tab1, by1)
+    draw.box("Metal4", lx0, by0, lx1, by1)
+    via_stack(draw, (lx0, by0, lx1, by1), ("Via4", "Via3"), p)
+    s0, s1 = span(off, off + land_w, bottom_end)
+    draw.box("Metal3", s0, by0, s1, by1)
+
+    ty0, ty1 = top_y - land_h // 2, top_y + land_h // 2
+    ux0, ux1 = span(off, off + land_h)
+    strap0, strap1 = span(-nm(5.0), off + land_h)
+    draw.box("TopMetal1", strap0, ty0, strap1, ty1)
+    for layer in ("Metal5", "Metal4", "Metal3"):
+        draw.box(layer, ux0, ty0, ux1, ty1)
+    m0, m1 = span(off, off + land_h, top_end)
+    draw.box("Metal3", m0, top_y - nm(2.0), m1, top_y + nm(2.0))
+    via_stack(draw, (ux0, ty0, ux1, ty1), ("TopVia1", "Via4", "Via3"), p)
+    return {"tiles": CAP_COLS * CAP_ROWS, "tile_side_um": p["mim_side"],
+            "mim_area_um2": round(CAP_COLS * CAP_ROWS * p["mim_side"] ** 2, 2),
+            "nominal_ff": round(CAP_COLS * CAP_ROWS * nominal_cap_ff(p["mim_side"]), 1),
+            "array_um": [um(x0), um(y0), um(x0 + width), um(y0 + height)]}
 
 
 def route(layout, top, devices, names, params_um, cell_name):
@@ -498,6 +627,20 @@ def route(layout, top, devices, names, params_um, cell_name):
         "VCC": (coll_x[0], north + pad_h + p["pad_clearance"], coll_x[1], north + 2 * pad_h + p["pad_clearance"]),
         "VREF": vpad,
     }
+    # ---- Cin (VB to RFIN) and Cblock (RFOUT to COLL): the bottom plate takes the pad net, the top
+    # plate the internal net (CAP_PLATES). Cin sits west of the circuit, Cblock east of it.
+    tile, vmim_count = mim_tile(layout, params_um)
+    cap_width = CAP_COLS * nm(params_um["mim_side"]) + (CAP_COLS - 1) * nm(params_um["mim_gap"])
+    caps = {
+        "Cin": draw_cap(draw, top, tile, params_um, "Cin", p["cin_x_east"] - cap_width, +1,
+                        (pads["RFIN"][1], pads["RFIN"][3]), pads["RFIN"][2] - nm(1.0),
+                        p["cin_top_y"], vb_x[0] + nm(1.0)),
+        "Cblock": draw_cap(draw, top, tile, params_um, "Cblock", p["cblock_x_west"], -1,
+                           (pads["RFOUT"][1], pads["RFOUT"][3]), pads["RFOUT"][0] + nm(1.0),
+                           p["cblock_top_y"], coll_x[1] - nm(1.0)),
+    }
+    for name, cap in caps.items():
+        cap["vmim_per_tile"] = vmim_count * vmim_count
     for name, is_port in PORTS:
         x0p, y0p, x1p, y1p = pads[name]
         if name in ("RFIN", "RFOUT", "VCC"):  # VREF's pad is drawn with its via farm
@@ -523,6 +666,7 @@ def route(layout, top, devices, names, params_um, cell_name):
                    "label_um": [um((pads[name][0] + pads[name][2]) // 2), um((pads[name][1] + pads[name][3]) // 2)]}
                   for name, is_port in PORTS],
         "conductors": draw.conductors,
+        "capacitors": caps,
         "bbox_um": um_box(top.bbox()),
     }
     return routing
@@ -567,7 +711,12 @@ def probes(layout, top):
     # Rb's two Metal1 end pads and the substrate tap's Metal1 pad, named by texts on 63/0.
     nets = {"Rb.1": "VB", "Rb.2": "VREF", "TAP.B": "GND"}
     for string, point in sorted(instance_texts(layout, top), key=lambda t: t[0]):
-        if PROBE_TEXT.match(string):
+        if not PROBE_TEXT.match(string):
+            continue
+        if "#" in string:  # a capacitor tile's plate: Cin.1#<k> ...
+            net, plate = CAP_PLATES[string.split("#")[0]]
+            out.append({"name": string, "net": net, "layer": ROLE[plate], "x": um(point.x), "y": um(point.y)})
+        else:
             out.append({"name": string, "net": nets[string], "layer": ROLE["Metal1"],
                         "x": um(point.x), "y": um(point.y)})
     labels = sorted((text_at(s) for s in top.shapes(layout.layer(*LAYERS["Metal3.text"])).each()
@@ -603,21 +752,23 @@ def check_rules(layout, top):
         # The foundry deck requires overlap strictly greater than run, with no upper bound.
         return a.separation_check(b, limit, min_projection=run + 1).count()
 
-    metal = {n: region(n) for n in ("Metal1", "Metal2", "Metal3")}
+    metal = {n: region(n) for n in ("Metal1", "Metal2", "Metal3", "Metal4", "Metal5")}
     out = {"M1.e": spacing(metal["Metal1"], wide(metal["Metal1"], 300), 220, 1000),
            "M1.f": spacing(metal["Metal1"], wide(metal["Metal1"], 10000), 600, 10000)}
     for name, n in (("Metal2", "M2"), ("Metal3", "M3")):
         out[f"{n}.e"] = spacing(metal[name], wide(metal[name], 390), 240, 1000)
         out[f"{n}.f"] = spacing(metal[name], wide(metal[name], 10000), 600, 10000)
     for via, v, below, lower, upper, over in (("Via1", "V1", "Metal1", 10, "Metal2", "M2"),
-                                              ("Via2", "V2", "Metal2", 5, "Metal3", "M3")):
+                                              ("Via2", "V2", "Metal2", 5, "Metal3", "M3"),
+                                              ("Via3", "V3", "Metal3", 5, "Metal4", "M4"),
+                                              ("Via4", "V4", "Metal4", 5, "Metal5", "M5")):
         vias = region(via, True)
         out[f"{v}.b1"] = vias.space_check(290, euclidian).count()
         out[f"{v}.c"] = (vias.sized(lower) - metal[below]).count()
         out[f"{v}.c1"] = (vias.sized(50) - metal[below]).count()
         out[f"{over}.c"] = (vias.sized(5) - metal[upper]).count()
         out[f"{over}.c1"] = (vias.sized(50) - metal[upper]).count()
-    for name in (*metal, "Via1", "Via2", "Metal3.pin"):
+    for name in (*metal, "Via1", "Via2", "Via3", "Via4", "TopVia1", "TopMetal1", "MIM", "Vmim", "Metal3.pin"):
         shapes = region(name)
         shapes.merged_semantics = False  # Also check vertices hidden by overlapping shapes.
         out[f"{name}.offgrid"] = shapes.grid_check(GRID, GRID).count()
