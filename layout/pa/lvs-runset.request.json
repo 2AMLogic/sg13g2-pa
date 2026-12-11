@@ -1,0 +1,1 @@
+{"engine": "klayout-runset", "layout": {"file": "sg13g2_pa.gds", "top": "sg13g2_pa"}, "reference": {"netlist": "lvs-reference.spice", "top": "sg13g2-pa"}}
