@@ -370,7 +370,7 @@ or a thermal time constant (an `op` solve cannot time-resolve them).
 
 ## Layout
 
-- `pdk.json`, `toolchain.json` - pins and tool floors.
+- `pdk.json`, `toolchain.json` - pinned PDK release and simulation `klt` client release.
 - `env.sh` - resolver and shared runner surface, in the order a runner calls it
   (`sim_require_pdk`, `sim_require_numpy`, `sim_resolve_klt`, `sim_begin_record`,
   `sim_run_one`, `sim_gate_logs`), plus `sim_run_matrix_bench <bench> <matrix.json>`
