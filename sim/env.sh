@@ -66,9 +66,9 @@ sim_require_pdk() {
   # sim/tools/pdk_identity.py, PDK_IDENTITY_MISMATCH /
   # PDK_IDENTITY_UNVERIFIABLE / PDK_MODEL_INPUT_MISSING.
   #
-  # Sets, in the caller: SIM_SCRIPT_NAME, NGSPICE_VERSION, MODELS_LIB and --
-  # with --osdi, for benches that instantiate a MOS/PSP103 device --
-  # MOS_LIB (the LV corner library), OSDI_DIR and OSDI_FILES, each checked.
+  # Sets SIM_SCRIPT_NAME, NGSPICE_VERSION and MODELS_LIB in the caller.
+  # --osdi also checks cornerMOSlv.lib and the two PSP objects its model cards
+  # use (psp103 and psp103_nqs), and includes them in the preflight hashes.
   local want_osdi=0
   SIM_SCRIPT_NAME="${1:?sim_require_pdk: <script-name> is required}"
   shift
@@ -103,8 +103,7 @@ sim_require_pdk() {
   MOS_LIB=""
   if (( want_osdi )); then
     MOS_LIB="${SG13G2_NGSPICE_MODELS}/cornerMOSlv.lib"
-    OSDI_FILES=("${OSDI_DIR}/psp103.osdi" "${OSDI_DIR}/psp103_nqs.osdi" \
-                "${OSDI_DIR}/r3_cmc.osdi" "${OSDI_DIR}/mosvar.osdi")
+    OSDI_FILES=("${OSDI_DIR}/psp103.osdi" "${OSDI_DIR}/psp103_nqs.osdi")
     if [[ ! -f "${MOS_LIB}" ]]; then
       echo "${SIM_SCRIPT_NAME}: PDK_MODEL_MISSING: cornerMOSlv.lib not found at ${MOS_LIB}" >&2
       exit 3
@@ -112,7 +111,7 @@ sim_require_pdk() {
     local f
     for f in "${OSDI_FILES[@]}"; do
       if [[ ! -f "${f}" ]]; then
-        echo "${SIM_SCRIPT_NAME}: OSDI_MISSING: ${f} not found -- run sim/tools/build-osdi.sh (or scripts/setup-env.sh); the MOS devices this bench instantiates will not simulate without it." >&2
+        echo "${SIM_SCRIPT_NAME}: OSDI_MISSING: ${f} not found -- run sim/tools/build-osdi.sh (or scripts/setup-env.sh) for the LV MOS model cards." >&2
         exit 3
       fi
     done

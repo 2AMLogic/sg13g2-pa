@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# build-osdi.sh -- build the SG13G2 OSDI device models this repo's testbenches need.
-#
+# build-osdi.sh -- build and check all four OSDI models in the SG13G2 PDK build list.
+# The smoke inverters require only psp103.osdi and psp103_nqs.osdi.
 # Cold-start invocation:
 #
 #   export PDK_ROOT=/path/to/ihp-open-pdk   # parent dir containing ihp-sg13g2/
@@ -161,9 +161,7 @@ EOF
 }
 
 # --------------------------------------------------------------------------
-# --check: assert every model this repo's testbenches load is present and
-# actually loadable by the ngspice on PATH. Cheap enough to call from a
-# run_*.sh preflight.
+# --check verifies the full PDK build list against the ngspice on PATH.
 # --------------------------------------------------------------------------
 # ngspice-44 is the first release that accepts OSDI >= 0.4.
 NGSPICE_OSDI_MIN_MAJOR=44

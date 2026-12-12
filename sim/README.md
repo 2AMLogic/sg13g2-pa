@@ -14,6 +14,12 @@ scripts/setup-env.sh         # fetch the pinned PDK, build OSDI, verify (~1 min 
 sim/smoke/run_smoke.sh       # toolchain smoke test; writes sim/smoke/records/<timestamp>-<sha>.md
 ```
 
+`run_smoke.sh` checks and hashes two OSDI objects on the submitting host.
+Both inverter requests preload `psp103.osdi` and `psp103_nqs.osdi` so ngspice
+can read every model card in `cornerMOSlv.lib`, including the RF cards.
+The full PDK setup builds and checks all four objects, including `r3_cmc.osdi`
+and `mosvar.osdi`.
+
 `scripts/setup-env.sh --check` verifies an existing install offline. Everything
 lands in `~/.cache/sg13g2-pa` (override: `SG13G2_TOOLS_CACHE`); no host-wide
 tool is installed or changed. `source sim/env.sh` resolves `PDK_ROOT` / `PDK`

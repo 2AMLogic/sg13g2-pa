@@ -1,6 +1,7 @@
-"""Unit tests for the two shared gates in sim/env.sh: `sim_run_one`, the one
-`klt sim` submit path every bench shares, and `sim_gate_logs`, the per-corner
-ngspice-log gate every bench runs after it.
+"""Unit tests for the PDK preflight and shared gates in sim/env.sh.
+
+`sim_run_one` submits each bench through `klt sim`, and `sim_gate_logs`
+checks its per-corner ngspice logs.
 
 No simulator, PDK or network is needed. For `sim_run_one`, `klt` is replaced by
 a stub whose exit code and stderr the test chooses, so what is under test is the
@@ -14,12 +15,15 @@ itself -- from the request's `batch.capacity_wait_s`, or a
 resubmit to exercise here.
 """
 
+import hashlib
 import json
 import os
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 ENV_SH = REPO / "sim" / "env.sh"
@@ -56,9 +60,53 @@ def _parse_failed(proc, allow_exit=False):
 
 
 def _write_stub(path, text):
-    """Write an executable stub script (each harness's fake `klt`)."""
+    """Write an executable stub for the subprocess harness."""
     path.write_text(text)
     path.chmod(0o755)
+
+
+SMOKE_OSDI = ("psp103.osdi", "psp103_nqs.osdi")
+
+
+@pytest.mark.parametrize("missing", [None, *SMOKE_OSDI])
+def test_smoke_osdi_preflight(tmp_path, missing):
+    pin = json.loads((ENV_SH.parent / "pdk.json").read_text())
+    ngspice_dir = tmp_path / pin["variant"] / "libs.tech" / "ngspice"
+    models = ngspice_dir / "models"
+    models.mkdir(parents=True)
+    (models / "cornerHBT.lib").touch()
+    (models / "cornerMOSlv.lib").touch()
+    (tmp_path / ".fetched-version").write_text(pin["release_tag"])
+    osdi = ngspice_dir / "osdi"
+    osdi.mkdir()
+    for name in SMOKE_OSDI:
+        if name != missing:
+            (osdi / name).write_bytes(name.encode())
+
+    _write_stub(tmp_path / "ngspice", "#!/bin/sh\necho ngspice\necho ngspice-47\n")
+    env = dict(
+        os.environ, PDK_ROOT=str(tmp_path), PDK=pin["variant"],
+        PATH=f"{tmp_path}:{os.environ['PATH']}",
+    )
+    proc = _run_env('sim_require_pdk smoke --osdi && echo "$SIM_PDK_PROVENANCE_JSON"', env)
+    if missing:
+        assert proc.returncode == 3, proc.stderr
+        assert f"smoke: OSDI_MISSING: {osdi / missing} not found" in proc.stderr
+    else:
+        assert proc.returncode == 0, proc.stderr
+        inputs = json.loads(proc.stdout)["model_inputs"]
+        hashes = {row["path"]: row["sha256"] for row in inputs if row["path"].endswith(".osdi")}
+        assert hashes == {
+            str(osdi / name): hashlib.sha256(name.encode()).hexdigest() for name in SMOKE_OSDI
+        }
+
+
+@pytest.mark.parametrize("bench", ["inverter_dc", "inverter_tran"])
+def test_smoke_inverter_osdi_preload(bench):
+    request = json.loads((ENV_SH.parent / "smoke" / f"{bench}.request.json").read_text())
+    assert request["options"]["osdi_preload"] == [
+        f"$PDK_ROOT/ihp-sg13g2/libs.tech/ngspice/osdi/{name}" for name in SMOKE_OSDI
+    ]
 
 
 STUB = """#!/usr/bin/env bash
