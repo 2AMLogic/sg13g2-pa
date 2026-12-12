@@ -5,6 +5,29 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-12
+
+- **PR #357**: fix(layout): record klt.components from executed args
+- **PR #355**: refactor(sim): trim unread fields from toolchain.json and pdk.json
+- **Issue #356** (closed): Record the component check from the arguments it runs
+- **Issue #104** (closed): Trim sim/toolchain.json and sim/pdk.json to the keys tooling reads: unread fact-sheet fields restate pins held elsewhere and have gone stale
+
+### 2026-12-11
+
+- **PR #352**: feat(layout): add the DR 0007 LVS reference and the item-4 run record
+
+### 2026-12-10
+
+- **PR #353**: fix(sim): pin the batch simulation client to klt 0.10.0
+- **PR #350**: docs: correct README Layout bullet to the drawn and off-chip device split
+- **PR #348**: feat(layout): draw Cin and Cblock as 12-tile MIM arrays (Part of #344)
+- **PR #347**: refactor: scripts read the klt pin from layout/toolchain.json
+- **PR #346**: feat(layout): draw XQref, Rb and a substrate tap; record Lchoke/Iref off-chip (Part of #344)
+- **Issue #349** (closed): README.md's Layout bullet misstates the drawn devices: XQref, Rb, the substrate tie, Cin and Cblock are all drawn now
+- **Issue #345** (closed): Single-source the layout klt pin: three scripts hand-copy KLT_PIN that layout/toolchain.json already holds
+- **Issue #344** (closed): Complete the PA layout: draw XQref, Rb, Cin, Cblock and substrate tap; declare Lchoke and Iref off-chip (ruling on #39)
+- **Issue #330** (closed): Route the PA layout: wire the 14-HBT placement so LVS can close item 4
+
 ### 2026-12-08
 
 - **PR #342**: chore(loom): resync installed Loom to v0.20.112
