@@ -57,20 +57,24 @@ mapfile -t probe_args < "$tmp/probe_args.txt"
 klt extract --format json "${probe_args[@]}" --top "$TOP" --deck "$DECK" \
     --pdk "$PDK" --pdk-root "$PDK_ROOT" -o "$tmp/extracted.spice" \
     "$GDS" > "$tmp/extract.json" 2> "$tmp/extract.stderr"
-klt components --format json --top "$TOP" \
-    --conductors '[{"name":"Metal1","layer":[8,0]},{"name":"Metal2","layer":[10,0]},{"name":"Metal3","layer":[30,0]},{"name":"Metal4","layer":[50,0]},{"name":"Metal5","layer":[67,0]},{"name":"TopMetal1","layer":[126,0]}]' \
-    --vias '[{"name":"Via1","layer":[19,0],"between":["Metal1","Metal2"]},{"name":"Via2","layer":[29,0],"between":["Metal2","Metal3"]},{"name":"Via3","layer":[49,0],"between":["Metal3","Metal4"]},{"name":"Via4","layer":[66,0],"between":["Metal4","Metal5"]},{"name":"TopVia1","layer":[125,0],"between":["Metal5","TopMetal1"]}]' \
-    --label-layers '[{"name":"Metal3.text","layer":[30,25],"conductor":"Metal3"}]' \
-    "$GDS" > "$tmp/components.json"
+component_args=(
+    components --format json --top "$TOP"
+    --conductors '[{"name":"Metal1","layer":[8,0]},{"name":"Metal2","layer":[10,0]},{"name":"Metal3","layer":[30,0]},{"name":"Metal4","layer":[50,0]},{"name":"Metal5","layer":[67,0]},{"name":"TopMetal1","layer":[126,0]}]'
+    --vias '[{"name":"Via1","layer":[19,0],"between":["Metal1","Metal2"]},{"name":"Via2","layer":[29,0],"between":["Metal2","Metal3"]},{"name":"Via3","layer":[49,0],"between":["Metal3","Metal4"]},{"name":"Via4","layer":[66,0],"between":["Metal4","Metal5"]},{"name":"TopVia1","layer":[125,0],"between":["Metal5","TopMetal1"]}]'
+    --label-layers '[{"name":"Metal3.text","layer":[30,25],"conductor":"Metal3"}]'
+    "$GDS"
+)
+klt "${component_args[@]}" > "$tmp/components.json"
 
 python3 -I layout/pa/nets.py --expect "$NETLIST" > "$tmp/expect.json"
 python3 -I layout/pa/nets.py --check "$tmp/extract.json" "$NETLIST" > "$tmp/verdict.json" || true
 
 summary="$(python3 -I - "$tmp/expect.json" "$tmp/verdict.json" "$tmp/components.json" "$tmp/extract.json" \
-    "$tmp/extract.stderr" "$tmp/status" "$REPORT" "$GDS" "$KLT_PIN" "$DECK" "$PDK" "$TOP" <<'PY'
-import datetime, hashlib, json, sys
+    "$tmp/extract.stderr" "$tmp/status" "$REPORT" "$GDS" "$KLT_PIN" "$DECK" "$PDK" "$TOP" \
+    "${component_args[@]}" <<'PY'
+import datetime, hashlib, json, shlex, sys
 (expect_p, verdict_p, components_p, extract_p, stderr_p, status_p, report_p,
- gds, pin, deck, pdk, top) = sys.argv[1:]
+ gds, pin, deck, pdk, top, *component_args) = sys.argv[1:]
 expect = json.load(open(expect_p))
 verdict = json.load(open(verdict_p))
 components = json.load(open(components_p))
@@ -90,9 +94,7 @@ rec = {
                    f"--probe=name=<XQ<n>.<C|B|E>|pin:<net>>,layer=<role>,x=<um>,y=<um> (one per probe "
                    f"from `layout/pa/route.py --probes {gds}`) --top {top} --deck {deck} "
                    f"--pdk {pdk} --pdk-root \"$PDK_ROOT\" -o <tmp>/extracted.spice {gds}",
-        "components": "klt components --top sg13g2_pa over Metal1 (8/0), Via1 (19/0), Metal2 (10/0), "
-                      "Via2 (29/0), Metal3 (30/0), Via3 (49/0), Metal4 (50/0), Via4 (66/0), Metal5 (67/0), "
-                      "TopVia1 (125/0) and TopMetal1 (126/0), labels on Metal3.text (30/25)",
+        "components": shlex.join(["uvx", "--from", f"klayout-tools=={pin}", "klt", *component_args]),
     },
     "deck": extract["provenance"]["deck"],
     "device_recognition": {
