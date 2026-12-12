@@ -61,7 +61,7 @@ sha256_of() {
 }
 
 # --- 1. host tools --------------------------------------------------------
-command -v ngspice >/dev/null 2>&1 || die 3 NGSPICE_NOT_FOUND "ngspice is not on PATH (this script does not install host tools; see sim/toolchain.json for the floor)."
+command -v ngspice >/dev/null 2>&1 || die 3 NGSPICE_NOT_FOUND "ngspice is not on PATH (this script does not install host tools; see sim/tools/build-osdi.sh for the OSDI minimum)."
 command -v python3 >/dev/null 2>&1 || die 3 PYTHON_NOT_FOUND "python3 is not on PATH."
 if (( ! CHECK_ONLY )); then
   command -v curl >/dev/null 2>&1 || die 3 CURL_NOT_FOUND "curl is not on PATH."
