@@ -48,10 +48,35 @@ def sidecar_path(artifact, report_path, *, require_run_dir=False):
     return report_path.parent / run_dir / sidecar.relative_to(root)
 
 
-def load_complex_vectors(artifact, report_path, *, require_run_dir=False):
-    """-> (freq_hz ndarray, {name: complex ndarray}) from the sidecar ``artifact`` names."""
+def _checked_samples(values, name, shape=None):
+    if not isinstance(values, list) or any(type(v) not in (int, float) for v in values):
+        raise ValueError(f"{name} must be a one-dimensional array of numbers")
+    samples = np.array(values, dtype=float)
+    if shape is not None and samples.shape != shape:
+        raise ValueError(f"{name} has {samples.size} samples; expected {shape[0]}")
+    if not np.all(np.isfinite(samples)):
+        raise ValueError(f"{name} contains non-finite samples")
+    return samples
+
+
+def load_complex_vectors(
+    artifact, report_path, *, require_run_dir=False, validate_samples=False
+):
+    """Read (frequency array, named complex arrays) from the archived sidecar.
+
+    Evidence callers can require finite numeric samples and reject component
+    lengths that would otherwise broadcast when combining real and imaginary data.
+    """
     with sidecar_path(artifact, report_path, require_run_dir=require_run_dir).open() as fh:
         side = json.load(fh)
+    if validate_samples:
+        freq = _checked_samples(side["frequency_hz"], "frequency_hz")
+        data = {
+            name: _checked_samples(v["real"], f"{name}.real", freq.shape)
+            + 1j * _checked_samples(v["imag"], f"{name}.imag", freq.shape)
+            for name, v in side["data"].items()
+        }
+        return freq, data
     freq = np.array(side["frequency_hz"], dtype=float)
     data = {name: np.array(v["real"], dtype=float) + 1j * np.array(v["imag"], dtype=float)
             for name, v in side["data"].items()}

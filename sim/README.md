@@ -120,6 +120,29 @@ four batch requests and two local control probes. See
 [`attest/item9.json`](../attest/item9.json) and the
 [re-attestation procedure](../manifests/README.md).
 
+### Offline AC band extrema table (`ac-band-extrema.md`)
+
+`sim/lib/ac_band_extrema.py` maps the archived `ac-gain` and `ac-stability`
+reports (`20261124-112319-1e34f506` and `20261124-112453-1e34f506`) onto
+`sim/pvt-matrix.json` over the 2400–2483.5 MHz ISM interval without running
+ngspice or installing the PDK. It preserves model, DUT, revision (including the
+stability archive's dirty-working-tree qualification) and flags missing or
+ambiguous corners and invalid vectors as gaps. Complete coverage requires both
+band edges, the center, and at least 11 distinct in-band points. Incomplete
+sweeps retain their sampled minimum. Clean-checkout Python replay
+(needs only Python 3 + NumPy, the same setup as the unit tests):
+
+```sh
+python3 -I sim/lib/ac_band_extrema.py --check   # verify sim/ac-band-extrema.md against raw vectors
+python3 -I sim/lib/ac_band_extrema.py           # print regenerated Markdown to stdout
+python3 -m pytest -q sim/lib/test_ac_band_extrema.py
+```
+
+The committed table ([`sim/ac-band-extrema.md`](ac-band-extrema.md)) is
+provisional (Supply row DRAFT, ideal passives, quiescent operating point) and
+lists the remaining T1 item 8 gaps; `manifests/sg13g2-pa.json` stays un-cited
+until final characterization.
+
 ### The off-chip output match (`run_psat_sweep.sh --match`)
 
 The default psat deck drives a **bare 50 ohm** from `RFOUT`, so nothing transforms the
