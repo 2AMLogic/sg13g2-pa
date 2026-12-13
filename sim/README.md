@@ -126,8 +126,10 @@ four batch requests and two local control probes. See
 reports (`20261124-112319-1e34f506` and `20261124-112453-1e34f506`) onto
 `sim/pvt-matrix.json` over the 2400–2483.5 MHz ISM interval without running
 ngspice or installing the PDK. It preserves model, DUT, revision (including the
-stability archive's dirty-working-tree qualification), missing-edge coverage,
-and explicit gaps for missing or failed inputs. Clean-checkout Python replay
+stability archive's dirty-working-tree qualification) and flags missing or
+ambiguous corners and invalid vectors as gaps. Complete coverage requires both
+band edges, the center, and at least 11 distinct in-band points. Incomplete
+sweeps retain their sampled minimum. Clean-checkout Python replay
 (needs only Python 3 + NumPy, the same setup as the unit tests):
 
 ```sh

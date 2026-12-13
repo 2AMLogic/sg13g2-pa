@@ -9,6 +9,7 @@ python3 -I sim/lib/ac_band_extrema.py --check    # verify committed sim/ac-band-
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -35,7 +36,8 @@ DEFAULT_OUT_REL = "sim/ac-band-extrema.md"
 
 BAND_LO_HZ = gdb.BAND_LO_HZ
 BAND_HI_HZ = gdb.BAND_HI_HZ
-EDGE_TOL_HZ = 1.0
+SAMPLE_TOL_HZ = 1.0
+MIN_BAND_POINTS = 11  # Ratified Band row in spec/target-spec.md.
 
 _COMMIT_BULLET_RE = re.compile(r"^-\s+Commit:\s+`([^`]+)`(.*)$", re.MULTILINE)
 _DUT_HEADER_RE = re.compile(
@@ -47,6 +49,7 @@ _RUN_ID_REV_RE = re.compile(r"^\d{8}-\d{6}-([0-9a-fA-F]+)")
 GAP_LABELS = {
     "missing_report": "missing report",
     "absent_cell": "absent cell",
+    "conflicting_cell": "conflicting cell",
     "failed_cell": "failed cell",
     "unavailable_vector": "unavailable vector",
     "no_in_band_samples": "no in-band samples",
@@ -67,6 +70,43 @@ def _cell_key(cell):
         round(float(cell["temperature_c"]), 6),
         round(float(cell["vcc"]), 6),
     )
+
+
+def _report_cell(corner):
+    """Check attribution before using the shared cell reader's defaults."""
+    process = corner.get("process")
+    supply = corner.get("supply_v")
+    if (
+        not isinstance(process, str)
+        or not process.strip()
+        or type(corner.get("temperature_c")) not in (int, float)
+        or not isinstance(supply, dict)
+        or type(supply.get("vcc")) not in (int, float)
+    ):
+        raise ValueError("missing or invalid process, temperature_c or supply_v.vcc")
+    cell = cell_of(corner)
+    if not all(math.isfinite(cell[k]) for k in ("temperature_c", "vcc")):
+        raise ValueError("non-finite temperature_c or supply_v.vcc")
+    cid = corner.get("corner_id")
+    if cid is not None:
+        expected = gdb.klt_corner_id(process, supply, cell["temperature_c"])
+        if cid != expected:
+            raise ValueError(f"corner ID conflicts with coordinates for `{expected}`")
+    return cell
+
+
+def _metric_sweep(kind, artifact, report_path):
+    freq, data = load_complex_vectors(artifact, report_path, validate_samples=True)
+    if not freq.size:
+        raise ValueError("zero frequency samples")
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        s = sp.s_from_nodes(data)
+        if not all(np.all(np.isfinite(values)) for values in s.values()):
+            raise ValueError("non-finite S-parameters")
+        metric = sp.db20(s["s21"]) if kind == "gain" else sp.stability(s)["mu"]
+    if not np.all(np.isfinite(metric)):
+        raise ValueError("non-finite metric samples")
+    return freq, metric
 
 
 def _fmt_mhz(freq_hz):
@@ -186,6 +226,7 @@ def _gap_entry(
         "bracket_hi_hz": None,
         "has_lo_edge": None,
         "has_hi_edge": None,
+        "has_center": None,
         "missing_edges_hz": [],
         "coverage_status": None,
     }
@@ -277,6 +318,7 @@ def analyze_bench(
             "worst_cell": None,
             "full_sweep_worst_cell": None,
             "undeclared_corners": [],
+            "unresolved_corners": [],
         }
 
     try:
@@ -312,6 +354,7 @@ def analyze_bench(
             "worst_cell": None,
             "full_sweep_worst_cell": None,
             "undeclared_corners": [],
+            "unresolved_corners": [],
         }
 
     env = rep.get("environment") or {}
@@ -353,13 +396,24 @@ def analyze_bench(
     declared_keys = {_cell_key(c) for c in matrix_cells}
     corners_by_key = {}
     undeclared = []
-    for corner in rep.get("corners") or []:
-        c_cell = cell_of(corner)
+    unresolved = []
+    for row, corner in enumerate(rep.get("corners") or [], start=1):
+        label = f"row {row}"
+        if not isinstance(corner, dict):
+            unresolved.append(f"{label} has no corner fields")
+            continue
+        if corner.get("corner_id") is not None:
+            label += f" (`{corner['corner_id']}`)"
+        try:
+            c_cell = _report_cell(corner)
+        except (ValueError, TypeError, OverflowError) as exc:
+            unresolved.append(f"{label}: {exc}")
+            continue
         k = _cell_key(c_cell)
         if k not in declared_keys:
             undeclared.append(corner.get("corner_id") or cell_md(c_cell))
             continue
-        corners_by_key.setdefault(k, []).append(corner)
+        corners_by_key.setdefault(k, []).append((label, corner))
 
     entries = []
     for cell in matrix_cells:
@@ -370,7 +424,17 @@ def analyze_bench(
                 _gap_entry(cell, "absent_cell", "declared PVT cell absent from report")
             )
             continue
-        corner = matched[0]
+        if len(matched) > 1:
+            labels = ", ".join(label for label, _ in matched)
+            entries.append(
+                _gap_entry(
+                    cell,
+                    "conflicting_cell",
+                    f"multiple report rows claim this PVT cell: {labels}",
+                )
+            )
+            continue
+        _, corner = matched[0]
         cid = corner.get("corner_id")
         c_status = corner.get("status")
         if c_status != "pass":
@@ -384,8 +448,11 @@ def analyze_bench(
             )
             continue
 
-        artifact = (corner.get("artifacts") or {}).get("complex_vectors")
-        if not artifact:
+        artifacts = corner.get("artifacts")
+        artifact = (
+            artifacts.get("complex_vectors") if isinstance(artifacts, dict) else None
+        )
+        if not isinstance(artifact, str) or not artifact:
             entries.append(
                 _gap_entry(
                     cell,
@@ -411,26 +478,21 @@ def analyze_bench(
             continue
 
         try:
-            freq, data = load_complex_vectors(artifact, rp)
-            s = sp.s_from_nodes(data)
-        except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
+            freq, full_arr = _metric_sweep(kind, artifact, rp)
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+            OverflowError,
+        ) as exc:
+            reason = exc.strerror if isinstance(exc, OSError) else str(exc)
             entries.append(
                 _gap_entry(
                     cell,
                     "unavailable_vector",
-                    f"vector unreadable ({type(exc).__name__}): {vec_rel}",
-                    corner_id=cid,
-                    vector_path=vec_rel,
-                )
-            )
-            continue
-
-        if freq.size == 0:
-            entries.append(
-                _gap_entry(
-                    cell,
-                    "unavailable_vector",
-                    f"vector has zero frequency samples: {vec_rel}",
+                    f"vector unusable ({type(exc).__name__}): {reason}",
                     corner_id=cid,
                     vector_path=vec_rel,
                 )
@@ -440,25 +502,28 @@ def analyze_bench(
         sweep_min_hz = float(np.min(freq))
         sweep_max_hz = float(np.max(freq))
         sweep_brackets = bool(
-            sweep_min_hz <= band_lo_hz + EDGE_TOL_HZ
-            and sweep_max_hz >= band_hi_hz - EDGE_TOL_HZ
+            sweep_min_hz <= band_lo_hz + SAMPLE_TOL_HZ
+            and sweep_max_hz >= band_hi_hz - SAMPLE_TOL_HZ
         )
-        below = freq[freq < band_lo_hz - EDGE_TOL_HZ]
-        above = freq[freq > band_hi_hz + EDGE_TOL_HZ]
+        below = freq[freq < band_lo_hz - SAMPLE_TOL_HZ]
+        above = freq[freq > band_hi_hz + SAMPLE_TOL_HZ]
         bracket_lo_hz = float(np.max(below)) if below.size else None
         bracket_hi_hz = float(np.min(above)) if above.size else None
-        has_lo = bool(np.any(np.isclose(freq, band_lo_hz, rtol=1e-9, atol=EDGE_TOL_HZ)))
-        has_hi = bool(np.any(np.isclose(freq, band_hi_hz, rtol=1e-9, atol=EDGE_TOL_HZ)))
+        center_hz = (band_lo_hz + band_hi_hz) / 2
+        has_lo = bool(np.any(np.abs(freq - band_lo_hz) <= SAMPLE_TOL_HZ))
+        has_hi = bool(np.any(np.abs(freq - band_hi_hz) <= SAMPLE_TOL_HZ))
+        has_center = bool(np.any(np.abs(freq - center_hz) <= SAMPLE_TOL_HZ))
         missing_edges = []
         if not has_lo:
             missing_edges.append(float(band_lo_hz))
         if not has_hi:
             missing_edges.append(float(band_hi_hz))
 
-        in_band_mask = (freq >= band_lo_hz - EDGE_TOL_HZ) & (
-            freq <= band_hi_hz + EDGE_TOL_HZ
+        in_band_mask = (freq >= band_lo_hz - SAMPLE_TOL_HZ) & (
+            freq <= band_hi_hz + SAMPLE_TOL_HZ
         )
-        in_band_count = int(np.sum(in_band_mask))
+        ib_freq = freq[in_band_mask]
+        in_band_count = np.unique(ib_freq).size
 
         if in_band_count == 0:
             entries.append(
@@ -479,6 +544,7 @@ def analyze_bench(
                         "bracket_hi_hz": bracket_hi_hz,
                         "has_lo_edge": False,
                         "has_hi_edge": False,
+                        "has_center": False,
                         "missing_edges_hz": [float(band_lo_hz), float(band_hi_hz)],
                         "coverage_status": "no_in_band_samples",
                     },
@@ -486,30 +552,21 @@ def analyze_bench(
             )
             continue
 
-        ib_freq = freq[in_band_mask]
+        metric_arr = full_arr[in_band_mask]
+        idx = int(np.argmin(metric_arr))
+        full_idx = int(np.argmin(full_arr))
+        val = float(metric_arr[idx])
+        full_val = float(full_arr[full_idx])
+        full_freq = float(freq[full_idx])
         if kind == "gain":
-            full_arr = sp.db20(s["s21"])
-            metric_arr = full_arr[in_band_mask]
-            idx = int(np.argmin(metric_arr))
-            full_idx = int(np.argmin(full_arr))
-            val = float(metric_arr[idx])
-            full_val = float(full_arr[full_idx])
-            full_freq = float(freq[full_idx])
             prov_rung = rung(val > sr.GAIN_TARGET_DB, val > sr.GAIN_FALLBACK_DB)
         else:
-            st = sp.stability(s)
-            full_arr = st["mu"]
-            metric_arr = full_arr[in_band_mask]
-            idx = int(np.argmin(metric_arr))
-            full_idx = int(np.argmin(full_arr))
-            val = float(metric_arr[idx])
-            full_val = float(full_arr[full_idx])
-            full_freq = float(freq[full_idx])
             prov_rung = rung(val > sr.MU_MIN, val > sr.MU_MIN)
 
-        cov_status = (
-            "complete_edges" if (has_lo and has_hi) else "incomplete_in_band_coverage"
-        )
+        complete = has_lo and has_hi and has_center and in_band_count >= MIN_BAND_POINTS
+        # A sample can establish a miss even if the rest of the band is undersampled.
+        if not complete and prov_rung != "missed":
+            prov_rung = None
         entries.append(
             {
                 "cell": dict(cell),
@@ -533,8 +590,11 @@ def analyze_bench(
                 "bracket_hi_hz": bracket_hi_hz,
                 "has_lo_edge": has_lo,
                 "has_hi_edge": has_hi,
+                "has_center": has_center,
                 "missing_edges_hz": missing_edges,
-                "coverage_status": cov_status,
+                "coverage_status": "complete"
+                if complete
+                else "incomplete_in_band_coverage",
             }
         )
 
@@ -563,6 +623,7 @@ def analyze_bench(
         "worst_cell": worst,
         "full_sweep_worst_cell": full_worst,
         "undeclared_corners": undeclared,
+        "unresolved_corners": unresolved,
     }
 
 
@@ -632,17 +693,30 @@ def _gap_label(gap_kind):
     return GAP_LABELS.get(gap_kind, gap_kind.replace("_", " "))
 
 
-def _coverage_cell_text(entry):
+def _coverage_gaps(entries, bench):
+    details = []
+    missing_edges = sorted({f for entry in entries for f in entry["missing_edges_hz"]})
+    if missing_edges:
+        details.append("missing edges " + ", ".join(_fmt_mhz(f) for f in missing_edges))
+    if any(not entry["has_center"] for entry in entries):
+        center_hz = (bench["band_lo_hz"] + bench["band_hi_hz"]) / 2
+        details.append(f"missing center ({_fmt_mhz(center_hz)})")
+    if any(entry["in_band_count"] < MIN_BAND_POINTS for entry in entries):
+        details.append(f"fewer than {MIN_BAND_POINTS} distinct in-band points")
+    return "; ".join(details)
+
+
+def _coverage_cell_text(entry, bench):
     if entry["status"] == "gap":
         return f"GAP ({_gap_label(entry['gap_kind'])}): {entry['gap_reason']}"
-    if entry["coverage_status"] == "complete_edges":
-        return f"complete ({entry['in_band_count']} in-band pts; both edges sampled)"
-    missing_str = ", ".join(_fmt_mhz(f) for f in entry["missing_edges_hz"])
+    if entry["coverage_status"] == "complete":
+        return f"complete ({entry['in_band_count']} in-band points; both edges and center sampled)"
+    count = entry["in_band_count"]
+    gaps = _coverage_gaps([entry], bench)
     bracket_note = "; full sweep brackets band" if entry["sweep_brackets_band"] else ""
     return (
         f"sampled minimum; incomplete in-band coverage "
-        f"({entry['in_band_count']} in-band pt{'s' if entry['in_band_count'] != 1 else ''}; "
-        f"missing edges: {missing_str}{bracket_note})"
+        f"({count} in-band {'point' if count == 1 else 'points'}; {gaps}{bracket_note})"
     )
 
 
@@ -733,16 +807,14 @@ def _render_bench_table(w, bench):
         metric_col = "min in-band S21 (dB)"
         thresh_note = (
             f"Provisional rungs against RATIFIED Power gain thresholds "
-            f"(Target > {sr.GAIN_TARGET_DB:g} dB / Fallback > {sr.GAIN_FALLBACK_DB:g} dB); "
-            "provisional because Supply row is DRAFT and passives are ideal."
+            f"(Target > {sr.GAIN_TARGET_DB:g} dB / Fallback > {sr.GAIN_FALLBACK_DB:g} dB)."
         )
     else:
         heading = f"## In-band stability extrema (`ac-stability`, {band_str})"
         metric_col = "min in-band mu (dimensionless)"
         thresh_note = (
             f"Provisional rung against RATIFIED Stability small-signal threshold "
-            f"(mu > {sr.MU_MIN:g}, dimensionless; Fallback is same); provisional because "
-            "Supply row is DRAFT, passives are ideal, and in-band sampling is incomplete."
+            f"(mu > {sr.MU_MIN:g}, dimensionless; Fallback is same)."
         )
 
     w(heading)
@@ -779,9 +851,8 @@ def _render_bench_table(w, bench):
     incomplete = [
         e for e in usable if e["coverage_status"] == "incomplete_in_band_coverage"
     ]
-    if usable and incomplete:
-        missing_union = sorted({f for e in incomplete for f in e["missing_edges_hz"]})
-        missing_txt = ", ".join(_fmt_mhz(f) for f in missing_union)
+    if incomplete:
+        gaps = _coverage_gaps(incomplete, bench)
         bracket_extra = ""
         br_lo = {
             e["bracket_lo_hz"] for e in incomplete if e["bracket_lo_hz"] is not None
@@ -795,24 +866,24 @@ def _render_bench_table(w, bench):
                 f"{_fmt_mhz(next(iter(br_lo)))} and {_fmt_mhz(next(iter(br_hi)))}"
             )
         w(
-            f"**Band-edge coverage check:** {len(incomplete)} of {len(usable)} usable cells have "
+            f"**In-band coverage check:** {len(incomplete)} of {len(usable)} usable cells have "
             f"**sampled minimum; incomplete in-band coverage** "
-            f"(missing band edges: {missing_txt}{bracket_extra})."
+            f"({gaps}{bracket_extra})."
         )
         w("")
     elif usable:
         sample_counts = sorted({e["in_band_count"] for e in usable})
         counts_txt = "/".join(str(c) for c in sample_counts)
         w(
-            f"**Band-edge coverage check:** all {len(usable)} usable cells sample both band edges "
+            f"**In-band coverage check:** all {len(usable)} usable cells sample both band edges "
             f"({_fmt_mhz(bench['band_lo_hz'])} and {_fmt_mhz(bench['band_hi_hz'])}) "
-            f"with {counts_txt} in-band points."
+            f"and the center with {counts_txt} distinct in-band points."
         )
         w("")
 
     w(
         f"| Corner | {metric_col} | Worst sampled frequency | Provisional rung | "
-        "Band-edge coverage / gap status | Revision and model/DUT provenance | Originating vector |"
+        "In-band coverage / gap status | Revision and model/DUT provenance | Originating vector |"
     )
     w("|---|---|---|---|---|---|---|")
     rev_txt = _rev_tag(prov)
@@ -820,12 +891,16 @@ def _render_bench_table(w, bench):
         if entry["status"] == "usable":
             m_txt = _fmt_metric(bench["kind"], entry["value"])
             f_txt = _fmt_mhz(entry["freq_hz"])
-            r_txt = f"provisional: `{entry['provisional_rung']}`"
+            r_txt = (
+                f"provisional: `{entry['provisional_rung']}`"
+                if entry["provisional_rung"]
+                else "—"
+            )
         else:
             m_txt = "—"
             f_txt = "—"
             r_txt = "—"
-        cov_txt = _coverage_cell_text(entry)
+        cov_txt = _coverage_cell_text(entry, bench)
         prov_txt = f"{rev_txt}; {_model_dut_short(prov, entry['cell'])}"
         vec_txt = f"`{entry['vector_path']}`" if entry["vector_path"] else "—"
         w(
@@ -833,7 +908,10 @@ def _render_bench_table(w, bench):
             f"{cov_txt} | {prov_txt} | {vec_txt} |"
         )
     w("")
-    w(thresh_note)
+    w(
+        f"{thresh_note} With incomplete coverage, a sampled minimum can establish a miss. "
+        "Target and fallback rungs require complete coverage."
+    )
     w("")
 
     worst = bench["worst_cell"]
@@ -841,7 +919,7 @@ def _render_bench_table(w, bench):
         qual = []
         if bench["gap_count"] > 0:
             qual.append(f"incomplete matrix: {bench['gap_count']} gap(s) excluded")
-        if worst["coverage_status"] == "incomplete_in_band_coverage":
+        if incomplete:
             qual.append("sampled minimum; incomplete in-band coverage")
         if prov.get("dirty") is True:
             qual.append("working tree dirty")
@@ -909,7 +987,9 @@ def render_markdown(evidence):
     w(
         f"- RF evaluation interval: **{band_str}** "
         f"(from `sim/lib/gen_dut_benches.py`: `BAND_LO_HZ`, `BAND_HI_HZ`; center "
-        f"`{_fmt_mhz(gdb.F0_HZ)}`)"
+        f"`{_fmt_mhz((evidence['band_lo_hz'] + evidence['band_hi_hz']) / 2)}`). "
+        f"Complete coverage requires both edges, the center and at least {MIN_BAND_POINTS} "
+        "distinct in-band samples under the ratified Band row."
     )
     w("")
     _render_bench_provenance(w, gain)
@@ -943,14 +1023,15 @@ def render_markdown(evidence):
             and e["coverage_status"] == "incomplete_in_band_coverage"
         ]
         if incomplete:
-            missing_union = sorted(
-                {f for e in incomplete for f in e["missing_edges_hz"]}
-            )
-            missing_txt = ", ".join(_fmt_mhz(f) for f in missing_union)
+            gaps = _coverage_gaps(incomplete, bench)
             gap_lines.append(
                 f"- `{bench['bench_name']}`: **{len(incomplete)}/{bench['declared_count']} cells "
-                f"have incomplete in-band frequency coverage** (missing band edges: {missing_txt}; "
+                f"have incomplete in-band frequency coverage** ({gaps}; "
                 "reported figures are sampled minima only)."
+            )
+        for row in bench["unresolved_corners"]:
+            gap_lines.append(
+                f"- `{bench['bench_name']}` **unresolved report corner** in {row}."
             )
         if bench["undeclared_corners"]:
             gap_lines.append(
@@ -989,7 +1070,7 @@ def render_markdown(evidence):
             c_txt = "/".join(str(c) for c in counts)
             stab_notes.append(
                 f"{len(stab_inc)}/{stab['declared_count']} cells have incomplete in-band "
-                f"sampling ({c_txt} sample(s) inside {band_str}, missing band edge(s))"
+                f"sampling ({c_txt} sample(s) inside {band_str}; {_coverage_gaps(stab_inc, stab)})"
             )
         if stab["provenance"].get("dirty") is True:
             stab_notes.append(

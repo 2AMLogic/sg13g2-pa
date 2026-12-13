@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = Path(HERE).resolve().parents[1]
@@ -239,15 +240,18 @@ def test_archived_extrema_match_raw_vectors_for_all_27_cells():
                 assert entry["has_lo_edge"] is True
                 assert entry["has_hi_edge"] is True
                 assert entry["missing_edges_hz"] == []
-                assert entry["coverage_status"] == "complete_edges"
+                assert entry["coverage_status"] == "complete"
+                assert entry["has_center"] is True
             else:
                 vals = sp.stability(s)["mu"][in_band]
                 assert entry["in_band_count"] == 1
                 assert entry["has_lo_edge"] is False
                 assert entry["has_hi_edge"] is False
                 assert entry["missing_edges_hz"] == [gdb.BAND_LO_HZ, gdb.BAND_HI_HZ]
+                assert entry["has_center"] is False
                 assert entry["sweep_brackets_band"] is True
                 assert entry["coverage_status"] == "incomplete_in_band_coverage"
+                assert entry["provisional_rung"] == "missed"
             idx = int(np.argmin(vals))
             assert math.isclose(
                 entry["value"], float(vals[idx]), rel_tol=1e-12, abs_tol=1e-12
@@ -299,9 +303,10 @@ def test_committed_markdown_matches_fresh_replay_and_includes_required_sections(
 
 def test_interior_minimum_is_detected_for_both_gain_and_stability(tmp_path):
     matrix_path = _write_matrix(tmp_path / "sim" / "pvt-matrix.json")
-    freqs = [2.4e9, 2.42e9, 2.44175e9, 2.46e9, 2.4835e9]
+    freqs = np.linspace(gdb.BAND_LO_HZ, gdb.BAND_HI_HZ, 11).tolist()
 
-    gain_s21 = [10 ** (db / 20) for db in (18.0, 17.0, 14.5, 16.5, 17.5)]
+    gain_s21 = [10 ** (18 / 20)] * len(freqs)
+    gain_s21[5] = 10 ** (14.5 / 20)
     gain_s11 = [0.2] * len(freqs)
     gain_rep, _, _ = _make_synthetic_bench(
         tmp_path,
@@ -321,8 +326,9 @@ def test_interior_minimum_is_detected_for_both_gain_and_stability(tmp_path):
         revision="11111111",
     )
 
-    stab_s11 = [0.3, 0.4, 0.8, 0.4, 0.3]
-    stab_s22 = [0.3, 0.4, 0.8, 0.4, 0.3]
+    stab_s11 = [0.3] * len(freqs)
+    stab_s11[5] = 0.8
+    stab_s22 = list(stab_s11)
     stab_s12 = [0.05] * len(freqs)
     stab_s21 = [2.0] * len(freqs)
     stab_rep, _, _ = _make_synthetic_bench(
@@ -353,7 +359,7 @@ def test_interior_minimum_is_detected_for_both_gain_and_stability(tmp_path):
     )
     gcell = ev["benches"]["gain"]["cells"][0]
     assert gcell["status"] == "usable"
-    assert gcell["coverage_status"] == "complete_edges"
+    assert gcell["coverage_status"] == "complete"
     assert gcell["missing_edges_hz"] == []
     assert math.isclose(gcell["value"], 14.5, abs_tol=1e-9)
     assert math.isclose(gcell["freq_hz"], 2.44175e9, abs_tol=1.0)
@@ -361,7 +367,7 @@ def test_interior_minimum_is_detected_for_both_gain_and_stability(tmp_path):
 
     scell = ev["benches"]["stability"]["cells"][0]
     assert scell["status"] == "usable"
-    assert scell["coverage_status"] == "complete_edges"
+    assert scell["coverage_status"] == "complete"
     assert math.isclose(scell["freq_hz"], 2.44175e9, abs_tol=1.0)
     md = abe.render_markdown(ev)
     assert "2441.75 MHz" in md
@@ -679,6 +685,142 @@ def test_substituted_input_changes_output_and_fails_check_against_original(tmp_p
     md_b = abe.render_markdown(ev_b)
     assert "11.25 dB" in md_b
     assert "bbbbbbbb" in md_b
+
+
+@pytest.fixture(params=["gain", "stability"])
+def two_corner_sweep(tmp_path, request):
+    kind = request.param
+    freqs = np.linspace(gdb.BAND_LO_HZ, gdb.BAND_HI_HZ, 11).tolist()
+    corners = [
+        {
+            "process": "hbt_typ",
+            "temperature_c": temp,
+            "vcc": vcc,
+            "freqs_hz": freqs,
+            "s11": [0.2] * len(freqs),
+            "s21": [s21] * len(freqs),
+        }
+        for temp, vcc, s21 in [(-40, 0.72, 10.0), (27, 0.8, 8.0)]
+    ]
+    report, _, _ = _make_synthetic_bench(
+        tmp_path, f"ac-{kind}", f"ac_{kind}", "20261213-000000-11111111", corners
+    )
+    cells = [
+        {key: corner[key] for key in ("process", "temperature_c", "vcc")}
+        for corner in corners
+    ]
+    return kind, report, cells
+
+
+@pytest.mark.parametrize("mutation", ["missing", "conflicting_id", "duplicate"])
+def test_ambiguous_report_rows_leave_nominal_evidence_intact(
+    two_corner_sweep, mutation
+):
+    kind, report, cells = two_corner_sweep
+    baseline = abe.analyze_bench(kind, cells, report)
+    doc = json.loads(report.read_text())
+    affected = doc["corners"][0]
+    if mutation == "missing":
+        del affected["temperature_c"]
+        del affected["supply_v"]
+    elif mutation == "conflicting_id":
+        affected["temperature_c"] = 27
+        affected["supply_v"] = {"vcc": 0.8}
+    else:
+        doc["corners"].append(dict(affected))
+    report.write_text(json.dumps(doc))
+
+    matrix_path = _write_matrix(
+        report.parent / "pvt-matrix.json", temps=(-40, 27), vccs=(0.72, 0.8)
+    )
+    evidence = abe.build_evidence(matrix_path=matrix_path, **{f"{kind}_report": report})
+    bench = evidence["benches"][kind]
+    # The crossed matrix includes two more cells absent from this report.
+    gap, _, _, nominal = bench["cells"]
+    assert nominal == baseline["cells"][1]
+    assert gap["status"] == "gap" and gap["value"] is None
+    if mutation == "duplicate":
+        assert gap["gap_kind"] == "conflicting_cell"
+        assert affected["corner_id"] in gap["gap_reason"]
+    else:
+        assert gap["gap_kind"] == "absent_cell"
+        assert affected["corner_id"] in bench["unresolved_corners"][0]
+        assert "**unresolved report corner**" in abe.render_markdown(evidence)
+
+
+@pytest.mark.parametrize(
+    "mutation", ["short_axis", "null_sample", "broadcast", "zero_source", "nested_axis"]
+)
+def test_broken_vectors_are_isolated_to_their_cell(two_corner_sweep, mutation):
+    kind, report, cells = two_corner_sweep
+    corner = json.loads(report.read_text())["corners"][0]
+    path = cv.sidecar_path(corner["artifacts"]["complex_vectors"], report)
+    side = json.loads(path.read_text())
+    if mutation == "short_axis":
+        side["frequency_hz"].pop()
+    elif mutation == "null_sample":
+        side["data"]["v(out1)"]["real"][5] = None
+    elif mutation == "broadcast":
+        side["data"]["v(out1)"]["imag"] = [0]
+    elif mutation == "zero_source":
+        side["data"]["v(s1)"]["real"][5] = 0
+    else:
+        side["frequency_hz"] = [side["frequency_hz"]]
+    path.write_text(json.dumps(side))
+
+    bench = abe.analyze_bench(kind, cells, report)
+    gap, valid = bench["cells"]
+    assert gap["gap_kind"] == "unavailable_vector"
+    assert gap["value"] is gap["freq_hz"] is gap["provisional_rung"] is None
+    assert gap["full_sweep_value"] is gap["full_sweep_freq_hz"] is None
+    assert gap["vector_path"].endswith("c0/complex_vectors.json")
+    assert valid["status"] == "usable"
+    assert bench["worst_cell"] == valid
+    assert bench["full_sweep_worst_cell"] == valid
+
+
+@pytest.mark.parametrize(
+    "mutation", ["remove_center", "remove_other", "replace_center", "duplicate_sample"]
+)
+def test_complete_coverage_requires_center_and_11_distinct_points(
+    two_corner_sweep, mutation
+):
+    kind, report, cells = two_corner_sweep
+    corner = json.loads(report.read_text())["corners"][0]
+    path = cv.sidecar_path(corner["artifacts"]["complex_vectors"], report)
+    side = json.loads(path.read_text())
+    if mutation == "replace_center":
+        side["frequency_hz"][5] += 1000
+    elif mutation == "duplicate_sample":
+        side["frequency_hz"][1] = side["frequency_hz"][2]
+    else:
+        idx = 5 if mutation == "remove_center" else 1
+        side["frequency_hz"].pop(idx)
+        for node in side["data"].values():
+            node["real"].pop(idx)
+            node["imag"].pop(idx)
+        side["points"] -= 1
+    path.write_text(json.dumps(side))
+
+    bench = abe.analyze_bench(kind, cells, report)
+    sampled, complete = bench["cells"]
+    assert sampled["status"] == "usable"
+    assert sampled["has_lo_edge"] and sampled["has_hi_edge"]
+    assert sampled["has_center"] is (mutation in ("remove_other", "duplicate_sample"))
+    assert sampled["in_band_count"] == (11 if mutation == "replace_center" else 10)
+    assert sampled["value"] == pytest.approx(
+        20.0 if kind == "gain" else (1 - 0.2**2) / (0.2 - 0.2**3)
+    )
+    assert sampled["coverage_status"] == "incomplete_in_band_coverage"
+    assert sampled["provisional_rung"] is None
+    assert complete["coverage_status"] == "complete"
+    assert complete["provisional_rung"] == "met"
+
+    lines = []
+    abe._render_bench_table(lines.append, bench)
+    markdown = "\n".join(lines)
+    assert ("missing center (2441.75 MHz)" in markdown) is (not sampled["has_center"])
+    assert ("fewer than 11 distinct" in markdown) is (sampled["in_band_count"] < 11)
 
 
 def test_cli_runs_isolated_with_python_dash_I():
