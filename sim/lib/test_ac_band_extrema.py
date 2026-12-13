@@ -712,6 +712,47 @@ def two_corner_sweep(tmp_path, request):
     return kind, report, cells
 
 
+@pytest.mark.parametrize("archived_hash", ["missing", "mismatched"])
+def test_substituted_checkout_deck_cannot_identify_the_measured_dut(
+    tmp_path, two_corner_sweep, archived_hash
+):
+    kind, report, _ = two_corner_sweep
+    matrix = _write_matrix(tmp_path / "sim" / "pvt-matrix.json")
+    inputs = {"repo_root": tmp_path, "matrix_path": matrix, f"{kind}_report": report}
+    original = abe.build_evidence(**inputs)["benches"][kind]
+    assert original["provenance"]["bench_netlist_verified"]
+    assert original["usable_count"] == 1
+
+    doc = json.loads(report.read_text())
+    if archived_hash == "missing":
+        del doc["environment"]["netlist_sha256"]
+        report.write_text(json.dumps(doc))
+    (tmp_path / doc["netlist"]["path"]).write_text(
+        "* DUT: design/unrelated.spice, sha256 badcafe\n.subckt unrelated in out\n.ends\n"
+    )
+
+    evidence = abe.build_evidence(**inputs)
+    bench = evidence["benches"][kind]
+    assert bench["cells"] == original["cells"]
+    prov = bench["provenance"]
+    assert prov["bench_netlist_verified"] is False
+    assert prov["dut_netlist_path"] is None
+    assert prov["dut_netlist_sha256"] is None
+    assert prov["dut_subckt"] is None
+    markdown = abe.render_markdown(evidence)
+    assert "unrelated" not in markdown
+    provenance_line = next(
+        line for line in markdown.splitlines() if doc["netlist"]["path"] in line
+    )
+    assert "DUT unverified" in provenance_line
+    measured_row = next(
+        line
+        for line in markdown.splitlines()
+        if bench["cells"][0]["vector_path"] in line
+    )
+    assert "DUT unverified" in measured_row
+
+
 @pytest.mark.parametrize("mutation", ["missing", "conflicting_id", "duplicate"])
 def test_ambiguous_report_rows_leave_nominal_evidence_intact(
     two_corner_sweep, mutation

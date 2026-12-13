@@ -119,10 +119,6 @@ def _fmt_metric(kind, value):
     return f"{value:.4f} (dimensionless)"
 
 
-def _sha256_file(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
 def load_pvt_matrix(matrix_path):
     doc = json.loads(Path(matrix_path).read_text(encoding="utf-8"))
     processes = doc["process"]
@@ -184,15 +180,15 @@ def _read_pdk_provenance(pdk_path):
 
 
 def _inspect_dut_deck(repo_root, bench_netlist_path, recorded_sha256):
-    if not bench_netlist_path:
+    if not bench_netlist_path or not recorded_sha256:
         return False, None, None, None
     deck_file = Path(repo_root) / bench_netlist_path
     if not deck_file.is_file():
         return False, None, None, None
-    actual_sha = _sha256_file(deck_file)
-    if recorded_sha256 and actual_sha != recorded_sha256:
+    deck_bytes = deck_file.read_bytes()
+    if hashlib.sha256(deck_bytes).hexdigest() != recorded_sha256:
         return False, None, None, None
-    text = deck_file.read_text(encoding="utf-8")
+    text = deck_bytes.decode("utf-8")
     dut_match = _DUT_HEADER_RE.search(text)
     subckt_match = _SUBCKT_RE.search(text)
     dut_path = dut_match.group(1) if dut_match else None
@@ -721,9 +717,9 @@ def _coverage_cell_text(entry, bench):
 
 
 def _model_dut_short(prov, cell):
-    dut = prov.get("dut_subckt") or prov.get("bench_netlist_path") or "unknown DUT"
+    dut = f"`{prov['dut_subckt']}`" if prov.get("dut_subckt") else "DUT unverified"
     pdk = prov.get("pdk_release") or "unknown PDK"
-    return f"`{dut}` / `cornerHBT.lib:{cell['process']}` ({pdk})"
+    return f"{dut} / `cornerHBT.lib:{cell['process']}` ({pdk})"
 
 
 def _sim_md_link(rel_path):
@@ -770,7 +766,7 @@ def _render_bench_provenance(w, bench):
         else:
             w(
                 f"- Bench and DUT identity: `{prov['bench_netlist_path']}` "
-                f"(sha256 `{nl_sha}`, netlist identity `{nl_id}`; checkout deck unverified or absent)"
+                f"(sha256 `{nl_sha}`, netlist identity `{nl_id}`). DUT unverified."
             )
     pdk_parts = [
         f"variant `{prov.get('pdk_variant') or 'unknown'}`",
