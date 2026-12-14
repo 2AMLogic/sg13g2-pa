@@ -5,6 +5,12 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-13
+
+- **PR #360**: feat(sim): add offline AC band extrema table and replay tests
+- **PR #354**: chore(loom): resync installed Loom to v0.20.125
+- **Issue #359** (closed): T1 item 8 — trace gain and stability extrema across the RF band
+
 ### 2026-12-12
 
 - **PR #357**: fix(layout): record klt.components from executed args
