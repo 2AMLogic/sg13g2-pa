@@ -3,11 +3,11 @@
 Chronological record of merged PRs and closed issues, maintained by the Guide
 triage role. Newest first.
 
-## Entries
-
 ## Archives
 
 - [2026-10](work_log/WORK_LOG_2026-10.md)
+
+## Entries
 
 ### 2026-12-17
 
@@ -16,9 +16,6 @@ triage role. Newest first.
 ### 2026-12-16
 
 - **PR #363**: chore(loom): resync installed Loom to v0.20.144
-
-### 2026-12-14
-
 - **PR #361**: chore(loom): resync installed Loom to v0.20.136
 
 ### 2026-12-13
