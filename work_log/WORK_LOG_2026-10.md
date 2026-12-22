@@ -2,6 +2,14 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-21
+
+- **PR #17**: Bump Repo Skills 0.24.3 -> 0.24.7
+
+### 2026-10-20
+
+- **PR #6**: ci: add T1 block manifest, vendored checklist and signoff record check
+- **Issue #3** (closed): Add the T1 signoff scaffolding: block manifest, vendored checklist and CI (item 10)
 ### 2026-10-18
 
 - **PR #14**: feat(layout): pin klt 0.7.0 and add DRC/LVS smoke on sg13g2_inv_1

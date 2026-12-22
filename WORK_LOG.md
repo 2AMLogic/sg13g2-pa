@@ -9,6 +9,10 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #367**: chore(loom): resync installed Loom to v0.20.164
+
 ### 2026-12-17
 
 - **PR #364**: Bump Repo Skills 0.26.1 -> 0.29.20
@@ -348,11 +352,3 @@ triage role. Newest first.
 - **Issue #21** (closed): sim: npn13G2 single-device load-line study (DC I-V, fT vs Ic, ideal-load swing vs BVCEO) as evidence for the DRAFT supply / flavour rows
 - **Issue #20** (closed): sim: large-signal transient extraction library (Pout, PDC, PAE, harmonics, P1dB) with the spec's known-answer check
 
-### 2026-10-21
-
-- **PR #17**: Bump Repo Skills 0.24.3 -> 0.24.7
-
-### 2026-10-20
-
-- **PR #6**: ci: add T1 block manifest, vendored checklist and signoff record check
-- **Issue #3** (closed): Add the T1 signoff scaffolding: block manifest, vendored checklist and CI (item 10)
