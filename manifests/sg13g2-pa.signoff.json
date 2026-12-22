@@ -252,6 +252,7 @@
           "path": "ihp-sg13g2/libs.tech/klayout/tech/lvs/sg13g2.lvs",
           "reviewed_by": "klayout-tools#4309: fetched at the commit and hashed; digest reviewed in that PR"
         },
+        "runset_rehash_status": "unverifiable",
         "deck_drift": {
           "state": "unverifiable",
           "cited_deck_content_hash": "sha256:e01bcb1ec5858e8069bade8f7fd7ec28c1026fc2fd0590e8f611d3398a5bbbd7",
