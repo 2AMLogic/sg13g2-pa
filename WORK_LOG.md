@@ -11,6 +11,8 @@ triage role. Newest first.
 
 ### 2026-12-22
 
+- **PR #370**: feat(layout): draw every DR 0003 unit cell and match LVS on the PDK runset
+- **Issue #39** (closed): T1 item 4 (LVS clean): klt lvs of the PA against its schematic netlist, every npn13G2 recognised
 - **PR #369**: chore(loom): resync installed Loom to v0.20.165
 - **PR #367**: chore(loom): resync installed Loom to v0.20.164
 
