@@ -79,7 +79,12 @@ def capacity_ma(conductor):
 
 
 def assess(conductor, i_dc_ma, i_pk_ma):
-    """One conductor with its capacity, its current and its flags."""
+    """One conductor with its capacity, its current and its flags.
+
+    `i_dc_ma`/`i_pk_ma` are the current of one unit cell; a conductor's
+    `devices_served` counts the unit cells it serves (route.py draws `Nx` of
+    them per netlist device), so a device's current is `Nx` times a unit's.
+    """
     row = dict(conductor)
     row["capacity_ma"] = capacity_ma(conductor)
     assessed = conductor["carries"] in ASSESSED_CURRENTS and row["capacity_ma"] is not None
@@ -134,26 +139,36 @@ def report(conductors, record, netlist_text):
     n_devices = len(doc["devices"])
     if not n_devices:
         raise ValueError("no drawn XQ<n> npn13G2 device in the netlist")
+    units = {d["nx"] for d in doc["devices"].values()}
+    if len(units) != 1:
+        raise ValueError(f"the drawn HBTs mix Nx values {sorted(units)}; one unit current serves all")
+    units = units.pop()
     i_ref_a = sum(amps(c["value"]) for name, c in doc["cards"].items() if name[0] in "Ii")
     cur = currents(record, n_devices, i_ref_a)
+
+    def assess_at(cell):
+        """Every conductor against one cell's current per unit cell."""
+        return [assess(c, cell["ic_dc_ma"] / units, cell["ic_pk_ma"] / units) for c in conductors]
+
     worst = cur["worst_cell"]
-    rows = [assess(c, worst["ic_dc_ma"], worst["ic_pk_ma"]) for c in conductors]
+    rows = assess_at(worst)
     flagged = [f"{r['net']} {r['segment']}" for r in rows if r["flagged_dc"] or r["flagged_pk"]]
     in_window = cur["worst_in_window"]
     flagged_in_window = None
     if in_window and in_window["ic_dc_ma"] is not None:
-        flagged_in_window = [f"{r['net']} {r['segment']}" for r in
-                             (assess(c, in_window["ic_dc_ma"], in_window["ic_pk_ma"]) for c in conductors)
+        flagged_in_window = [f"{r['net']} {r['segment']}" for r in assess_at(in_window)
                              if r["flagged_dc"] or r["flagged_pk"]]
     return {"schema_version": SCHEMA_VERSION,
             "kind": "layout-em-record",
             "spec_row": {"file": SPEC_FILE, "row": SPEC_ROW, "status": "DRAFT",
                          "limit_source": LIMITS_SOURCE,
                          "reading": ("reported against the worst PVT cell's per-device collector "
-                                     "current, DC and peak; the row's DC-vs-RMS reading is undecided "
-                                     "(DR 0001, D-2), so both are carried and neither is graded")},
+                                     "current, DC and peak, divided by Nx per unit cell; the row's "
+                                     "DC-vs-RMS reading is undecided (DR 0001, D-2), so both are "
+                                     "carried and neither is graded")},
             "limits": {"wire": WIRE, "via_ma_each": VIA},
             "n_devices": n_devices,
+            "units_per_device": units,
             "currents": cur,
             "conductors": rows,
             "flagged": flagged,
@@ -178,7 +193,8 @@ def markdown(rep):
     lines = [f"Electromigration against the DRAFT row `{SPEC_ROW}` of `{SPEC_FILE}`: no pass is "
              f"claimed. Currents are per device at the record's worst cell "
              f"({cell.get('process')}, {cell.get('temperature_c')} C, VCC {cell.get('vcc')} V): "
-             f"DC {_num(worst['ic_dc_ma'])} mA, peak {_num(worst['ic_pk_ma'])} mA. "
+             f"DC {_num(worst['ic_dc_ma'])} mA, peak {_num(worst['ic_pk_ma'])} mA, "
+             f"divided by Nx = {rep['units_per_device']} per unit cell. "
              f"{len(rep['flagged'])} of {len(rep['conductors'])} conductors are above the limit.",
              "",
              "| Net | Conductor | Drawn by | Layer | Width / vias | Limit (mA) | I DC (mA) | I pk (mA) | Flag |",

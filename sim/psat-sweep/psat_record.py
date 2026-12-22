@@ -331,11 +331,12 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
       "finding about where the design stands.")
     w("")
     if net is not None:
-        w("**Simulated** (ngspice transient) through **ideal passives, off-chip match**: "
-          "the DUT's own `Lchoke`, `Cblock`, `Cin` and every element of the off-chip "
-          "L-section are lossless with no self-resonance; **no inductor model is used** "
-          "(DR 0001 D-1 still deferred), so P_Out/PAE are not quotable as an on-chip "
-          "output-network result. The bench evidences the spec's **Fallback** "
+        w("**Simulated** (ngspice transient), **ideal choke, off-chip match**: the DUT's "
+          "own `Lchoke` and every element of the off-chip L-section are lossless with no "
+          "self-resonance; **no inductor model is used** (DR 0001 D-1 still deferred), so "
+          "P_Out/PAE are not quotable as an on-chip output-network result. The DUT's "
+          "`Cblock`, `Cin` and `Rb` are PDK devices (`cap_cmim`, `rppd`; decision record "
+          "0008) at the cell's R/C corner. The bench evidences the spec's **Fallback** "
           "Output-port cell's boundary convention only; the Target (on-chip match) cell "
           "stays unevidenced. Its harmonic terminations are set by the network, so its "
           "figures are **not compared** with the bare-50-ohm bench's.")
@@ -356,10 +357,9 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
       f"(committed verdicts: `corners/{rid}/{bench['name']}.corner-matrix-{{request,report}}.json`); "
       f"this report covers {len(cells)} of {n_cells_declared} declared cells.")
     w("- **R/C process sections**: the spec pairs `res_*` / `cap_*` sections with the HBT "
-      "corner of the same name, but the DUT's `Rb`, `Cin`, `Cblock` and `Lchoke` are "
-      f"ideal ngspice elements in the [DUT netlist]({netlist_link}), so **no R/C corner "
-      "applies to them**; only the HBT section moves. When real passive models land, "
-      "the matrix gains the paired sections.")
+      "corner of the same name, and the DUT's `Rb`, `Cin` and `Cblock` are PDK devices in "
+      f"the [DUT netlist]({netlist_link}) (decision record 0008), so every cell loads the "
+      "paired sections beside its HBT section; `Lchoke` stays an ideal element.")
     w("- **The bare deck stays nominal-only** (`psat_sweep.request.json`, one cell): the "
       "ratified rows are judged on this matched bench, and the bare deck's flat-50-ohm "
       "harmonic terminations make its P_Out/PAE not comparable with it, so a 27-cell "
@@ -569,17 +569,18 @@ def main(argv):
     w(f"# psat-sweep record {rid}")
     w("")
     if net is None:
-        w("**Simulated** (ngspice transient), nominal cell only, **through ideal passives** "
-          "(`Lchoke`, `Cblock`, `Cin` of the DUT are lossless with no self-resonance; no inductor model "
-          "is used). P_out, PAE and the harmonics below are not quotable as an on-chip output-network "
+        w("**Simulated** (ngspice transient), nominal cell only. `Lchoke` of the DUT is **ideal** "
+          "(lossless, no self-resonance; no inductor model is used), while `Cblock`, `Cin` and `Rb` "
+          "are PDK devices (decision record 0008). P_out, PAE and the harmonics below are not quotable as an on-chip output-network "
           "result (spec: Output port / match, Inductor / passive models). Not a pass/fail claim; this "
           "record shows the bench runs cold. Topology DR 0003 is PROPOSED, Supply is DRAFT.")
     else:
-        w("**Simulated** (ngspice transient), nominal cell only, **through ideal passives, "
-          "off-chip match**. The DUT's own `Lchoke`, `Cblock` and `Cin` are lossless with no "
-          "self-resonance, and so is every element of the off-chip matching network below: it is "
-          "an **ideal, lossless** L-section with no Q and no self-resonance, and **no inductor "
-          "model is used** (DR 0001 D-1, the inductor-model source, is still deferred). "
+        w("**Simulated** (ngspice transient), nominal cell only, **ideal choke, "
+          "off-chip match**. The DUT's own `Lchoke` is lossless with no self-resonance, and "
+          "so is every element of the off-chip matching network below: it is an **ideal, "
+          "lossless** L-section with no Q and no self-resonance, and **no inductor model is "
+          "used** (DR 0001 D-1, the inductor-model source, is still deferred). The DUT's "
+          "`Cblock`, `Cin` and `Rb` are PDK devices (`cap_cmim`, `rppd`; decision record 0008). "
           "P_out, PAE and the harmonics below are therefore **not** quotable as an on-chip "
           "output-network result (spec: Output port / match, Inductor / passive models).")
         w("")
@@ -621,7 +622,7 @@ def main(argv):
         w("")
         w("**The chip boundary is `RFOUT`** (`design/README.md`: \"`RFOUT` is the off-chip "
           "match boundary\"). On the **chip** side: the DUT only -- its output array and "
-          f"`Lchoke`, `Cblock`, `Cin`. **Off** chip: the sense source `Vbsense`, `Lmatch`, "
+          f"`Lchoke` (ideal), `Cblock` and `Cin` (PDK `cap_cmim`). **Off** chip: the sense source `Vbsense`, `Lmatch`, "
           f"`Cmatch`, `Vlsense` and the {gdb.RL_OHM:g} ohm load. Every off-chip element is "
           "ideal and lossless.")
         w("")

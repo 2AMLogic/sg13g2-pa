@@ -38,17 +38,19 @@ RECORD = {
     ],
 }
 
+# `devices_served` counts unit cells: each XQ<n> above is Nx=10 of them, and a
+# conductor carries 1/Nx of a device's current per unit.
 CONDUCTORS = [
     {"net": "COLL", "segment": "collector bar", "origin": "pdk-cell", "layer": "Metal1",
      "kind": "wire", "width_um": 0.24, "carries": "collector", "devices_served": 1},
     {"net": "COLL", "segment": "row strap", "origin": "routing", "layer": "Metal2",
-     "kind": "wire", "width_um": 3.38, "carries": "collector", "devices_served": 7},
+     "kind": "wire", "width_um": 3.38, "carries": "collector", "devices_served": 70},
     {"net": "COLL", "segment": "post via farm", "origin": "routing", "layer": "Via1",
-     "kind": "via", "via_count": 119, "carries": "collector", "devices_served": 1},
+     "kind": "via", "via_count": 119, "carries": "collector", "devices_served": 10},
     {"net": "GND", "segment": "row strap", "origin": "routing", "layer": "Metal2",
-     "kind": "wire", "width_um": 3.47, "carries": "emitter", "devices_served": 7},
+     "kind": "wire", "width_um": 3.47, "carries": "emitter", "devices_served": 70},
     {"net": "VB", "segment": "row strap", "origin": "routing", "layer": "Metal1",
-     "kind": "wire", "width_um": 1.44, "carries": "base", "devices_served": 14},
+     "kind": "wire", "width_um": 1.44, "carries": "base", "devices_served": 140},
     {"net": "RFIN", "segment": "pad", "origin": "routing", "layer": "Metal3",
      "kind": "wire", "width_um": 5.0, "carries": "none", "devices_served": 0},
     {"net": "COLL", "segment": "collector contact bar", "origin": "pdk-cell", "layer": "Cont",
@@ -84,21 +86,25 @@ def test_capacity_refuses_what_the_table_does_not_cover(conductor):
         em.capacity_ma(conductor)
 
 
+# The worst cell's current of one unit cell: 17.4935 mA and 40.54 mA per device, over Nx=10.
+UNIT_DC_MA, UNIT_PK_MA = 17.4935 / 10, 40.54 / 10
+
+
 def test_assess_flags_against_both_readings():
-    strap = em.assess(CONDUCTORS[1], i_dc_ma=17.4935, i_pk_ma=40.54)
+    strap = em.assess(CONDUCTORS[1], i_dc_ma=UNIT_DC_MA, i_pk_ma=UNIT_PK_MA)
     assert strap["capacity_ma"] == pytest.approx(6.76)
-    assert strap["i_dc_ma"] == pytest.approx(7 * 17.4935)
-    assert strap["i_pk_ma"] == pytest.approx(7 * 40.54)
+    assert strap["i_dc_ma"] == pytest.approx(70 * UNIT_DC_MA)
+    assert strap["i_pk_ma"] == pytest.approx(70 * UNIT_PK_MA)
     assert strap["flagged_dc"] and strap["flagged_pk"]
-    farm = em.assess(CONDUCTORS[2], i_dc_ma=17.4935, i_pk_ma=40.54)
+    farm = em.assess(CONDUCTORS[2], i_dc_ma=UNIT_DC_MA, i_pk_ma=UNIT_PK_MA)
     assert not farm["flagged_dc"] and not farm["flagged_pk"]
     assert farm["ratio_pk"] == pytest.approx(40.54 / 47.6)
 
 
 def test_assess_leaves_base_and_undrawn_currents_unassessed():
-    base = em.assess(CONDUCTORS[4], i_dc_ma=17.4935, i_pk_ma=40.54)
-    pad = em.assess(CONDUCTORS[5], i_dc_ma=17.4935, i_pk_ma=40.54)
-    bar = em.assess(CONDUCTORS[6], i_dc_ma=17.4935, i_pk_ma=40.54)
+    base = em.assess(CONDUCTORS[4], i_dc_ma=UNIT_DC_MA, i_pk_ma=UNIT_PK_MA)
+    pad = em.assess(CONDUCTORS[5], i_dc_ma=UNIT_DC_MA, i_pk_ma=UNIT_PK_MA)
+    bar = em.assess(CONDUCTORS[6], i_dc_ma=UNIT_DC_MA, i_pk_ma=UNIT_PK_MA)
     for row in (base, pad, bar):
         assert row["i_dc_ma"] is None and row["i_pk_ma"] is None
         assert row["assessed"] is False and row["flagged_dc"] is False and row["flagged_pk"] is False
@@ -134,7 +140,7 @@ def test_report_names_every_flagged_conductor_and_claims_no_pass():
     flagged = [f"{c['net']} {c['segment']}" for c in rep["conductors"] if c["flagged_dc"] or c["flagged_pk"]]
     assert flagged == ["COLL collector bar", "COLL row strap", "GND row strap"]
     assert rep["flagged"] == flagged
-    assert rep["n_devices"] == 14
+    assert rep["n_devices"] == 14 and rep["units_per_device"] == 10
     assert rep["not_assessed"] == ["VB row strap", "RFIN pad", "COLL collector contact bar"]
 
 

@@ -51,8 +51,9 @@ path, the host's capacity wait, the request skeleton and the write/``--check`` d
 -- live once in ``sim/lib/bench_gen.py``, shared with
 ``sim/device-npn13g2/gen_bench.py``.
 
-Nothing here is a result; the decks are simulated benches. The output network
-of the DUT is ideal passives (see `design/README.md`), and every bench says so.
+Nothing here is a result; the decks are simulated benches. Of the DUT's output
+network only ``Lchoke`` is an ideal passive; ``Cblock``, ``Cin`` and ``Rb`` are
+PDK devices (decision record 0008), and every bench says so.
 """
 import hashlib
 import json
@@ -500,11 +501,16 @@ def tj_rise_v(text=None):
     return f"v(xdut.{first}.t)"
 
 
-# The DUT's on-chip DC block, between RFOUT and the collector. The matched network
-# absorbs its reactance, so its value is read from the netlist for the same reason the
-# array size is: a hand-copied 100p would silently stop cancelling if the DUT changed,
-# leaving the collector reactively mismatched with no error raised.
-_CBLOCK_RE = re.compile(r"^Cblock\s+RFOUT\s+COLL\s+(\S+)", re.IGNORECASE | re.MULTILINE)
+# The DUT's on-chip DC block, between the collector (top plate) and RFOUT (bottom plate),
+# a PDK cap_cmim card (decision record 0008). The matched network absorbs its reactance, so
+# its nominal value is derived from the card for the same reason the array size is: a
+# hand-copied 100p would silently stop cancelling if the DUT changed, leaving the collector
+# reactively mismatched with no error raised.
+_CBLOCK_RE = re.compile(r"^XCblock\s+COLL\s+RFOUT\s+cap_cmim\s+(.*)$", re.IGNORECASE | re.MULTILINE)
+# capacitors_mod.lib `cmim_core` at the typical section (cap_carea = 1.5e-15 F/um2, CJSW =
+# 40 aF/um): C = m x (CJ x w x l + CJSW x 2(w + l)). The corner sections move CJ, so the
+# figure is the design value, not a corner or bias-point capacitance.
+_CMIM_CJ_F_PER_M2, _CMIM_CJSW_F_PER_M = 1.5e-3, 40e-12
 
 _SI_SUFFIX = {"f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3,
               "k": 1e3, "meg": 1e6, "g": 1e9, "t": 1e12}
@@ -528,13 +534,21 @@ def _spice_value(text):
 
 
 def cblock_farads(text=None):
-    """The DUT's ``Cblock`` (RFOUT-COLL) in farads, read from the netlist."""
+    """The DUT's ``Cblock`` (top plate COLL, bottom plate RFOUT) in farads: the nominal
+    capacitance of its ``cap_cmim`` card's geometry, from the PDK compact model's typical
+    parameters."""
     hits = _CBLOCK_RE.findall(netlist_text() if text is None else text)
     if len(hits) != 1:
-        raise ValueError(f"expected exactly one `Cblock RFOUT COLL <value>` line in "
+        raise ValueError(f"expected exactly one `XCblock COLL RFOUT cap_cmim w= l= m=` line in "
                          f"{NETLIST}, found {len(hits)}; the matched output network "
                          "absorbs that element and cannot be derived without it")
-    return _spice_value(hits[0])
+    params = dict(t.lower().split("=", 1) for t in hits[0].split() if "=" in t)
+    try:
+        w, l, m = (_spice_value(params[k]) for k in ("w", "l", "m"))
+    except KeyError as exc:
+        raise ValueError(f"the Cblock cap_cmim card states no {exc.args[0]}= in {NETLIST}; "
+                         "its nominal capacitance is derived from w, l and m") from exc
+    return m * (_CMIM_CJ_F_PER_M2 * w * l + _CMIM_CJSW_F_PER_M * 2 * (w + l))
 
 
 def loadline_cell(doc=None):
@@ -762,7 +776,8 @@ def psat_deck(variant="bare"):
                 "  klt sim corners.supply_v (`alter vamp=`), f0 = 2.44175 GHz (band centre).",
                 f"Load: {RL_OHM:g} ohm resistive at f0 and, being a flat resistor, at 2 f0 and 3 f0",
                 "  (the DEFAULT harmonic terminations: ideal 50 ohm, labelled so).",
-                "Output network: IDEAL passives (Lchoke, Cblock, Cin in the DUT) -- no inductor model.",
+                "Output network: Lchoke IDEAL (no inductor model); Cblock and Cin are PDK cap_cmim",
+                "  and Rb a PDK rppd (decision record 0008), nominal figures at the cell's corner.",
                 "P_DC = full supply Vcc power, bias reference included (Iref is an ideal source from Vcc).",
                 "Load current is measured through the 0 V source Vlsense (into the load);",
                 "supply current through Vcc (delivered = -i(vcc)); input current is -i(bs).",
@@ -795,7 +810,8 @@ Rl outl 0 {RL_OHM:g}
             f"  `alter vcc=` per unit, the deck's own Vcc line is the {VCC_NOM_V:g} V nominal.",
             "",
             "CHIP BOUNDARY IS RFOUT (node `out`; design/README.md). On the chip side:",
-            "  the DUT only (Lchoke, Cblock, Cin). Off chip: Vbsense, Lmatch, Cmatch,",
+            "  the DUT only (Lchoke ideal; Cblock, Cin PDK cap_cmim; Rb PDK rppd, DR 0008).",
+            "  Off chip: Vbsense, Lmatch, Cmatch,",
             f"  Vlsense and the {RL_OHM:g} ohm load below -- all IDEAL and LOSSLESS (no Q, no",
             "  self-resonance, no inductor model). This bench evidences the spec's FALLBACK",
             "  Output-port cell (`50 ohm, off-chip output match (stated boundary)`) and its",
@@ -929,7 +945,8 @@ def _ac_deck(title, extra_header):
         f"  matrix: {len(PVT_PROCESS_SECTIONS)} HBT sections x {len(PVT_TEMP_C)} temperatures x "
         f"{len(PVT_VCC_V)} supplies = {pvt_cell_count()} cells, klt `alter vcc=`; the deck's",
         f"  own Vcc line is the {VCC_NOM_V:g} V nominal). The bias is the DUT's own mirror.",
-        "Output network: IDEAL passives (Lchoke, Cblock, Cin in the DUT).",
+        "Output network: Lchoke IDEAL (no inductor model); Cblock and Cin are PDK cap_cmim and",
+        "  Rb a PDK rppd (decision record 0008), nominal figures at the cell's corner.",
         f"DC solve: `.options gmin={AC_GMIN:g}` -- convergence aid (issue #188): keeps the 125 C",
         "  stepping singular matrix away without moving the OP or the sweep.",
     ])
@@ -962,7 +979,8 @@ def _request(netlist, analysis, options, corners_extra=None, batch=False):
     """The nominal cell of this DUT's benches, in bench_gen's request skeleton."""
     return bench_gen.request(netlist, analysis, options,
                              process=[PROCESS_NOM], temperature_c=[TEMP_NOM_C],
-                             corners_extra=corners_extra, batch=batch)
+                             corners_extra=corners_extra, batch=batch, passives="corner",
+                             osdi=[bench_gen.OSDI_R3_CMC])
 
 
 def _matrix_request(netlist, analysis, options, corners_extra=None):
@@ -975,7 +993,8 @@ def _matrix_request(netlist, analysis, options, corners_extra=None):
     return bench_gen.request(netlist, analysis, options,
                              process=list(PVT_PROCESS_SECTIONS),
                              temperature_c=list(PVT_TEMP_C),
-                             corners_extra=corners_extra, batch=True)
+                             corners_extra=corners_extra, batch=True, passives="corner",
+                             osdi=[bench_gen.OSDI_R3_CMC])
 
 
 def psat_request(variant="bare"):

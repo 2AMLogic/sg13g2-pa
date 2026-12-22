@@ -1,8 +1,19 @@
 {
   "klt": {
-    "pin": "0.9.1",
-    "run_as": "uvx --from klayout-tools==0.9.1 klt",
-    "klt_required_commands": ["drc", "gen", "lvs", "extract", "components"],
-    "used_by": ["layout/smoke/README.md", "layout/pa/generate.sh", "layout/pa/check-connectivity.sh", "layout/reports/drc-klt-0.9.1.json"]
+    "pin": "0.10.9",
+    "run_as": "uvx --from klayout-tools==0.10.9 klt",
+    "klt_required_commands": [
+      "drc",
+      "gen",
+      "lvs",
+      "extract",
+      "components"
+    ],
+    "used_by": [
+      "layout/smoke/README.md",
+      "layout/pa/generate.sh",
+      "layout/pa/check-connectivity.sh",
+      "layout/reports/drc-klt-0.10.9.json"
+    ]
   }
 }

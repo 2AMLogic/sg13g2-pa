@@ -3,11 +3,10 @@
 **This is a toolchain smoke test on an IHP-Open-PDK reference cell
 (`sg13g2_inv_1`). It is not a design result and says nothing about the PA.**
 
-- `klt` **0.9.1** (`layout/toolchain.json`). The reports record KLayout 0.30.14.
-  All three carry `provenance.klayout_version_mismatch: true`: `klt` 0.9.1 was
-  tested against KLayout 0.30.12. `klt` states the verdict is unaffected, but
-  counts such as `rules_skipped` (see "DRC coverage fields") may differ from a
-  0.30.12 run.
+- `klt` **0.10.9** (`layout/toolchain.json`), git commit `af426809`. The reports
+  record KLayout 0.30.14, the release `klt` 0.10.9 was tested against, so none
+  carries `provenance.klayout_version_mismatch`. The curated `sg13g2` deck is
+  content hash `sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208`.
 - PDK: IHP-Open-PDK **v0.3.0** (`sim/pdk.json`), fetched by `scripts/setup-env.sh`
   into `~/.cache/sg13g2-pa/pdk-root` by default. The DRC report records
   `provenance.pdk.version` as `fetched:0.3.0`.
@@ -21,7 +20,7 @@
 ```
 scripts/setup-env.sh            # once
 cd layout/smoke
-K="uvx --from klayout-tools==0.9.1 klt"
+K="uvx --from klayout-tools==0.10.9 klt"
 pdk_root="${SG13G2_TOOLS_CACHE:-$HOME/.cache/sg13g2-pa}/pdk-root"
 $K drc --format json --deck sg13g2 --top sg13g2_inv_1 --pdk ihp-sg13g2 \
        --pdk-root "$pdk_root" sg13g2_inv_1.gds                           > reports/drc.json
@@ -33,12 +32,13 @@ $K lvs --check reports/lvs-simform.json
 ```
 
 `--check` verifies the recorded input and deck hashes. All three checks report
-`match`, including the one for the expected CDL mismatch. To reproduce the
-reports, repeat the three generation commands above rather than using
-`klt drc --check --rerun`: at 0.9.1 it replays without a top cell on a
-multi-top stream (klayout-tools#7000) and ignores `--pdk-root`, so
-`provenance.pdk` drifts to null (klayout-tools#6986). The DRC command selects
-`sg13g2_inv_1` from the three top cells and records the PDK used.
+`match`, including the one for the expected CDL mismatch, and so do both
+full-mode replays (`klt drc --check reports/drc.json --rerun` and
+`klt lvs --check reports/lvs-simform.json --rerun`, each `status: match`):
+at 0.9.1 the DRC replay lost the top cell on this multi-top stream and
+`--pdk-root` (klayout-tools#7000, #6986); both are resolved at 0.10.9. The
+DRC command selects `sg13g2_inv_1` from the three top cells and records the
+PDK used.
 
 ## Results (simulated tooling output, curated `klt` engine, not a signoff)
 
@@ -50,15 +50,24 @@ multi-top stream (klayout-tools#7000) and ignores `--pdk-root`, so
 
 ### DRC coverage fields (from `reports/drc.json`, `coverage`)
 
-- `deck_scope` lists 19 scopes (`Act, Cnt, Gat, M1, M2, M3, M4, M5, MIM, NW, TM1, TM2, TV1, TV2, V1, V2, V3, V4, pSD`).
-- Five layers drawn in the GDS have no rule in the curated deck
-  (`layers_in_stream_without_rules` lists `8/2, 8/25, 32/0, 60/0, 189/4`).
-- `rules_checked` lists 22 rules for activ, cont, gatpoly, metal1, nwell and psd.
-- All 40 entries in `rules_skipped` appear in `coverage.inapplicable` with reason
+- `deck_scope` lists 25 scopes: the 19 layer scopes (`Act, Cnt, Gat, M1, M2, M3,
+  M4, M5, MIM, NW, TM1, TM2, TV1, TV2, V1, V2, V3, V4, pSD`) and, since 0.10.x,
+  `Offgrid` and five curated upper-landing containment scopes (Cont, Via1 to
+  Via4).
+- Three layers drawn in the GDS have no rule in the curated deck
+  (`layers_in_stream_without_rules` lists `8/2, 8/25, 189/4`); the 0.9.1
+  report's list also carried `32/0` and `60/0`.
+- `rules_checked` lists 24 rules for activ, cont, gatpoly, metal1, nwell and
+  psd, among them `cont.ongrid.1`, `gatpoly.enclosing.cont.1`,
+  `gatpoly.separation.activ.1` and `metal1.enclosing.cont.1`; the 0.9.1
+  report listed 22.
+- All 44 entries in `rules_skipped` appear in `coverage.inapplicable` with reason
   `no_applicable_geometry`. They include six nwell rules for nactiv.
-  `coverage.skipped` is empty.
-- `unchecked_rules` names `NW.b1`, which requires net-aware well spacing.
-  `unmodeled_rules` lists 14 latch-up and pad rules.
+  `coverage.skipped` is empty and `nothing_checked` is `false`.
+- `unchecked_rules` names seven rules the deck knows and this engine does not
+  evaluate: `NW.b1` (net-aware well spacing) and, on pSD, `Cnt.g1`, `Cnt.g2`,
+  `pSD.c`, `pSD.c1`, `pSD.d` and `pSD.d1`. At 0.9.1 only `NW.b1` was listed.
+  `unmodeled_rules` lists 230 rules (fill, latch-up, pad and others).
 
 ### LVS: the PDK CDL does not compare as shipped
 

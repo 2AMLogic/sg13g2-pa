@@ -12,6 +12,8 @@
   [`0006-ratify-dr-0004.md`](decision-records/0006-ratify-dr-0004.md).
   [`0007-lchoke-iref-off-chip.md`](decision-records/0007-lchoke-iref-off-chip.md)
   records the operator's ruling that `Lchoke` and `Iref` are off-chip.
+  [`0008-schematic-pdk-passive-models.md`](decision-records/0008-schematic-pdk-passive-models.md)
+  records that the schematic states `Rb`, `Cin` and `Cblock` as PDK devices.
 
 See the repo README for scope. Agents do not relax a RATIFIED row to make a
 result pass; a spec change needs a new decision record.

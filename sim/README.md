@@ -50,7 +50,11 @@ The core and HV MOS devices are PSP103.6 Verilog-A; ngspice needs compiled OSDI
 objects, which the release tarball does not ship. `sim/tools/build-osdi.sh`
 compiles the PDK's own sources with a checksum-pinned OpenVAF-Reloaded
 (`v24.0.1mob`) into `PDK_ROOT/ihp-sg13g2/libs.tech/ngspice/osdi/` (not
-committed). `npn13G2` is a native VBIC card and needs none.
+committed). `npn13G2` is a native VBIC card and needs none; `cap_cmim` is a
+native capacitor card. The poly resistor `rppd` (the DUT's `Rb` since
+decision record 0008) is a Verilog-A model (`r3_cmc`), so every DUT bench
+request preloads `libs.tech/ngspice/osdi/r3_cmc.osdi`
+(`options.osdi_preload`, resolved on the runner for the fleet).
 
 **ngspice floor.** OpenVAF-Reloaded emits OSDI 0.4; ngspice-43 and earlier
 accept only 0.3. A MOS deck therefore needs ngspice >= 44 (enforced as
@@ -67,9 +71,26 @@ what such a host would hit, not the hosts that exist today.
 
 ## DUT benches (one per ratified electrical row)
 
-Run against `design/netlist/sg13g2-pa.spice` (topology DR 0003, **PROPOSED**; **ideal
-passives** in the output network, so no output-power or PAE figure is an on-chip result).
-The three characterization benches (`psat --match`, `ac-gain`, `ac-stability`) cover the
+**Deck state after decision record 0008 (2026-12-22).** The netlist now states
+`Rb`, `Cin` and `Cblock` as PDK devices, so every deck that inlines it moved:
+the psat decks and the Monte Carlo pilot decks are regenerated and load the
+paired `cap_<corner>`/`res_<corner>` sections (the pilot: the typical ones, so
+its statistics stay the HBT sections') beside the HBT one. One nominal cell of
+the ac-gain and of the bare psat deck was simulated locally (klt 0.10.0,
+ngspice-47) to show both run with the PDK models. The two AC decks
+(`ac-gain/ac_gain.spice`, `ac-stability/ac_stability.spice`) are **kept at the
+bytes the archived AC records ran on**: `lib/ac_band_extrema.py` verifies the
+committed deck against those records, and re-running the benches was refused
+by the fleet (`batch_no_capacity`, 600 s capacity wait exhausted), so
+`python3 -I sim/lib/gen_dut_benches.py --check` names exactly those two files
+as stale until the AC benches are re-run (the cold-start refresh tracked in
+#351). Every record under `sim/*/records/` predates 0008 and ran on ideal
+passives; the record renderers now state the choke is ideal and the other
+passives are PDK devices.
+
+Run against `design/netlist/sg13g2-pa.spice` (topology DR 0003, **PROPOSED**; an
+**ideal choke** in the output network, so no output-power or PAE figure is an on-chip
+result). The three characterization benches (`psat --match`, `ac-gain`, `ac-stability`) cover the
 full PVT corner box (issue #173): 3 `cornerHBT.lib` sections (`hbt_typ`, `hbt_bcs`,
 `hbt_wcs`) x -40/27/125 C x supply 0.72/0.8/0.88 V (nominal +/-10 %), declared once in
 `sim/pvt-matrix.json` (the psat drive-crossed variant in

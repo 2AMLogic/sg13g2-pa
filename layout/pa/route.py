@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
 """Route layout/pa's npn13G2 placement to the PA netlist's connectivity.
 
-    route.py <placement.gds> <routed.gds> [--routing <routing.json>]
+    route.py <placement.gds> <routed.gds> --units N [--routing <routing.json>]
     route.py --probes <routed.gds>
     route.py --check-rules <routed.gds>
 
-Draws, on top of a `klt gen bjt_array` placement, the wiring the netlist
-`design/netlist/sg13g2-pa.spice` asks of the drawn HBTs -- collectors to COLL,
-bases to VB, emitters to GND -- and the labelled pin shapes of the ports
-RFIN, RFOUT, VCC and GND; and the bias branch (issue #344): a second HBT `XQref`
-with collector and base joined (net VREF), the resistor `Rb` (VB to VREF), and a
-substrate tap on GND; and the two capacitors `Cin` (VB to RFIN) and `Cblock`
-(RFOUT to COLL), each a 3 x 4 tiling of MIM capacitors (Metal5 bottom plate,
-TopMetal1 top plate) wired to the existing nets. It draws no Lchoke or Iref
-(off-chip, decision record 0007).
+The placement is a `klt gen bjt_array` grid of unit rows x device columns, one
+PDK `npn13G2` unit cell each. A netlist device `XQ<n>` is `Nx` unit cells in
+parallel (DR 0003: 14 x `Nx=10`, 140 Nx units), so every column is one device
+and `--units` is its `Nx`: the layout draws all of them. The bias device
+`XQref` is drawn the same way, `Nx` unit cells in a row south of the array.
+
+Draws, over that placement, the wiring the netlist `design/netlist/
+sg13g2-pa.spice` asks of the drawn HBTs -- collectors to COLL, bases to VB,
+emitters to GND -- and the labelled pin shapes of the ports RFIN, RFOUT, VCC
+and GND; and the bias branch (issue #344): the `XQref` row with collector and
+base joined (net VREF), the resistor `Rb` (VB to VREF), and a substrate tap on
+GND; and the two capacitors `Cin` (VB to RFIN) and `Cblock` (RFOUT to COLL),
+each a 3 x 4 tiling of MIM capacitors (Metal5 bottom plate, TopMetal1 top
+plate) wired to the existing nets. It draws no Lchoke or Iref (off-chip,
+decision record 0007).
 
 Needs the pinned wheel's klayout.db:
 
@@ -21,14 +27,15 @@ Needs the pinned wheel's klayout.db:
 
 `--probes` reads a routed stream back and prints the point-to-net probes the
 connectivity check asks `klt extract` for: one at every drawn terminal of
-every `XQ<n>` instance (named by the instance texts this script writes) and
-one at every labelled net.
+every unit cell (`XQ<n>#<u>.<C|B|E>`, unit `u` counted south to north, named
+by the instance texts this script writes) and one at every labelled net.
 
 `--check-rules` evaluates the foundry BEOL rules the curated `sg13g2` deck
 does not transcribe (drawing grid, wide-line spacing, via arrays, a via's
 enclosure by both metals) and exits 1 on a violation. `generate.sh` runs
 the checks on every stream it writes.
 """
+import argparse
 import json
 import re
 import sys
@@ -47,17 +54,19 @@ LAYERS = {
 ROLE = {"Metal1": "metal0", "Metal2": "metal1", "Metal3": "metal2", "Metal4": "metal3",
         "Metal5": "metal4", "TopMetal1": "metal5"}
 TERMINALS = ("C", "B", "E")
-NET_OF = {"C": "COLL", "B": "VB", "E": "GND"}
 CARRIES = {"COLL": "collector", "GND": "emitter", "VB": "base", "RFIN": "none", "RFOUT": "none", "VCC": "none"}
 # COLL and VREF are pins so the off-chip Lchoke and Iref can attach (decision record 0007).
 PORTS = (("RFIN", True), ("RFOUT", True), ("VCC", True), ("GND", True), ("COLL", True), ("VB", False),
          ("VREF", True))
 INSTANCE_NAME = re.compile(r"^XQ([0-9]+|ref)$")
 PROBE_TEXT = re.compile(r"^(Rb\.[12]|TAP\.B|(Cin|Cblock)\.[12]#[0-9]+)$")
-# Capacitor terminal -> (net, plate). Netlist: `Cin VB RFIN`, `Cblock RFOUT COLL`. The bottom plate
-# (Metal5) takes the pad side (RFIN, RFOUT); the top plate (TopMetal1) the internal side (VB, COLL).
+# Capacitor terminal -> (net, plate). Netlist (DR 0008): `XCin VB RFIN`, `XCblock COLL RFOUT`. The
+# PDK's LVS reader takes a cap_cmim card's nodes as mim_top, mim_btm in that order, so terminal 1 is
+# the top plate (TopMetal1, the internal side) and terminal 2 the bottom plate (Metal5, the pad side).
 CAP_PLATES = {"Cin.1": ("VB", "TopMetal1"), "Cin.2": ("RFIN", "Metal5"),
-              "Cblock.1": ("RFOUT", "Metal5"), "Cblock.2": ("COLL", "TopMetal1")}
+              "Cblock.1": ("COLL", "TopMetal1"), "Cblock.2": ("RFOUT", "Metal5")}
+NET_OF = {"C": "COLL", "B": "VB", "E": "GND"}
+REF_NET_OF = {"C": "VREF", "B": "VREF", "E": "GND"}
 CAP_COLS, CAP_ROWS = 3, 4
 CAP_TILE_CELL = "sg13g2_pa_cmim_tile"  # MIM tiles per capacitor: 12 x 8.33 pF nominal
 RB_OHMS, RB_RSH, RB_W, RB_RZ_SPEC = 1000.0, 260.0, 0.5, 35.0  # ohm; rppd typ rsh ohm/sq; um; ohm.um
@@ -81,7 +90,6 @@ PARAMS_UM = {
     "ref_x": 12.00,
     "ref_y": -20.00,
     "jumper_width": 1.36,
-    "tap_x": 35.00,
     "rb_x": 7.00,
     "rb_y": -15.00,
     "vref_pad_x": 8.90,
@@ -93,7 +101,7 @@ PARAMS_UM = {
     "mim_vmim_pitch": 1.26,
     "cap_y0": -110.00,
     "cin_x_east": -60.00,
-    "cblock_x_west": 120.00,
+    "cblock_x_west": 160.00,
     "cap_tab_width": 4.00,
     "cap_land_width": 7.00,
     "cap_land_height": 6.00,
@@ -288,39 +296,46 @@ def placed_devices(layout, top):
 
 
 def name_instances(devices, texts):
-    """Netlist name -> placed HBT.
+    """Netlist name -> the unit cells drawn for it, south to north.
 
-    With `texts`, the `XQ<n>` texts of a routed stream, the names are read
-    back from the stream. Without them, a bare placement, they are assigned
-    row by row from the south-west, so they can be written.
+    Without `texts`, a bare placement, the cells are named column by column
+    from the west: every cell of a column is one unit of the same netlist
+    device `XQ<n>` (its `Nx`), so a placement of unit rows x device columns
+    names `XQ1..XQ<columns>`. With `texts`, the `XQ<n>` texts of a routed
+    stream, the names are read back from the stream: each unit cell carries
+    its device's name, and the bias device `XQref` is among them.
     """
-    order = sorted(range(len(devices)), key=lambda k: (devices[k]["bbox"].bottom, devices[k]["bbox"].left))
+    south_to_north = lambda k: (devices[k]["bbox"].bottom, devices[k]["bbox"].left)  # noqa: E731
+    order = sorted(range(len(devices)), key=south_to_north)
     if texts is None:
-        rows = {}
+        columns = {}
         for k in order:
-            rows.setdefault(devices[k]["bbox"].bottom, []).append(k)
-        cols = {len(v) for v in rows.values()}
-        if len(cols) != 1:
-            raise SystemExit("route.py: the placement is not a full grid of equal rows")
-        return {f"XQ{r * len(ks) + c + 1}": k
-                for r, (_y, ks) in enumerate(sorted(rows.items())) for c, k in enumerate(ks)}
+            columns.setdefault(devices[k]["bbox"].left, []).append(k)
+        cols = [ks for _, ks in sorted(columns.items())]
+        if len({len(ks) for ks in cols}) != 1:
+            raise SystemExit("route.py: the placement is not a full grid of equal columns")
+        return {f"XQ{c + 1}": ks for c, ks in enumerate(cols)}
     names = {}
     for string, point in texts:
         if not INSTANCE_NAME.match(string):
             continue
         inside = [k for k in order if devices[k]["bbox"].contains(point)]
-        if len(inside) != 1 or string in names:
+        if len(inside) != 1:
             raise SystemExit(f"route.py: the instance text {string} names {len(inside)} devices")
-        names[string] = inside[0]
-    core = sorted((n for n in names if n != "XQref"), key=lambda s: int(s[2:]))
-    if "XQref" in names:
-        order = [k for k in order if k != names["XQref"]]
-    if core != [f"XQ{n}" for n in range(1, len(order) + 1)]:
+        if any(inside[0] in ks for ks in names.values()):
+            raise SystemExit("route.py: multiple instance texts name the same device; "
+                             "each unit cell needs one name")
+        names.setdefault(string, []).append(inside[0])
+    groups = {name: sorted(ks, key=south_to_north) for name, ks in names.items()}
+    core = sorted((n for n in groups if n != "XQref"), key=lambda s: int(s[2:]))
+    sizes = {len(ks) for ks in groups.values()}
+    if core != [f"XQ{n}" for n in range(1, len(core) + 1)]:
         raise SystemExit(f"route.py: the instance texts {sorted(names)} do not name "
-                         f"XQ1..XQ{len(order)}")
-    if len(set(names.values())) != len(names):
-        raise SystemExit("route.py: multiple instance texts name the same device; each HBT needs one name")
-    return names
+                         f"XQ1..XQ{len(core)}")
+    if len(sizes) != 1:
+        raise SystemExit(f"route.py: the instance texts name devices of {sorted(sizes)} unit cells "
+                         "each; every device has the same Nx")
+    return groups
 
 
 def instance_texts(layout, top):
@@ -443,36 +458,49 @@ def draw_cap(draw, top, tile, p, name, x0, outward, bottom_y, bottom_end, top_y,
             "array_um": [um(x0), um(y0), um(x0 + width), um(y0 + height)]}
 
 
-def route(layout, top, devices, names, params_um, cell_name):
-    p = {k: nm(v) for k, v in params_um.items()}
+def route(layout, top, devices, groups, cell_name):
+    """Draw the wiring over `devices`, named by `groups` (name -> unit cells).
+
+    A netlist device is one column of unit cells: every row of the placement
+    holds one unit of each device, so a row's straps carry the same share of
+    every device and the Metal3 trunks join the rows.
+    """
+    p = {k: nm(v) for k, v in PARAMS_UM.items()}
     draw = Drawing(layout, top)
-    order = sorted(names, key=lambda s: int(s[2:]))
+    n_dev, units = len(groups), len(next(iter(groups.values())))
+    if any(len(ks) != units for ks in groups.values()):
+        raise SystemExit("route.py: every device is drawn with the same number of unit cells")
+    name_of = {k: name for name, ks in groups.items() for k in ks}
     by_row = {}
-    for name in order:
-        by_row.setdefault(devices[names[name]]["bbox"].bottom, []).append(names[name])
+    for ks in groups.values():
+        for k in ks:
+            by_row.setdefault(devices[k]["bbox"].bottom, []).append(k)
     rows = [sorted(ks, key=lambda k: devices[k]["bbox"].left) for _, ks in sorted(by_row.items())]
-    if len(rows) != 2 or len(rows[0]) != len(rows[1]):
-        raise SystemExit(f"route.py: expected two equal rows of HBTs, found rows of "
+    if len(rows) != units or any(len(row) != n_dev for row in rows):
+        raise SystemExit(f"route.py: expected {units} unit rows of {n_dev} cells, found rows of "
                          f"{[len(r) for r in rows]}")
-    n_dev, per_row = len(devices), len(rows[0])
-    boxes = [devices[k]["bbox"] for k in names.values()]
+    n_units = n_dev * units
+    boxes = [devices[k]["bbox"] for ks in groups.values() for k in ks]
     left, right, bottom = min(b.left for b in boxes), max(b.right for b in boxes), min(b.bottom for b in boxes)
     # For a single column, keep the posts inside the device footprint.
     first_box = devices[rows[0][0]]["bbox"]
     post_width = first_box.width()
-    if per_row > 1:
+    if n_dev > 1:
         pitch_x = devices[rows[0][1]]["bbox"].left - first_box.left
         post_width = pitch_x - p["post_gap"]
+    else:
+        pitch_x = first_box.width() + nm(2.0)  # `klt gen bjt_array` leaves 2 um between cells
     post_half = grid_midpoint(0, post_width)
     via1, via2, enc, pitch = LAYERS["Via1"][2], LAYERS["Via2"][2], p["via_enclosure"], p["via_pitch"]
     inset = {via1: enc + via1 // 2, via2: enc + via2 // 2}
 
     t = devices[rows[0][0]]["terms"]
-    y0 = devices[rows[0][0]]["bbox"].bottom
+    y0 = first_box.bottom
     b_bot, b_top = t["B"]["rect"].bottom - y0, t["B"]["rect"].top - y0
     e_bot, e_top = t["E"]["rect"].bottom - y0, t["E"]["rect"].top - y0
     c_bot = t["C"]["rect"].bottom - y0
-    row_pitch = devices[rows[1][0]]["bbox"].bottom - y0
+    # One row stands alone: the generator's 2 um gap stands in for the row pitch.
+    row_pitch = devices[rows[1][0]]["bbox"].bottom - y0 if len(rows) > 1 else first_box.height() + nm(2.0)
     base_bot = b_bot - p["base_depth"]
     gnd_bot = e_bot - p["pad_cover"]
     budget = row_pitch + base_bot - (e_top + p["pad_cover"]) - 2 * p["gap"]
@@ -487,55 +515,53 @@ def route(layout, top, devices, names, params_um, cell_name):
               "base_bar": [b_bot, b_top], "emitter_pad": [e_bot, e_top], "collector_bar_bottom": c_bot}
 
     farm_sizes = {}
-    for i, name in enumerate(order):
-        first, d = i == 0, devices[names[name]]
-        yc = d["bbox"].bottom
-        c, b = d["terms"]["C"]["rect"], d["terms"]["B"]["rect"]
-        x0, x1 = centre(c)[0] - post_half, centre(c)[0] + post_half
-        draw.box("Metal1", x0, yc + c_bot, x1, yc + coll_top)
-        draw.wire("COLL", "collector post", "routing", "Metal1", x1 - x0, 1, n_dev, record=first)
-        xb = centre(b)[0]
-        for net, segment, x_range, y_range in (
-                ("COLL", "collector post via farm", (x0, x1), (yc + coll_bot, yc + coll_top)),
-                ("VB", "base via farm", (xb - p["base_farm_half_width"], xb + p["base_farm_half_width"]),
-                 (yc + base_bot, yc + b_bot))):
-            centers = grid(x_range[0] + inset[via1], y_range[0] + inset[via1],
-                           x_range[1] - inset[via1], y_range[1] - inset[via1], pitch)
-            if farm_sizes.setdefault(segment, len(centers)) != len(centers):
-                raise SystemExit(f"route.py: the {segment} differs between devices")
-            draw.farm(net, segment, "routing", "Via1", centers, 1, n_dev, record=first)
-        draw.text("instance name", name, d["bbox"].left + nm(0.1), d["bbox"].bottom + nm(0.1))
-        if first:
-            device_conductors(draw, d, n_dev)
+    for r, row in enumerate(rows):
+        for c, k in enumerate(row):
+            first, d = r == 0 and c == 0, devices[k]
+            yc = d["bbox"].bottom
+            c_rect, b_rect = d["terms"]["C"]["rect"], d["terms"]["B"]["rect"]
+            x0, x1 = centre(c_rect)[0] - post_half, centre(c_rect)[0] + post_half
+            draw.box("Metal1", x0, yc + c_bot, x1, yc + coll_top)
+            draw.wire("COLL", "collector post", "routing", "Metal1", x1 - x0, 1, n_units, record=first)
+            xb = centre(b_rect)[0]
+            for net, segment, x_range, y_range in (
+                    ("COLL", "collector post via farm", (x0, x1), (yc + coll_bot, yc + coll_top)),
+                    ("VB", "base via farm", (xb - p["base_farm_half_width"], xb + p["base_farm_half_width"]),
+                     (yc + base_bot, yc + b_bot))):
+                centers = grid(x_range[0] + inset[via1], y_range[0] + inset[via1],
+                               x_range[1] - inset[via1], y_range[1] - inset[via1], pitch)
+                if farm_sizes.setdefault(segment, len(centers)) != len(centers):
+                    raise SystemExit(f"route.py: the {segment} differs between devices")
+                draw.farm(net, segment, "routing", "Via1", centers, 1, n_units, record=first)
+            draw.text("instance name", name_of[k], d["bbox"].left + nm(0.1), d["bbox"].bottom + nm(0.1))
+            if first:
+                device_conductors(draw, d, n_units)
 
     strap_west = centre(devices[rows[0][0]]["terms"]["C"]["rect"])[0] - post_half
     strap_east = centre(devices[rows[0][-1]]["terms"]["C"]["rect"])[0] + post_half
     vb_x0 = left - p["trunk_offset"] - p["base_trunk_width"]
-    for row in rows:
-        y = devices[row[0]]["bbox"].bottom
-        draw.box("Metal1", vb_x0, y + base_bot, strap_east, y + b_top)
-        draw.box("Metal2", vb_x0, y + base_bot, strap_east, y + gnd_bot - p["gap"])
-
     south = bottom - p["south_margin"]
     pad_h = p["pad_height"]
     gnd_x = (right + p["trunk_offset"], right + p["trunk_offset"] + p["trunk_width"])
     coll_x = (gnd_x[1] + p["trunk_sep"], gnd_x[1] + p["trunk_sep"] + p["trunk_width"])
     vb_x = (vb_x0, left - p["trunk_offset"])
-    y1 = devices[rows[1][0]]["bbox"].bottom
+    y1 = devices[rows[-1][0]]["bbox"].bottom
     north = y1 + coll_top
     for r, row in enumerate(rows):
         first, y = r == 0, devices[row[0]]["bbox"].bottom
+        draw.box("Metal1", vb_x0, y + base_bot, strap_east, y + b_top)
+        draw.box("Metal2", vb_x0, y + base_bot, strap_east, y + gnd_bot - p["gap"])
         draw.box("Metal2", strap_west, y + gnd_bot, gnd_x[1], y + gnd_top)
         draw.box("Metal2", strap_west, y + coll_bot, coll_x[1], y + coll_top)
-        draw.wire("VB", "base strap, Metal1", "routing", "Metal1", b_top - base_bot, per_row, len(rows), record=first)
+        draw.wire("VB", "base strap, Metal1", "routing", "Metal1", b_top - base_bot, n_dev, len(rows), record=first)
         draw.wire("VB", "base strap, Metal2", "routing", "Metal2", (gnd_bot - p["gap"]) - base_bot,
-                  per_row, len(rows), record=first)
-        draw.wire("GND", "emitter strap", "routing", "Metal2", gnd_top - gnd_bot, per_row, len(rows), record=first)
-        draw.wire("COLL", "collector strap", "routing", "Metal2", coll_top - coll_bot, per_row, len(rows), record=first)
-        for net, segment, x_range, y_range, devices_served in (
-                ("VB", "base strap-to-trunk via farm", vb_x, (y + base_bot, y + gnd_bot - p["gap"]), per_row),
-                ("GND", "emitter strap-to-trunk via farm", gnd_x, (y + gnd_bot, y + gnd_top), per_row),
-                ("COLL", "collector strap-to-trunk via farm", coll_x, (y + coll_bot, y + coll_top), per_row)):
+                  n_dev, len(rows), record=first)
+        draw.wire("GND", "emitter strap", "routing", "Metal2", gnd_top - gnd_bot, n_dev, len(rows), record=first)
+        draw.wire("COLL", "collector strap", "routing", "Metal2", coll_top - coll_bot, n_dev, len(rows), record=first)
+        for net, segment, x_range, y_range in (
+                ("VB", "base strap-to-trunk via farm", vb_x, (y + base_bot, y + gnd_bot - p["gap"])),
+                ("GND", "emitter strap-to-trunk via farm", gnd_x, (y + gnd_bot, y + gnd_top)),
+                ("COLL", "collector strap-to-trunk via farm", coll_x, (y + coll_bot, y + coll_top))):
             x0f, x1f = x_range[0] + inset[via2], x_range[1] - inset[via2]
             y0f, y1f = y_range[0] + inset[via2], y_range[1] - inset[via2]
             if x1f < x0f or y1f < y0f:
@@ -543,54 +569,67 @@ def route(layout, top, devices, names, params_um, cell_name):
             centers = grid(x0f, y0f, x1f, y1f, pitch)
             if farm_sizes.setdefault(segment, len(centers)) != len(centers):
                 raise SystemExit(f"route.py: the {segment} differs between rows")
-            draw.farm(net, segment, "routing", "Via2", centers, devices_served, len(rows), record=first)
+            draw.farm(net, segment, "routing", "Via2", centers, n_dev, len(rows), record=first)
 
     draw.box("Metal3", vb_x[0], south, vb_x[1], y1 + gnd_bot - p["gap"])
-    draw.wire("VB", "base trunk and pad", "routing", "Metal3", vb_x[1] - vb_x[0], n_dev)
+    draw.wire("VB", "base trunk and pad", "routing", "Metal3", vb_x[1] - vb_x[0], n_units)
     draw.box("Metal3", gnd_x[0], south, gnd_x[1], y1 + gnd_top)
-    draw.wire("GND", "ground trunk", "routing", "Metal3", gnd_x[1] - gnd_x[0], n_dev)
+    draw.wire("GND", "ground trunk", "routing", "Metal3", gnd_x[1] - gnd_x[0], n_units)
     draw.box("Metal3", coll_x[0], y0 + coll_bot, coll_x[1], north + pad_h)
-    draw.wire("COLL", "collector trunk", "routing", "Metal3", coll_x[1] - coll_x[0], n_dev)
+    draw.wire("COLL", "collector trunk", "routing", "Metal3", coll_x[1] - coll_x[0], n_units)
 
-
-    # ---- bias branch (issue #344): XQref (C and B joined = VREF), Rb (VB - VREF), substrate tap.
-    # XQref is a second placed npn13G2 wired like one row of the array: collector post and base
-    # strap on Metal1, the two joined by a Metal2 jumper west of the cell, the emitter strap east
-    # to the GND trunk (extended south). VREF leaves on a Metal3 pad over the jumper.
-    d1 = devices[names["XQ1"]]
-    dx = p["ref_x"] - (centre(d1["terms"]["C"]["rect"])[0] - post_half)
-    dy = p["ref_y"] - d1["bbox"].bottom
+    # ---- bias branch (issue #344): XQref, Nx unit cells with C and B joined (VREF), Rb (VB - VREF),
+    # substrate tap. The XQref row sits south of the array, one row of the array's own wiring in
+    # which collector and base are one net: collector post and base strap on Metal1 per cell, a
+    # Metal2 collector band and base band along the whole row (both VREF), joined by one Metal2
+    # jumper west of the first cell; the emitter band runs east on Metal2 to the GND trunk
+    # (extended south). VREF leaves on a Metal3 pad over the jumper.
+    d1 = devices[rows[0][0]]
     if d1["trans"].rot != 0 or d1["trans"].is_mirror():
         raise SystemExit("route.py: the placed HBTs are rotated; XQref is placed unrotated")
-    ref_trans = db.Trans(db.Vector(d1["trans"].disp.x + dx, d1["trans"].disp.y + dy))
-    top.insert(db.CellInstArray(layout.cell(cell_name).cell_index(), ref_trans))
+    template_x = centre(d1["terms"]["C"]["rect"])[0] - post_half  # the array post's west edge
     yr = p["ref_y"]
-    cx, xb = centre(d1["terms"]["C"]["rect"])[0] + dx, centre(d1["terms"]["B"]["rect"])[0] + dx
-    rx0, rx1 = cx - post_half, cx + post_half
-    jw = p["jumper_width"]
-    jx0 = rx0 - p["gap"] - jw
-    draw.text("instance name", "XQref", d1["bbox"].left + dx + nm(0.1), yr + nm(0.1))
-    draw.box("Metal1", rx0, yr + c_bot, rx1, yr + coll_top)
-    hw = p["base_farm_half_width"]
-    draw.farm("COLL", "ref", "routing", "Via1", grid(rx0 + inset[via1], yr + coll_bot + inset[via1],
-              rx1 - inset[via1], yr + coll_top - inset[via1], pitch), 1, record=False)
-    draw.farm("VB", "ref", "routing", "Via1", grid(xb - hw + inset[via1], yr + base_bot + inset[via1],
-              xb + hw - inset[via1], yr + b_bot - inset[via1], pitch), 1, record=False)
-    draw.box("Metal1", xb - hw, yr + base_bot, xb + hw, yr + b_top)
+    hw, jw = p["base_farm_half_width"], p["jumper_width"]
+    half1, half2, half3 = via1 // 2, via2 // 2, nm(0.25)
+    ref, ref_origins = [], []
+    for u in range(units):
+        dx = p["ref_x"] + u * pitch_x - template_x
+        dy = yr - d1["bbox"].bottom
+        top.insert(db.CellInstArray(layout.cell(cell_name).cell_index(),
+                                    db.Trans(db.Vector(d1["trans"].disp.x + dx, d1["trans"].disp.y + dy))))
+        cx, xb = centre(d1["terms"]["C"]["rect"])[0] + dx, centre(d1["terms"]["B"]["rect"])[0] + dx
+        rx0, rx1 = cx - post_half, cx + post_half
+        jx0 = rx0 - p["gap"] - jw
+        ref.append((rx0, rx1, jx0))
+        ref_origins.append((d1["bbox"].left + dx, yr))
+        draw.text("instance name", "XQref", d1["bbox"].left + dx + nm(0.1), yr + nm(0.1))
+        draw.box("Metal1", rx0, yr + c_bot, rx1, yr + coll_top)
+        draw.farm("VREF", "ref collector post via farm", "routing", "Via1",
+                  grid(rx0 + inset[via1], yr + coll_bot + inset[via1], rx1 - inset[via1],
+                       yr + coll_top - inset[via1], pitch), 1, record=False)
+        draw.farm("VREF", "ref base via farm", "routing", "Via1",
+                  grid(xb - hw + inset[via1], yr + base_bot + inset[via1], xb + hw - inset[via1],
+                       yr + b_bot - inset[via1], pitch), 1, record=False)
+        draw.box("Metal1", xb - hw, yr + base_bot, xb + hw, yr + b_top)
+    rx0, _, jx0 = ref[0]
+    rx1 = ref[-1][1]
+    ref_right = d1["bbox"].right + (p["ref_x"] + (units - 1) * pitch_x - template_x)
     draw.box("Metal2", jx0, yr + base_bot, rx1, yr + gnd_bot - p["gap"])
     draw.box("Metal2", jx0, yr + coll_bot, rx1, yr + coll_top)
     draw.box("Metal2", jx0, yr + base_bot, jx0 + jw, yr + coll_top)
     draw.box("Metal2", rx0, yr + gnd_bot, gnd_x[1], yr + gnd_top)
     draw.box("Metal3", gnd_x[0], yr + gnd_bot, gnd_x[1], south)
     x0f, x1f = gnd_x[0] + inset[via2], gnd_x[1] - inset[via2]
-    draw.farm("GND", "ref", "routing", "Via2", grid(x0f, yr + gnd_bot + inset[via2], x1f,
-              yr + gnd_top - inset[via2], pitch), 1, record=False)
-    # VREF pad on Metal3 over the jumper.
+    draw.farm("GND", "ref emitter strap-to-trunk via farm", "routing", "Via2",
+              grid(x0f, yr + gnd_bot + inset[via2], x1f, yr + gnd_top - inset[via2], pitch), 1, record=False)
+    # VREF pad on Metal3 over the first jumper.
     vx0 = p["vref_pad_x"]
     vpad = (vx0, yr + nm(0.5), vx0 + p["pad_width"], yr + nm(0.5) + pad_h)
     draw.box("Metal3", *vpad)
-    draw.farm("VREF", "ref", "routing", "Via2", grid(max(jx0, vpad[0]) + inset[via2], max(yr + base_bot, vpad[1]) + inset[via2],
-              min(jx0 + jw, vpad[2]) - inset[via2], min(yr + coll_top, vpad[3]) - inset[via2], pitch), 1, record=False)
+    draw.farm("VREF", "ref strap-to-pad via farm", "routing", "Via2",
+              grid(max(jx0, vpad[0]) + inset[via2], max(yr + base_bot, vpad[1]) + inset[via2],
+                   min(jx0 + jw, vpad[2]) - inset[via2], min(yr + coll_top, vpad[3]) - inset[via2], pitch),
+              1, record=False)
     # Rb: rppd, body along x, 1 kohm at the typical sheet resistance; VB side west, VREF side east.
     body = rb_length_nm()
     ext = body - 500
@@ -601,7 +640,6 @@ def route(layout, top, devices, names, params_um, cell_name):
     east = (rtx + 280, rty + 250)         # bottom head: the VREF end
     for (px, py), label in ((west, "Rb.1"), (east, "Rb.2")):
         draw.text("instance name", label, px, py)
-    half1, half2, half3 = via1 // 2, via2 // 2, nm(0.25)
     draw.box("Via1", west[0] - half1, west[1] - half1, west[0] + half1, west[1] + half1)
     draw.box("Metal2", west[0] - half3, west[1] - half3, west[0] + half3, west[1] + half3)
     draw.box("Via2", west[0] - half2, west[1] - half2, west[0] + half2, west[1] + half2)
@@ -609,8 +647,10 @@ def route(layout, top, devices, names, params_um, cell_name):
     draw.box("Metal3", vb_x[0], west[1] - nm(0.5), vb_x[1], south)
     draw.box("Via1", east[0] - half1, east[1] - half1, east[0] + half1, east[1] + half1)
     draw.box("Metal2", east[0] - half3, east[1] - half3, jx0 + nm(0.5), east[1] + half3)
-    # Substrate tap: the PDK ptap cell's geometry on the emitter strap's Metal2 (GND).
-    tx, ty = p["tap_x"] - 390, yr + (gnd_bot + gnd_top) // 2 // GRID * GRID - 390
+    # Substrate tap: the PDK ptap cell's geometry on the XQref row's emitter strap (Metal2, GND),
+    # east of the row, under the strap's run to the GND trunk.
+    tx = grid_midpoint(ref_right, gnd_x[0]) - 390
+    ty = yr + (gnd_bot + gnd_top) // 2 // GRID * GRID - 390
     for layer, dt, x0, y0, x1, y1 in PTAP_CELL:
         draw.raw(layer, dt, x0 + tx, y0 + ty, x1 + tx, y1 + ty)
     tc = (tx + 390, ty + 390)
@@ -629,13 +669,13 @@ def route(layout, top, devices, names, params_um, cell_name):
     }
     # ---- Cin (VB to RFIN) and Cblock (RFOUT to COLL): the bottom plate takes the pad net, the top
     # plate the internal net (CAP_PLATES). Cin sits west of the circuit, Cblock east of it.
-    tile, vmim_count = mim_tile(layout, params_um)
-    cap_width = CAP_COLS * nm(params_um["mim_side"]) + (CAP_COLS - 1) * nm(params_um["mim_gap"])
+    tile, vmim_count = mim_tile(layout, PARAMS_UM)
+    cap_width = CAP_COLS * nm(PARAMS_UM["mim_side"]) + (CAP_COLS - 1) * nm(PARAMS_UM["mim_gap"])
     caps = {
-        "Cin": draw_cap(draw, top, tile, params_um, "Cin", p["cin_x_east"] - cap_width, +1,
+        "Cin": draw_cap(draw, top, tile, PARAMS_UM, "Cin", p["cin_x_east"] - cap_width, +1,
                         (pads["RFIN"][1], pads["RFIN"][3]), pads["RFIN"][2] - nm(1.0),
                         p["cin_top_y"], vb_x[0] + nm(1.0)),
-        "Cblock": draw_cap(draw, top, tile, params_um, "Cblock", p["cblock_x_west"], -1,
+        "Cblock": draw_cap(draw, top, tile, PARAMS_UM, "Cblock", p["cblock_x_west"], -1,
                            (pads["RFOUT"][1], pads["RFOUT"][3]), pads["RFOUT"][0] + nm(1.0),
                            p["cblock_top_y"], coll_x[1] - nm(1.0)),
     }
@@ -652,16 +692,25 @@ def route(layout, top, devices, names, params_um, cell_name):
         cx, cy = (x0p + x1p) // 2, (y0p + y1p) // 2
         draw.text("Metal3.text", name, cx, cy)
 
+    # Every unit cell is the same unrotated PDK cell, so one terminal table, measured from a
+    # cell's lower-left corner, applies to each origin listed under a device.
+    ox, oy = d1["bbox"].left, d1["bbox"].bottom
+    terminals = {t: {"layer": d["layer"], "rect_um": [um(d["rect"].left - ox), um(d["rect"].bottom - oy),
+                                                     um(d["rect"].right - ox), um(d["rect"].top - oy)],
+                     "probe_layer": ROLE[d["layer"]],
+                     "probe_um": [um(centre(d["rect"])[0] - ox), um(centre(d["rect"])[1] - oy)]}
+                 for t, d in d1["terms"].items()}
+    origins = {name: [(devices[k]["bbox"].left, devices[k]["bbox"].bottom) for k in ks]
+               for name, ks in groups.items()}
+    origins["XQref"] = ref_origins
     routing = {
         "top": top.name,
-        "devices": {name: {"instance_origin_um": um_box(devices[names[name]]["bbox"])[:2],
-                           "terminals": {t: {"layer": d["layer"], "rect_um": um_box(d["rect"]),
-                                             "probe_layer": ROLE[d["layer"]],
-                                             "probe_um": [um(v) for v in centre(d["rect"])]}
-                                         for t, d in devices[names[name]]["terms"].items()}}
-                    for name in order},
+        "units_per_device": units,
+        "devices": {name: {"unit_cells": len(ks), "instance_origins_um": [[um(x), um(y)] for x, y in ks],
+                           "terminals_from_origin_um": terminals}
+                    for name, ks in sorted(origins.items(), key=lambda kv: (kv[0] == "XQref", int(kv[0][2:]) if kv[0] != "XQref" else 0))},
         "levels_um": {k: ([um(v) for v in vs] if isinstance(vs, list) else um(vs)) for k, vs in levels.items()},
-        "params_um": dict(params_um),
+        "params_um": dict(PARAMS_UM),
         "ports": [{"name": name, "pin": is_port, "layer": "Metal3", "rect_um": [um(v) for v in pads[name]],
                    "label_um": [um((pads[name][0] + pads[name][2]) // 2), um((pads[name][1] + pads[name][3]) // 2)]}
                   for name, is_port in PORTS],
@@ -699,15 +748,16 @@ def check_pins(layout, top):
 def probes(layout, top):
     check_pins(layout, top)
     _cell, devices = placed_devices(layout, top)
-    names = name_instances(devices, instance_texts(layout, top))
+    groups = name_instances(devices, instance_texts(layout, top))
     out = []
-    for name in sorted(names, key=lambda s: (s == "XQref", int(s[2:]) if s != "XQref" else 0)):
-        for term in TERMINALS:
-            d = devices[names[name]]["terms"][term]
-            x, y = centre(d["rect"])
-            net = "VREF" if name == "XQref" and term in "CB" else NET_OF[term]
-            out.append({"name": f"{name}.{term}", "net": net, "layer": ROLE[d["layer"]],
-                        "x": um(x), "y": um(y)})
+    for name, ks in sorted(groups.items(), key=lambda kv: (kv[0] == "XQref", int(kv[0][2:]) if kv[0] != "XQref" else 0)):
+        nets = REF_NET_OF if name == "XQref" else NET_OF
+        for unit, k in enumerate(ks, 1):  # south to north
+            for term in TERMINALS:
+                d = devices[k]["terms"][term]
+                x, y = centre(d["rect"])
+                out.append({"name": f"{name}#{unit}.{term}", "net": nets[term], "layer": ROLE[d["layer"]],
+                            "x": um(x), "y": um(y)})
     # Rb's two Metal1 end pads and the substrate tap's Metal1 pad, named by texts on 63/0.
     nets = {"Rb.1": "VB", "Rb.2": "VREF", "TAP.B": "GND"}
     for string, point in sorted(instance_texts(layout, top), key=lambda t: t[0]):
@@ -776,41 +826,51 @@ def check_rules(layout, top):
 
 
 def main(argv=None):
-    argv = sys.argv[1:] if argv is None else argv
-    if len(argv) == 2 and argv[0] == "--check-rules":
+    parser = argparse.ArgumentParser(prog="route.py", description=__doc__.split("\n\n", 1)[0])
+    parser.add_argument("--units", type=int, metavar="N",
+                        help="unit cells per netlist device (its Nx); the placement is N unit rows "
+                             "by one column per device")
+    parser.add_argument("--routing", metavar="JSON", help="also write the routing record here")
+    parser.add_argument("--probes", metavar="GDS", help="print the probes of a routed stream")
+    parser.add_argument("--check-rules", metavar="GDS", help="evaluate the BEOL rules, exit 1 on a violation")
+    parser.add_argument("input", nargs="?", help="the `klt gen bjt_array` placement")
+    parser.add_argument("output", nargs="?", help="the routed stream to write")
+    args = parser.parse_args(argv)
+    if args.probes or args.check_rules:
+        if args.input or args.output or args.units or args.routing:
+            parser.error("--probes and --check-rules take one stream and nothing else")
         layout = db.Layout()
-        layout.read(argv[1])
+        layout.read(args.probes or args.check_rules)
+        if args.probes:
+            json.dump(probes(layout, single_top(layout)), sys.stdout, indent=2)
+            sys.stdout.write("\n")
+            return 0
         counts = check_rules(layout, single_top(layout))
         json.dump(counts, sys.stdout, indent=2, sort_keys=True)
-        failed = {k: v for k, v in counts.items() if v}
         sys.stdout.write("\n")
+        failed = {k: v for k, v in counts.items() if v}
         if failed:
             sys.stderr.write(f"route.py: --check-rules failed: {failed}\n")
             return 1
         return 0
-    if len(argv) == 2 and argv[0] == "--probes":
-        layout = db.Layout()
-        layout.read(argv[1])
-        json.dump(probes(layout, single_top(layout)), sys.stdout, indent=2)
-        sys.stdout.write("\n")
-        return 0
-    if len(argv) not in (2, 4) or (len(argv) == 4 and argv[2] != "--routing"):
-        sys.stderr.write(__doc__)
-        return 2
+    if not (args.input and args.output):
+        parser.error("routing needs <placement.gds> <routed.gds> --units N")
+    if args.units is None or args.units < 1:
+        parser.error("--units N (N >= 1) is required: it is the devices' Nx")
     layout = db.Layout()
-    layout.read(argv[0])
+    layout.read(args.input)
     if abs(layout.dbu - DBU_UM) > 1e-12:
         raise SystemExit(f"route.py: dbu {layout.dbu} is not {DBU_UM} um")
     top = single_top(layout)
     _cell, devices = placed_devices(layout, top)
-    names = name_instances(devices, None)
-    routing = route(layout, top, devices, names, PARAMS_UM, _cell)
+    groups = name_instances(devices, None)
+    routing = route(layout, top, devices, groups, _cell)
     options = db.SaveLayoutOptions()
     options.format = "GDS2"
     options.gds2_write_timestamps = False
-    layout.write(argv[1], options)
-    if len(argv) == 4:
-        with open(argv[3], "w") as fh:
+    layout.write(args.output, options)
+    if args.routing:
+        with open(args.routing, "w") as fh:
             json.dump(routing, fh, indent=2)
             fh.write("\n")
     return 0

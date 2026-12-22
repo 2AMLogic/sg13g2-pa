@@ -219,9 +219,11 @@ def test_the_matched_record_states_the_chip_boundary_and_the_ideality(tmp_path):
     """AC 3 and AC 11."""
     md, _doc = _render(str(tmp_path), "match")
     assert "chip boundary is `RFOUT`" in md
-    # which elements are on which side
-    assert "`Lchoke`, `Cblock`, `Cin`" in md
+    # which elements are on which side: the choke ideal, the capacitors PDK devices (DR 0008)
+    assert "`Lchoke` (ideal), `Cblock` and `Cin` (PDK `cap_cmim`)" in md
     assert "`Vbsense`, `Lmatch`" in md
+    assert "decision record 0008" in md and "`cap_cmim`, `rppd`" in md
+    assert "through **ideal passives" not in md
     assert "ideal and lossless" in md.lower()
     assert "no inductor model is used" in md.lower()
     assert "DR 0001 D-1" in md

@@ -11,6 +11,14 @@
           {
             "lib": "libs.tech/ngspice/models/cornerHBT.lib",
             "section": "hbt_typ_stat"
+          },
+          {
+            "lib": "libs.tech/ngspice/models/cornerCAP.lib",
+            "section": "cap_typ"
+          },
+          {
+            "lib": "libs.tech/ngspice/models/cornerRES.lib",
+            "section": "res_typ"
           }
         ]
       }
@@ -125,6 +133,11 @@
     "keep_artifacts": true,
     "ngspice_init": [
       "set numdgt=8"
+    ],
+    "osdi_preload": [
+      {
+        "pdk_relative": "libs.tech/ngspice/osdi/r3_cmc.osdi"
+      }
     ]
   },
   "batch": {

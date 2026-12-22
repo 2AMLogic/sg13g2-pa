@@ -9,7 +9,7 @@ this set; see [`attest/item1.json`](../attest/item1.json).
 | File | Role |
 |---|---|
 | `sg13g2-pa.sch` | Source. Single flat schematic with three labelled groups: PA core, bias, matching / bias feed |
-| `xschemrc` | Source. Symbol search path: xschem's stock `devices/` plus the PDK's `libs.tech/xschem` (`sg13g2_pr/npn13G2.sym`). Reads `$PDK_ROOT` and `$PDK` |
+| `xschemrc` | Source. Symbol search path: xschem's stock `devices/` plus the PDK's `libs.tech/xschem` (`sg13g2_pr/npn13G2.sym`, `rppd.sym`, `cap_cmim.sym`). Reads `$PDK_ROOT` and `$PDK` |
 | `netlist/sg13g2-pa.spice` | Derived by `klt netlist --block`; an includable `.subckt sg13g2-pa RFIN RFOUT VCC GND`. Never hand-edited |
 
 The schematic is a single flat sheet rather than three sub-schematics: with
@@ -26,19 +26,25 @@ which is **PROPOSED, not ratified**:
 - Supply nominal 0.8 V. The supply is a testbench matter (`VCC` is a port);
   the netlist carries no source. Supply, flavour and thermal spec rows stay
   DRAFT.
-- **Matching is ideal passives only.** `Lchoke` (VCC to collector), `Cblock`
-  (collector to `RFOUT`) and `Cin` (`RFIN` to the base bus) are lossless,
-  with no self-resonance. Their values (100 nH, 100 pF, 100 pF) are
-  non-tuned placeholders for bias feed and DC blocking, not a match, and are
-  not derived from any band. `RFOUT` is the off-chip match boundary. The
-  band follows `sg13g2-lna`'s ratified band and has not been cited here yet.
-  Any Pout or PAE figure derived from this netlist is **through ideal
-  passives**.
+- **Matching: one ideal element and two PDK capacitors.** `Lchoke` (VCC to
+  collector) is lossless, with no self-resonance, and off-chip (decision
+  record 0007). `Cblock` (top plate on the collector, bottom plate on
+  `RFOUT`) and `Cin` (top plate on the base bus, bottom plate on `RFIN`) are
+  PDK `cap_cmim` devices, 12 tiles of 74.5 x 74.5 um each, 100.05 pF nominal
+  at the typical corner ([decision record 0008](../spec/decision-records/0008-schematic-pdk-passive-models.md)).
+  Their values (100 nH, 100 pF, 100 pF) are non-tuned placeholders for bias
+  feed and DC blocking, not a match, and are not derived from any band.
+  `RFOUT` is the off-chip match boundary. The band follows `sg13g2-lna`'s
+  ratified band and has not been cited here yet. Any Pout or PAE figure
+  derived from this netlist is **through an ideal inductor**; figures in the
+  records before decision record 0008 are through ideal passives altogether.
 - **Bias** is an ideal 1 mA reference current into a diode-connected
-  `npn13G2` (`Nx=10`), mirrored 1:14 to the array through `Rb` (1 kΩ). The
-  1 mA, the 1 kΩ and the resulting quiescent current are placeholders: the
-  bias point is set against the load-line record by the large-signal bench,
-  not by this issue. No temperature or beta compensation is modelled.
+  `npn13G2` (`Nx=10`), mirrored 1:14 to the array through `Rb`, a PDK
+  `rppd` of 0.5 x 1.675 um with its substrate on GND (1.000 kOhm nominal at
+  the typical sheet resistance; decision record 0008). The 1 mA, the 1 kOhm
+  and the resulting quiescent current are placeholders: the bias point is
+  set against the load-line record by the large-signal bench, not by this
+  issue. No temperature or beta compensation is modelled.
 - No inductor model is used and no `sg13g2-vco` inductor number appears. The
   `consumes` question (DR 0001 D-1) stays open and flagged.
 - No breakdown, `V_CE`/`V_CB` peak, Pout or PAE claim is made by this
@@ -52,19 +58,21 @@ run `xschem` directly. It needs xschem and the pinned SG13G2 PDK
 
 ```console
 source sim/env.sh
-uvx --from "klayout-tools==0.9.1" klt netlist design/sg13g2-pa.sch \
+uvx --from "klayout-tools==0.10.9" klt netlist design/sg13g2-pa.sch \
     -o design/netlist/sg13g2-pa.spice --rcfile design/xschemrc --block
 ```
 
 ## Check for drift (non-mutating)
 
 ```console
-uvx --from "klayout-tools==0.9.1" klt netlist design/sg13g2-pa.sch \
+uvx --from "klayout-tools==0.10.9" klt netlist design/sg13g2-pa.sch \
     -o design/netlist/sg13g2-pa.spice --rcfile design/xschemrc --block --check
 ```
 
 Exit `0` (`status: match`) when the committed netlist is what the schematic
-produces, `3` (`status: drifted`) when it is not. Nothing is written. Shown
+produces, `3` (`status: drifted`) when it is not. The comparison is
+normalised: the header lines `klt netlist` writes (`klt-netlist-inputs`,
+`sch_path`) name the run and are not compared. Nothing is written. Shown
 at creation: changing `100n` to `101n` in the committed netlist makes this
 exit `3`; restoring it exits `0`. A stock CI runner has neither xschem nor
 the PDK, so the inventory marks this check `local_only`: `klt signoff

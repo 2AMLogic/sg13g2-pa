@@ -89,9 +89,10 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
       "off is DR 0003, PROPOSED -- the spec's Supply row is not ratified, so no verdict "
       "below is a pass claim; each is a per-cell finding.")
     w("")
-    w("**Simulated** (ngspice), **through ideal passives** (the DUT's `Lchoke`/`Cblock`/"
-      "`Cin` are lossless, no self-resonance, no inductor model). The network is not "
-      "matched (placeholder passives), so a poor S11 is the honest bench output.")
+    w("**Simulated** (ngspice). The DUT's `Lchoke` is **ideal** (lossless, no "
+      "self-resonance, no inductor model); `Cblock`, `Cin` and `Rb` are PDK devices "
+      "(`cap_cmim`, `rppd`; decision record 0008) at the cell's R/C corner. The network "
+      "is not matched (placeholder passives), so a poor S11 is the honest bench output.")
     w("")
     w("## Conditions")
     w("")
@@ -105,8 +106,8 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
       f"`corners/{rid}/`). Quiescent point: the DUT's own mirror bias at the cell's "
       "Vcc. Self-heating on (card default).")
     w("- **R/C process sections**: the spec pairs `res_*`/`cap_*` with the HBT corner of "
-      "the same name, but the DUT's passives are ideal ngspice elements, so no R/C "
-      "corner applies to them; only the HBT section moves.")
+      "the same name, and the DUT's `Cblock`/`Cin`/`Rb` are PDK devices (decision record "
+      "0008), so every cell loads `cap_<corner>` and `res_<corner>` beside its HBT section.")
     w(f"- DC solve: `.options gmin={gdb.AC_GMIN:g}` -- convergence aid (issue #188); "
       "keeps the 125 C cells' stepping clean without moving the OP or the sweep.")
     w(f"- Source and load: {_port_z()}, S-parameter reference {gdb.RS_OHM:g} ohm; "
@@ -215,8 +216,9 @@ def main(argv):
     w = out.append
     w(f"# {'ac-gain' if kind == 'gain' else 'ac-stability'} record {rid}")
     w("")
-    w("**Simulated** (ngspice), nominal cell only, **through ideal passives** (the DUT's "
-      "`Lchoke`/`Cblock`/`Cin` are lossless, no self-resonance, no inductor model). "
+    w("**Simulated** (ngspice), nominal cell only. The DUT's `Lchoke` is **ideal** "
+      "(lossless, no self-resonance, no inductor model); `Cblock`, `Cin` and `Rb` are "
+      "PDK devices (decision record 0008). "
       "Not a pass/fail claim: this record shows the bench runs cold. The topology "
       "(DR 0003) is PROPOSED and the Supply row is DRAFT.")
     w("")

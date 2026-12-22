@@ -74,6 +74,10 @@ UNIT_TIMEOUT_S = 120
 # mechanism each section actually exercises; for these decks it is a label,
 # not a control (klt feeds ngspice one combined rndseed either way -- see the
 # request comment in mc_pilot_record.py's "Tool check" section).
+# The DUT's PDK passives (cap_cmim, rppd; decision record 0008) are modelled at
+# their typical sections in both requests (`passives="typ"`), with the resistor's
+# Verilog-A model preloaded (`osdi`): this pilot measures the HBT sections'
+# variation, and the passives add none.
 SECTIONS = {
     "stat": ("hbt_typ_stat", "process"),
     "mismatch": ("hbt_typ_mismatch", "mismatch"),
@@ -164,7 +168,7 @@ def dc_request(section_key):
     req = bench_gen.request(
         "mc_op.spice", {"kind": "op", "args": ""}, _dc_options(),
         [section], [gdb.TEMP_NOM_C], monte_carlo=mc, measurements=dc_measurements(),
-        batch=True)
+        batch=True, passives="typ", osdi=[bench_gen.OSDI_R3_CMC])
     req["remote"] = {"hosts": gdb.batch_hosts(N_SAMPLES, UNIT_TIMEOUT_S)}
     return req
 
@@ -175,7 +179,8 @@ def ac_request(section_key):
         "mc_ac_gain.spice",
         gdb.ac_gain_analysis(),
         gdb.ac_options(timeout_s=UNIT_TIMEOUT_S),
-        [section], [gdb.TEMP_NOM_C], monte_carlo=mc, batch=True)
+        [section], [gdb.TEMP_NOM_C], monte_carlo=mc, batch=True, passives="typ",
+        osdi=[bench_gen.OSDI_R3_CMC])
     req["remote"] = {"hosts": gdb.batch_hosts(N_SAMPLES, UNIT_TIMEOUT_S)}
     return req
 
@@ -190,7 +195,8 @@ def _probe_request(extra):
     mc, section = _mc("mismatch", extra=extra)
     req = bench_gen.request(
         "mc_op.spice", {"kind": "op", "args": ""}, _dc_options(timeout_s=60),
-        [section], [gdb.TEMP_NOM_C], monte_carlo=mc, measurements=dc_measurements())
+        [section], [gdb.TEMP_NOM_C], monte_carlo=mc, measurements=dc_measurements(),
+        passives="typ", osdi=[bench_gen.OSDI_R3_CMC])
     req["backend"] = "local"
     return req
 

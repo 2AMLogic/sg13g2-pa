@@ -8,7 +8,7 @@ S {}
 E {}
 T {sg13g2-pa  single-stage npn13G2 array PA core, bias and ideal match boundary} -600 -700 0 0 0.6 0.6 {}
 T {Topology: DR 0003 (PROPOSED, not ratified): 14 x npn13G2 Nx=10 in parallel (140 Nx units), single common-emitter stage, no stack, 0.8 V nominal} -600 -650 0 0 0.35 0.35 {}
-T {Passives are IDEAL (no loss, no self-resonance). Any Pout/PAE derived from this netlist is 'through ideal passives'. No inductor model is used (DR 0001 D-1 open)} -600 -620 0 0 0.35 0.35 {}
+T {Passives: Cin and Cblock are PDK cap_cmim (12 x 74.5 um tiles, 100 pF nominal) and Rb a PDK rppd (0.5 x 1.675 um, 1 kohm nominal), DR 0008. Lchoke is IDEAL and off-chip (DR 0007): any Pout/PAE is 'through an ideal inductor'. No inductor model is used (DR 0001 D-1 open)} -600 -620 0 0 0.35 0.35 {}
 C {devices/ipin.sym} -600 -500 0 0 {name=p1 lab=RFIN}
 C {devices/opin.sym} -600 -460 0 0 {name=p2 lab=RFOUT}
 C {devices/iopin.sym} -600 -420 0 0 {name=p3 lab=VCC}
@@ -93,16 +93,16 @@ C {devices/lab_pin.sym} -520 420 0 0 {name=lq1 sig_type=std_logic lab=VREF}
 C {devices/lab_pin.sym} -560 450 0 0 {name=lq2 sig_type=std_logic lab=VREF}
 C {devices/lab_pin.sym} -520 480 0 0 {name=lq3 sig_type=std_logic lab=GND}
 C {devices/lab_pin.sym} -520 450 0 0 {name=lq4 sig_type=std_logic lab=GND}
-C {devices/res.sym} -300 330 1 0 {name=Rb value=1k m=1}
+C {sg13g2_pr/rppd.sym} -300 330 1 0 {name=Rb model=rppd w=0.5u l=1.675u m=1 b=0 body=GND value=1k}
 C {devices/lab_pin.sym} -330 330 0 0 {name=lr1 sig_type=std_logic lab=VREF}
 C {devices/lab_pin.sym} -270 330 0 0 {name=lr2 sig_type=std_logic lab=VB}
-T {MATCHING / BIAS FEED: ideal passives only, off-chip match boundary at RFOUT. Values are non-tuned placeholders, not a match} 200 200 0 0 0.4 0.4 {}
+T {MATCHING / BIAS FEED: PDK MIM capacitors (Cin: VB over RFIN, Cblock: COLL over RFOUT, top plate first, DR 0008); Lchoke ideal and off-chip (DR 0007). Off-chip match boundary at RFOUT. Values are non-tuned placeholders, not a match} 200 200 0 0 0.4 0.4 {}
 C {devices/ind.sym} 260 330 0 0 {name=Lchoke value=100n m=1}
 C {devices/lab_pin.sym} 260 300 0 0 {name=lm1 sig_type=std_logic lab=VCC}
 C {devices/lab_pin.sym} 260 360 0 0 {name=lm2 sig_type=std_logic lab=COLL}
-C {devices/capa.sym} 500 330 1 0 {name=Cblock value=100p m=1}
-C {devices/lab_pin.sym} 470 330 0 0 {name=lm3 sig_type=std_logic lab=COLL}
-C {devices/lab_pin.sym} 530 330 0 0 {name=lm4 sig_type=std_logic lab=RFOUT}
-C {devices/capa.sym} 760 330 1 0 {name=Cin value=100p m=1}
+C {sg13g2_pr/cap_cmim.sym} 500 330 1 0 {name=Cblock model=cap_cmim w=74.5u l=74.5u m=12}
+C {devices/lab_pin.sym} 470 330 0 0 {name=lm3 sig_type=std_logic lab=RFOUT}
+C {devices/lab_pin.sym} 530 330 0 0 {name=lm4 sig_type=std_logic lab=COLL}
+C {sg13g2_pr/cap_cmim.sym} 760 330 1 0 {name=Cin model=cap_cmim w=74.5u l=74.5u m=12}
 C {devices/lab_pin.sym} 730 330 0 0 {name=lm5 sig_type=std_logic lab=RFIN}
 C {devices/lab_pin.sym} 790 330 0 0 {name=lm6 sig_type=std_logic lab=VB}

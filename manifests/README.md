@@ -2,7 +2,7 @@
 
 This directory holds this block's `klt signoff` input and its committed
 output, the machine-readable form of [the T1 checklist shipped with the
-pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.9.1/docs/design-evidence-tiers.md)
+pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.10.9/docs/design-evidence-tiers.md)
 (the checklist is not vendored in this repo; see the file list below).
 
 ## Files
@@ -13,8 +13,9 @@ pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.
   land, each pinning the `content_hash` of what it cites. Items 1 (design
   sources, from `evidence/item1.json`), 2 (layout stream, from
   `evidence/item2.json`), 3 (DRC clean, from
-  `../layout/reports/drc-klt-0.9.1.json`), 9 (testbenches shipped, from
-  `evidence/item9.json`) and 10 (repo hygiene, from `evidence/item10.json`)
+  `../layout/reports/drc-klt-0.10.9.json`), 4 (LVS clean, from
+  `../layout/reports/lvs-runset-klt-0.10.9.json`), 9 (testbenches shipped,
+  from `evidence/item9.json`) and 10 (repo hygiene, from `evidence/item10.json`)
   are cited today. **Item 5 (corner verification) is deliberately not
   cited**: the provisional PVT matrix (#173) put per-cell records on all
   three DUT benches, and `klt signoff --manifest` grades item 5 on every
@@ -26,7 +27,7 @@ pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.
   `unmet, no_evidence`-class until the design iterations (#172, #188, #192)
   close and the benches re-run. Citing it now would grade `unmet` with
   the matrix as evidence; the citation is added when it can grade `met`.
-- **`../layout/reports/drc-klt-0.9.1.json`**: the item-3 citation. Unlike
+- **`../layout/reports/drc-klt-0.10.9.json`**: the item-3 citation. Unlike
   items 1, 2, 9 and 10 there is no `evidence/item3.json` wrapper and no
   `--attest` step: `klt drc` already emits a first-class envelope, so the
   manifest cites the report itself and `klt signoff` grades its `status`
@@ -36,6 +37,15 @@ pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.
   `provenance.input.content_hash` names and what `input_verified` re-hashes.
   Generated, never hand-edited. See "T1 item 3 (DRC)" below for the claim and
   the coverage disclosure that must travel with it.
+- **`../layout/reports/lvs-runset-klt-0.10.9.json`**: the item-4 citation,
+  the closing LVS run of 2026-12-22 on the PDK's own runset (`klt lvs`,
+  `engine: "klayout-runset"`). As with item 3 there is no wrapper: the
+  manifest cites the report and `klt signoff` grades it (`citation.kind:
+  "lvs"`) on `status`, `power_connectivity`, the runset pin and the device
+  census. The manifest's `content_hash` for item 4 is again the **stream's**
+  hash, the report's `provenance.input.content_hash`; the reference netlist is
+  bound separately (`reference_drift`, below). Generated, never hand-edited.
+  See "T1 item 4 (LVS clean)" below.
 - **`../attest/item1.json`**: the item-1 attestation inventory (the xschem
   schematic and `xschemrc`, plus the netlist derived from them with its
   `klt netlist --check` freshness command, `local_only`).
@@ -76,7 +86,7 @@ pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.
   produced from it. Generated, never hand-edited.
 - **The T1-T4 checklist** (not a file here): the grader parses the copy
   bundled with the pinned `klayout-tools` wheel, so the pin fixes its bytes;
-  read it at [the v0.9.1 release tag](https://github.com/2AMLogic/klayout-tools/blob/v0.9.1/docs/design-evidence-tiers.md).
+  read it at [the v0.10.9 release tag](https://github.com/2AMLogic/klayout-tools/blob/v0.10.9/docs/design-evidence-tiers.md).
   The record's `source_doc_content_hash` identifies the exact checklist bytes
   that were parsed.
 - **`sg13g2-pa.signoff.json`**: **the verdict of record**, the committed
@@ -84,8 +94,8 @@ pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.
 - **`../layout/reports/extract-klt-0.9.1.json`** and
   **`../layout/reports/lvs-klt-0.9.1.error.json`**: the staged item-4 census
   run of 2026-12-06 (request `../layout/pa/lvs.request.json`). **Not cited by
-  the manifest**: item 4 is `unmet` / `no_evidence`. See "T1 item 4 (LVS clean)"
-  below; neither is an LVS result, and neither says `match`.
+  the manifest**: neither is an LVS result, and neither says `match`. Kept as
+  the record of that run; see "T1 item 4 (LVS clean)" below.
 - **`../layout/reports/lvs-foundry-ihp-sg13g2-20261210-extracted.cir`** (with
   its `-extraction.log.txt`) and
   **`../layout/reports/lvs-runset-klt-0.9.1.error.json`**: the item-4
@@ -93,32 +103,42 @@ pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.
   (request `../layout/pa/lvs-runset.request.json`; reference
   `../layout/pa/lvs-reference.spice`, which `../layout/pa/lvs_reference.py`
   derives from the item-1 netlist per decision record 0007). The first is
-  the runset's extraction of the committed layout, where every HBT is
-  recognised; the second is the compare, which does not run. **Not cited by
-  the manifest**: no `status` exists. See "T1 item 4 (LVS clean)".
-- **`../layout/reports/connectivity-klt-0.9.1-20261207-r3.json`** and
-  **`../layout/reports/em-20261207-r3.json`**: the routed layout's connectivity
+  the runset's extraction of the one-unit-cell-per-call layout of that date;
+  the second is the compare, which did not run. **Not cited by the
+  manifest**: no `status` exists. Kept as the record of that attempt; see "T1
+  item 4 (LVS clean)".
+- **`../layout/reports/connectivity-klt-0.10.9-20261222.json`** and
+  **`../layout/reports/em-20261222.json`**: the committed layout's connectivity
   record (`klt extract --probe` with `../layout/pa/nets.py`, cross-checked by
   `klt components`; written by `../layout/pa/check-connectivity.sh`) and its
   electromigration record against the DRAFT EM row (written by
   `../layout/pa/em.py`). **Not cited by the manifest**: no T1 item grades
-  either. Both are dated and append-only; see
+  either. Both are dated and append-only, as are their predecessors (the
+  `connectivity-klt-0.9.1-*` and `em-20261207*` files); see
   [`../layout/README.md`](../layout/README.md).
 
 ## Regenerate
 
-Signoff, layout and schematic netlisting use `klayout-tools==0.9.1`.
+Signoff, layout and schematic netlisting use `klayout-tools==0.10.9`
+(`klt.pin` in [`../layout/toolchain.json`](../layout/toolchain.json)).
 Simulation uses 0.10.0 to match the batch fleet (`sim/toolchain.json`).
-0.9.1 is pinned by the #85 operator ruling, which collapsed the signoff and
-layout pins onto one version; it is not a capability floor. The capability
-floor for signoff and layout is 0.9.0: `--attest` first ships in 0.8.0, while
-`--attest 2` (layout stream) and the sg13g2 HBT flavor of `klt gen bjt_array`
-first ship in 0.9.0.
+0.10.9 is the first release that can run **and grade** this block's closing
+LVS run: it writes the SG13G2 native reference cards the IHP runset's reader
+accepts, grades a runset report on a case-folded census with the
+parallel-card accounting of klayout-tools PR #9765 (in releases from 0.10.2),
+and carries the SG13G2 runset pin (`e01bcb1e...` for IHP-Open-PDK v0.3.0).
+The #85 operator ruling still holds the signoff and layout pins on one
+version; the pin is not a capability floor. The capability floor for signoff
+and layout is 0.9.0: `--attest` first ships in 0.8.0, while `--attest 2`
+(layout stream) and the sg13g2 HBT flavor of `klt gen bjt_array` first ship
+in 0.9.0. Every envelope and the record were regenerated at 0.10.9 on
+2026-12-22 (a pin bump also moves the bundled checklist,
+`source_doc_content_hash` in the record).
 
 Item 1 (needs xschem and the PDK; `source sim/env.sh` first):
 
 ```console
-uvx --from "klayout-tools==0.9.1" klt signoff \
+uvx --from "klayout-tools==0.10.9" klt signoff \
     --attest 1 --inventory attest/item1.json -o evidence/item1.json
 ```
 
@@ -133,14 +153,15 @@ python3 -I -c 'import json;print(json.load(open("evidence/item1.json"))["provena
 ```
 
 Up to `klt` 0.8.0 the envelope hashed the inventory file alone, so the two
-values coincided; 0.9.1 hashes the input set and they no longer do. Pinning
-the inventory hash under 0.9.1 grades item 1 `unmet` / `stale_evidence`, and
+values coincided; 0.9.1 and later hash the input set and they no longer do.
+Pinning the inventory hash under 0.10.9 grades item 1 `unmet` /
+`stale_evidence`, and
 `klt signoff --manifest` then re-hashes each of the four members and reports
 them individually (`member <path>: verified`).
 
 This is specific to item 1, the only inventory here that declares a
 multi-file input set (`sources` plus `derived`). Items 9 and 10 declare a
-single input, so 0.9.1 still records `provenance.input.path` for them and
+single input, so 0.10.9 still records `provenance.input.path` for them and
 their manifest hashes stay `sha256sum attest/item9.json` and
 `sha256sum attest/item10.json` as stated below — do not "correct" those to an
 input-set digest.
@@ -150,7 +171,7 @@ Item 2 (the layout stream; regenerate the GDS first, see
 
 ```console
 layout/pa/generate.sh --check   # must pass: the committed GDS reproduces
-uvx --from "klayout-tools==0.9.1" klt signoff --attest 2 \
+uvx --from "klayout-tools==0.10.9" klt signoff --attest 2 \
     --input layout/pa/sg13g2_pa.gds \
     --generator layout/pa/generate.sh \
     --regenerated-hash "sha256:$(sha256sum layout/pa/sg13g2_pa.gds | cut -d' ' -f1)" \
@@ -165,7 +186,7 @@ envelope). Re-running it needs the PDK (`scripts/setup-env.sh`, then
 `source sim/env.sh` for `PDK_ROOT`); the freshness check does not:
 
 ```console
-uvx --from "klayout-tools==0.9.1" klt drc --check layout/reports/drc-klt-0.9.1.json
+uvx --from "klayout-tools==0.10.9" klt drc --check layout/reports/drc-klt-0.10.9.json
 ```
 
 Exit `0` and `status: match` means the committed report still binds the
@@ -173,9 +194,9 @@ committed GDS and deck. Regenerate it — and the record below — whenever
 either hash moves:
 
 ```console
-uvx --from "klayout-tools==0.9.1" klt drc --format json --deck sg13g2 \
+uvx --from "klayout-tools==0.10.9" klt drc --format json --deck sg13g2 \
     --top sg13g2_pa --pdk ihp-sg13g2 --pdk-root "$PDK_ROOT" \
-    layout/pa/sg13g2_pa.gds > layout/reports/drc-klt-0.9.1.json
+    layout/pa/sg13g2_pa.gds > layout/reports/drc-klt-0.10.9.json
 ```
 
 The manifest's `content_hash` for item 3 is
@@ -183,7 +204,7 @@ The manifest's `content_hash` for item 3 is
 is not `clean` is reported as not clean and item 3 goes back to `unmet`; the
 deck is not relaxed and no rule is waived to recover a `met`.
 
-Item 4 has no report to regenerate yet ("T1 item 4 (LVS clean)" below). Its
+Item 4 (the LVS report; the report *is* the envelope, as for item 3). Its
 reference is checked without the PDK:
 
 ```console
@@ -193,15 +214,33 @@ python3 -I layout/pa/lvs_reference.py --check
 Exit `0` and `status: match` when `layout/pa/lvs-reference.spice` and its
 provenance are what decision record 0007 derives from the committed netlist;
 exit `1` and `status: drifted` otherwise. The unit tests run the same check.
-The two commands of the closing-run attempt are under "The closing-run
-attempt".
+The run itself needs the PDK and the standalone KLayout application (after
+`source sim/env.sh`, from the repository root; the request is read from
+stdin so its repository-relative paths resolve there):
+
+```console
+uvx --from "klayout-tools==0.10.9" klt lvs --format json - \
+    < layout/pa/lvs-runset.request.json > layout/reports/lvs-runset-klt-0.10.9.json
+```
+
+Exit `0` and `status: match`. Freshness (`layout`, `reference` and runset
+hashes, then the full replay):
+
+```console
+uvx --from "klayout-tools==0.10.9" klt lvs --check layout/reports/lvs-runset-klt-0.10.9.json
+uvx --from "klayout-tools==0.10.9" klt lvs --check layout/reports/lvs-runset-klt-0.10.9.json --rerun
+```
+
+Both exit `0` with `status: match` on the committed report. Regenerate the
+report, and then the record, whenever the GDS, the reference or the pin
+moves.
 
 Item 9 (runs every cold start for real, so it needs `scripts/setup-env.sh`
 done, ngspice, a `python3` with numpy on `PATH`, and the batch fleet for the grid
 benches; several minutes, and it appends a record under each bench's `records/`):
 
 ```console
-uvx --from "klayout-tools==0.9.1" klt signoff \
+uvx --from "klayout-tools==0.10.9" klt signoff \
     --attest 9 --inventory attest/item9.json -o evidence/item9.json
 ```
 
@@ -210,7 +249,7 @@ workflow byte-for-byte, so finish every edit to those first, then attest,
 then render the record:
 
 ```console
-uvx --from "klayout-tools==0.9.1" klt signoff \
+uvx --from "klayout-tools==0.10.9" klt signoff \
     --attest 10 --inventory attest/item10.json -o evidence/item10.json
 ```
 
@@ -218,10 +257,10 @@ uvx --from "klayout-tools==0.9.1" klt signoff \
 is enough. The inventory's `unit-tests` check runs `python3 -m pytest`, and
 `klt signoff --attest` removes its own virtualenv's `bin` directory from
 `PATH` before running an inventory check, so the `python3` the check finds is
-the host's. At 0.9.1, `uvx --with numpy --with pytest` therefore does *not*
-reach it and the check fails with `No module named pytest`; the `--with`
-recipe this file used to give never had any effect (whether an earlier `klt`
-behaved differently was not measured). CI has no such split -- its `pip
+the host's. At 0.9.1 and at 0.10.9 (checked 2026-12-22), `uvx --with numpy
+--with pytest` therefore does *not* reach it and the check fails with `No
+module named pytest`; the `--with` recipe this file used to give never had
+any effect (whether an earlier `klt` behaved differently was not measured). CI has no such split -- its `pip
 install` puts `klt`, `numpy` and `pytest` in one interpreter. The same
 applies to `--check`.
 
@@ -229,7 +268,7 @@ If `attest/item10.json` changed, update its `content_hash` in
 `sg13g2-pa.json` (`sha256sum attest/item10.json`) before the next step.
 
 ```console
-uvx --from "klayout-tools==0.9.1" klt signoff \
+uvx --from "klayout-tools==0.10.9" klt signoff \
     --manifest manifests/sg13g2-pa.json \
     --format json > manifests/sg13g2-pa.signoff.json
 ```
@@ -258,9 +297,9 @@ locally, so the two cannot check different things -- they did for six days
 (issue #76, issue #80). It re-renders the record with the pinned `klt` and
 byte-compares it against the committed one, so a manifest change without a
 regenerated record fails, locally as well as in CI. A pin bump edits `klt.pin`
-there and the workflow's own `pip install`; the installed version is compared
-against that pin at run time and a mismatch stops the run, so those two cannot
-drift silently. Locally the script needs a `python3` with `numpy` and `pytest`
+there and the workflow's own `pip install` (`klayout-tools==0.10.9` since
+2026-12-22); the installed version is compared against that pin at run time
+and a mismatch stops the run, so those two cannot drift silently. Locally the script needs a `python3` with `numpy` and `pytest`
 (above) and reports a missing one by name (`PYTEST_ENV_INCOMPLETE`) instead of
 failing inside `klt`.
 
@@ -275,13 +314,27 @@ item 3 the DRC deck, and item 9 runs the benches.
 
 ## Current verdict
 
-`tier: null`, 5 of 11 T1 items met (design sources, layout stream, DRC,
-testbenches shipped and repo hygiene). Items 4-8 and 11 have `no_evidence`.
-Item 9 grades `met`: on 2026-11-24 the pinned attester passed 32 of 32 checks
-on the expanded inventory (including the mc-pilot cold start, 4/4 batch
-requests completing all 100 draws) from a submitter with the
-`batch-runner-submit` profile. The earlier 28/32 run (2026-11-21, missing
-profile) stays in `sim/mc-pilot/records/` as append-only history.
+`tier: null`, 5 of 11 T1 items met: design sources, layout stream, DRC, **LVS**
+(since 2026-12-22) and repo hygiene. Items 5-8 and 11 have `no_evidence`.
+
+**Item 9 (testbenches shipped) is `unmet` / `stale_evidence` since
+2026-12-22, and was `met` before.** The schematic's `Rb`, `Cin` and `Cblock`
+became PDK devices ([decision record 0008](../spec/decision-records/0008-schematic-pdk-passive-models.md)),
+so every DUT bench request changed: each process corner now loads the paired
+`cap_<corner>` and `res_<corner>` sections beside its HBT section, and the
+requests preload the resistor's compiled OSDI model. `klt signoff` re-hashes
+the request files the item-9 envelope recorded, finds all ten DUT-bench
+requests changed, and renders the item stale (`artifact_binding.members` names
+them). The envelope is not regenerated here because its attest runs every
+bench cold and the batch fleet had no capacity on 2026-12-22
+(`batch_no_capacity`, 600 s capacity wait exhausted); the cold-start refresh
+is tracked in #351. What the 2026-11-24 attest established stands as a dated
+fact: on the pre-0008 DUT the pinned attester passed 32 of 32 checks from a
+submitter with the `batch-runner-submit` profile (the earlier 28/32 run of
+2026-11-21, missing the profile, stays in `sim/mc-pilot/records/`). One
+nominal cell of the regenerated ac-gain deck and of the bare psat deck was
+simulated locally on 2026-12-22 (klt 0.10.0, ngspice-47) and passed; that is
+a deck probe, not the attest.
 [Attester envelope](../evidence/item9.json) · [Pilot record](../sim/mc-pilot/records/20261124-112846-1e34f506.md)
 
 **Item 6 (Monte Carlo evidence) waits on ratification.** The mc-pilot
@@ -297,39 +350,70 @@ declares the item a gap. Nothing in the manifest cites item 6 today.
 ### The claim
 
 `manifests/sg13g2-pa.json` cites
-[`../layout/reports/drc-klt-0.9.1.json`](../layout/reports/drc-klt-0.9.1.json)
+[`../layout/reports/drc-klt-0.10.9.json`](../layout/reports/drc-klt-0.10.9.json)
 as item 3, and the record renders item 3 **`met`**: `citation.kind: "drc"`,
 `check_status: "clean"`, `exit_status: 0`, `input_verified: true` against
-`sha256:1f34b8e9650c16c7096fc6b8330a6246037497233f9fc29e8ada898fbc5c2544`
-(`layout/pa/sg13g2_pa.gds`, the routed stream #330 landed). `klt drc --check`
-on the committed report reports `status: match`, so the report is fresh
-against that stream and against deck `sg13g2`
-`sha256:1c95db40596afc5412e216009bcf0b775d1d74895b32738447eccbc76336dd15`.
+`sha256:b0837500482c7bb1d0d6bdbfe5c28b0b8afa03d59c39111afba7a62acab709ed`
+(`layout/pa/sg13g2_pa.gds`, the 150-unit-cell stream of 2026-12-22, decision
+records 0007 and 0008). `klt drc --check` on the committed report reports
+`status: match`, so the report is fresh against that stream and against deck
+`sg13g2` `sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208`
+(the 0.10.9 deck).
 
 Item 3's gap disclosure is **claimant-enforced, not tool-enforced** — `klt
 signoff` grades the item on `status: "clean"` alone — so the `met` above is
 not by itself evidence that the gaps were disclosed. The disclosure this
 claim rests on is the rest of this section, and specifically:
 
-- The three `coverage` fields the checklist names, quoted verbatim from the
-  cited envelope in "Coverage disclosure" below:
-  `coverage.deck_scope`, `coverage.layers_in_stream_without_rules` (9
-  layers, non-empty) and `coverage.rules_skipped` (42 rules, non-empty).
-- Five further limits that the `coverage` block does **not** surface, set out
-  in "What the `clean` does and does not cover" below: `cont.width.1` and
-  `cont.space.1` are **vacuous** on this stream (zero square contacts, so
-  `layer_selection="squares"` left them nothing to measure, yet they grade
-  `checked`); the foundry's `CntB.b1` bar-to-bar spacing rule is **not
-  transcribed by this deck** and so was never evaluated on the 28 contact
-  bars — a real foundry rule that the coverage block does not report as a
-  hole, because layer 6/0 does carry other rules; and three families the
-  routing relies on are not measured at all — the foundry's wide-line spacing
-  rules (`M1.e`, `M2.e`, `M3.e`, `M*.f`), the enclosure of a via by the metal
-  above it, and any min-area, max-width or density rule for a metal.
+- The `coverage` fields the checklist names, quoted verbatim from the cited
+  envelope in "Coverage disclosure" below: `coverage.deck_scope`,
+  `coverage.layers_in_stream_without_rules` (12 layers, non-empty),
+  `coverage.rules_skipped` (20 rules, non-empty), `coverage.unchecked_rules`
+  (6 rules) and `coverage.unmodeled_rules` (230 rules).
+- Limits that the `coverage` block does **not** surface, set out in "What the
+  `clean` does and does not cover" below: `cont.width.1` and `cont.space.1`
+  are **vacuous** on this stream (zero square contacts); the foundry's
+  `CntB.b1` bar-to-bar spacing rule is **not transcribed by this deck** and
+  was never evaluated on the cells' contact bars; and the foundry's
+  wide-line spacing and via-array rules, now listed as `unmodeled_rules`,
+  are measured only by this repo's own `route.py --check-rules`.
 
 This is a curated open-source deck's verdict on a simulated flow, not a
 foundry signoff. No rule was waived, no deck was relaxed and the GDS was not
 edited to obtain it.
+
+### The report of record (2026-12-22, `klt` 0.10.9)
+
+- Report: [`../layout/reports/drc-klt-0.10.9.json`](../layout/reports/drc-klt-0.10.9.json),
+  `status: clean`, `violation_count: 0`, schema_version 3.
+- Stream: `layout/pa/sg13g2_pa.gds`, sha256 `b0837500...` (the hash in
+  `layout/pa/provenance.json`): 140 array unit cells, 10 bias-branch unit
+  cells, the routing, `Rb`, the tap and the two 12-tile MIM arrays.
+- Tool: `klt` 0.10.9 (`provenance.klt_reinstall_spec klayout-tools==0.10.9`,
+  `klt_git_commit af4268097dde4c1abbd3bc862dd3fa95b6c5e952`), the pin
+  `layout/pa/generate.sh` and the `signoff` workflow use. KLayout 0.30.14,
+  the release 0.10.9 was tested against (`klayout_version_mismatch: false`).
+  Deck `sg13g2`, content hash `sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208`.
+  PDK IHP-Open-PDK `fetched:0.3.0`.
+- Command (from the repo root, after `scripts/setup-env.sh`, with
+  `source sim/env.sh` for `PDK_ROOT`):
+  `uvx --from klayout-tools==0.10.9 klt drc --format json --deck sg13g2 --top sg13g2_pa --pdk ihp-sg13g2 --pdk-root "$PDK_ROOT" layout/pa/sg13g2_pa.gds > layout/reports/drc-klt-0.10.9.json`
+  (exit 0 = clean). Freshness:
+  `uvx --from klayout-tools==0.10.9 klt drc --check layout/reports/drc-klt-0.10.9.json`
+  (reports `match`); regenerate whenever the GDS hash changes.
+- The earlier reports are kept as append-only evidence: the 0.9.1 reports
+  (`drc-klt-0.9.1.json`, `drc-klt-0.9.1-20261210*.json`) on the one-cell-per-
+  call streams, the foundry-deck runs of 2026-12-10, and the 0.7.0
+  [`../layout/reports/drc.json`](../layout/reports/drc.json) (`status:
+  violations`, 28), the record of the `cont.width.1` artifact below.
+- Independent of the curated deck, the foundry's own decks (IHP-Open-PDK
+  v0.3.0, KLayout 0.30.12) returned zero markers on this stream:
+  `ihp-sg13g2.drc` with `tables=main`
+  (`../layout/reports/drc-foundry-ihp-sg13g2-20261222.lyrdb`) and
+  `sg13g2_maximal.drc`
+  (`../layout/reports/drc-foundry-maximal-ihp-sg13g2-20261222.lyrdb`), which
+  carries the `MIM.a/b/e/f/g/h` and slit rules the main runset lacks.
+  Antenna rules were not run.
 
 ### The 28 `cont.width.1` violations were a deck artifact
 
@@ -377,7 +461,11 @@ upstream's `cont_sq`; the deck source cites klayout-tools issues #2943 and
 #3139 for it. Both are closed, so no new tool issue was filed for this
 cause — see "Residual gap" below for what was filed instead.
 
-### The corrected report
+### The 0.9.1 report on the earlier stream (2026-12-10, superseded)
+
+What follows is the 0.9.1 record as written on 2026-12-10, kept for its
+stream and its coverage history; it is superseded for the committed stream
+by the report of record above.
 
 - Report: [`../layout/reports/drc-klt-0.9.1.json`](../layout/reports/drc-klt-0.9.1.json),
   `status: clean`, `violation_count: 0`, schema_version 3.
@@ -409,38 +497,43 @@ cause — see "Residual gap" below for what was filed instead.
 ### What the `clean` does and does not cover
 
 This is simulated tooling output from a curated deck, not a foundry signoff.
-Five limits must travel with it:
+Limits that travel with it (the 0.10.9 deck; the earlier deck's limits are
+recorded under "The 28 `cont.width.1` violations" and below):
 
-- **`cont.width.1` and `cont.space.1` are vacuous on this stream.** All 28
-  merged Cont polygons in the GDS are bars; there are **zero** square
-  contacts, so `layer_selection="squares"` leaves both rules with nothing to
-  measure. They nevertheless appear in `coverage.rules_checked` and
-  `coverage.checked`, and 6/0 appears in `coverage.layers_checked`. Their
-  `clean` means "no square contacts exist here", not "square contacts were
-  measured and passed".
-- **The 28 bars get no size or spacing check from this deck.** The curated
-  deck does not transcribe the `CntB.*` family (its own `cont.width.1`
-  docstring says so). The foundry deck has no bar width rule either, so
-  nothing is being hidden on size — but `CntB.b1` bar spacing is a real
-  foundry rule that this run did not evaluate, and the coverage block does
-  not disclose that, because 6/0 does have rules.
-- **The foundry's wide-line spacing and via-array rules are not
-  transcribed.** `M1.e`, `M2.e` and `M3.e` tighten the space between lines
-  once one is wider than 0.3 / 0.39 um and the parallel run exceeds 1 um
-  (0.22 / 0.24 / 0.24 um), `M*.f` does so again at 10 um, and `V1.b1` /
-  `V2.b1` require 0.29 um between cuts inside a via array larger than 3 x 3;
-  the deck keeps the flat 0.18 / 0.21 um for metals and 0.22 um for vias. The
-  routing keeps 0.30 um between nets on Metal1 and Metal2, 0.50 um on Metal3
-  and a 0.50 um via pitch, and `layout/pa/route.py --check-rules` — run by
-  `layout/pa/generate.sh` on every stream it writes — evaluates those rules
-  and the via enclosures below with KLayout's edge-pair checks: sixteen
-  expressions from (R), all 0 on the committed stream. It also checks the
-  5 nm drawing grid on all six routed geometry layers. That check is this
-  repo's own, not the foundry deck.
-- **A via's enclosure is checked by its lower metal only.** `metal1.enclosing
-  .via1.1` and `metal2.enclosing.via2.1` do not look at the metal above the
-  via; the routing draws 0.10 um on both levels and `--check-rules` covers
-  the upper one.
+- **`cont.width.1` and `cont.space.1` are vacuous on this stream.** All 300
+  merged Cont polygons in the GDS are bars (two per unit cell); there are
+  **zero** square contacts, so `layer_selection="squares"` leaves both rules
+  with nothing to measure. They nevertheless appear in `coverage.rules_checked`
+  and `coverage.checked`. Their `clean` means "no square contacts exist
+  here", not "square contacts were measured and passed".
+- **The cells' contact bars get no size or spacing check from this deck.** The
+  curated deck does not transcribe the `CntB.*` family. The foundry deck has
+  no bar width rule either, so nothing is being hidden on size, but
+  `CntB.b1` bar spacing is a real foundry rule that this run did not
+  evaluate, and the coverage block does not disclose that, because 6/0 does
+  have rules.
+- **The foundry's wide-line spacing and via-array rules are `unmodeled`.**
+  `M1.e`/`f`, `M2.e`/`f`, `M3.e`/`f` and `V1.b1`, `V2.b1` to `V4.b1` appear
+  by name in `coverage.unmodeled_rules` (230 entries, with the fill, seal,
+  antenna, latch-up, pad, slit and `M*.c/d` families). The routing keeps
+  0.30 um between nets on Metal1 and Metal2, 0.50 um on Metal3 and a 0.50 um
+  via pitch, and `layout/pa/route.py --check-rules`, run by
+  `layout/pa/generate.sh` on every stream it writes, evaluates those rules
+  and every via's enclosure by the metal below and above it with KLayout's
+  edge-pair checks: sixteen expressions from (R), all 0 on the committed
+  stream, and the 5 nm drawing grid on all routed geometry layers. That
+  check is this repo's own, not the foundry deck's.
+- **A via's enclosure is checked on both levels at 0.10.9.** The earlier
+  deck looked at the lower metal only; 0.10.9 adds
+  `metal2.enclosing.via1.1`, `metal3.enclosing.via2.1`,
+  `metal4.enclosing.via3.1`, `metal5.enclosing.via4.1` and
+  `topmetal1.enclosing.topvia1.1`, so `--check-rules` is now a second
+  opinion rather than the only one.
+- **Six pSD rules the deck knows are not evaluated** (`coverage
+  .unchecked_rules`: `Cnt.g1`, `Cnt.g2`, `pSD.c`, `pSD.c1`, `pSD.d`,
+  `pSD.d1`, all on 14/0), and `Rb`'s layers `28/0`, `52/0`, `111/0` and
+  `128/0` and the Vmim layer `129/0` are drawn without rules, so the
+  resistor body and the MIM via farms are not measured at all.
 - **No min-area, max-width or density rule exists for any metal in this
   deck.**
 
@@ -462,36 +555,47 @@ three `klt draw` fixtures that read `clean`.
 
 ### Coverage disclosure
 
-Quoted verbatim from `coverage` in `drc-klt-0.9.1.json` (item 3's
+Quoted verbatim from `coverage` in `drc-klt-0.10.9.json` (item 3's
 disclosure, claimant-enforced; these must accompany any `clean` claim):
 
-- `coverage.deck_scope`: `Act, Cnt, Gat, M1, M2, M3, M4, M5, MIM, NW, TM1, TM2, TV1, TV2, V1, V2, V3, V4, pSD`
+- `coverage.deck_scope`: `Act, Cnt, Cont upper-landing containment (curated), Gat, M1, M2, M3, M4, M5, MIM, NW, Offgrid, TM1, TM2, TV1, TV2, V1, V2, V3, V4, Via1 upper-landing containment (curated), Via2 upper-landing containment (curated), Via3 upper-landing containment (curated), Via4 upper-landing containment (curated), pSD`
 - `coverage.layers_in_stream_without_rules` (drawn in the GDS, no rule in the
-  deck): `7/21, 8/2, 10/2, 26/0, 30/2, 30/25, 33/0, 51/0, 63/0`
-- `coverage.rules_skipped` (42 rules): `gatpoly.enclosing.cont.1, gatpoly.separation.activ.1, gatpoly.space.1, gatpoly.width.1, metal3.enclosing.via3.1, metal4.enclosing.via4.1, metal4.space.1, metal4.width.1, metal5.enclosing.mim.1, metal5.enclosing.topvia1.1, metal5.space.1, metal5.width.1, mim.enclosing.topvia1.1, nwell.enclosing.nactiv.1, nwell.enclosing.nactiv.dig.1, nwell.enclosing.nactiv.hv.1, nwell.enclosing.pactiv.1, nwell.enclosing.pactiv.dig.1, nwell.enclosing.pactiv.hv.1, nwell.space.1, nwell.space.nactiv.1, nwell.space.nactiv.dig.1, nwell.space.nactiv.hv.1, nwell.space.pactiv.1, nwell.space.pactiv.dig.1, nwell.space.pactiv.hv.1, nwell.width.1, topmetal1.enclosing.topvia1.1, topmetal1.enclosing.topvia2.1, topmetal1.space.1, topmetal1.width.1, topmetal2.enclosing.topvia2.1, topmetal2.space.1, topmetal2.width.1, topvia1.space.1, topvia1.width.1, topvia2.space.1, topvia2.width.1, via3.space.1, via3.width.1, via4.space.1, via4.width.1`
-- `coverage.unmodeled_rules` (foundry rules the deck does not model): `LU.a, LU.c, LU.c1, LU.d, LU.d1, Pad.a1, Pad.aR, Pad.bR, Pad.d, Pad.d1R, Pad.dR, Pad.gR, Pad.jR, Pad.kR`
+  deck): `8/2, 10/2, 26/0, 28/0, 30/2, 30/25, 33/0, 51/0, 52/0, 111/0, 128/0, 129/0`
+- `coverage.rules_skipped` (20 rules): `nwell.enclosing.nactiv.1, nwell.enclosing.nactiv.dig.1, nwell.enclosing.nactiv.hv.1, nwell.enclosing.pactiv.1, nwell.enclosing.pactiv.dig.1, nwell.enclosing.pactiv.hv.1, nwell.space.1, nwell.space.nactiv.1, nwell.space.nactiv.dig.1, nwell.space.nactiv.hv.1, nwell.space.pactiv.1, nwell.space.pactiv.dig.1, nwell.space.pactiv.hv.1, nwell.width.1, topmetal1.enclosing.topvia2.1, topmetal2.enclosing.topvia2.1, topmetal2.space.1, topmetal2.width.1, topvia2.space.1, topvia2.width.1`
+- `coverage.unchecked_rules` (6 rules): `Cnt.g1, Cnt.g2, pSD.c, pSD.c1, pSD.d, pSD.d1`
+- `coverage.unmodeled_rules` (foundry rules the deck does not model, 230):
+  `AFil.a, AFil.a1, AFil.b, AFil.c, AFil.c1, AFil.d, AFil.e, AFil.g, AFil.g1, AFil.g2, AFil.g3, AFil.i, AFil.j, Ant.a, Ant.b_Metal1, Ant.b_Metal2, Ant.b_Metal3, Ant.b_Metal4, Ant.b_Metal5, Ant.b_TopMetal1, Ant.b_TopMetal2, Ant.c, Ant.d_TopVia1, Ant.d_TopVia2, Ant.d_Via1, Ant.d_Via2, Ant.d_Via3, Ant.d_Via4, Ant.e_Metal1, Ant.e_Metal2, Ant.e_Metal3, Ant.e_Metal4, Ant.e_Metal5, Ant.e_TopMetal1, Ant.e_TopMetal2, Ant.f_TopVia1, Ant.f_TopVia2, Ant.f_Via1, Ant.f_Via2, Ant.f_Via3, Ant.f_Via4, Ant.g, Ant.h, Ant.i, GFil.a, GFil.b, GFil.c, GFil.d, GFil.e, GFil.f, GFil.g, GFil.i, GFil.j, Gat.a3, Gat.a4, LU.a, LU.c, LU.c1, LU.d, LU.d1, M1.c1, M1.d, M1.e, M1.f, M2.c, M2.c1, M2.d, M2.e, M2.f, M3.c, M3.c1, M3.d, M3.e, M3.f, M4.c, M4.c1, M4.d, M4.e, M4.f, M5.c, M5.c1, M5.d, M5.e, M5.f, NW.b1, Pad.a1, Pad.aR, Pad.bR, Pad.d, Pad.d1R, Pad.dR, Pad.gR, Pad.jR, Pad.kR, Pas.a, Pas.b, Pas.c, Seal.a_Activ, Seal.a_Metal1, Seal.a_Metal2, Seal.a_Metal3, Seal.a_Metal4, Seal.a_Metal5, Seal.a_TopMetal1, Seal.a_TopMetal2, Seal.a_pSD, Seal.b_activ, Seal.b_metal1, Seal.b_metal2, Seal.b_metal3, Seal.b_metal4, Seal.b_metal5, Seal.b_psd, Seal.b_topmetal1, Seal.b_topmetal2, Seal.c, Seal.c1.Via1, Seal.c1.Via2, Seal.c1.Via3, Seal.c1.Via4, Seal.c2, Seal.c3, Seal.d.Cont, Seal.d.TopVia1, Seal.d.TopVia2, Seal.d.Via1, Seal.d.Via2, Seal.d.Via3, Seal.d.Via4, Seal.e, Seal.f.Activ, Seal.f.Metal1, Seal.f.Metal2, Seal.f.Metal3, Seal.f.Metal4, Seal.f.Metal5, Seal.f.TopMetal1, Seal.f.TopMetal2, Seal.f.pSD, Seal.k, Seal.l, Seal.m, Seal.n, Slt.a.M1, Slt.a.M2, Slt.a.M3, Slt.a.M4, Slt.a.M5, Slt.a.TM1, Slt.a.TM2, Slt.b.M1, Slt.b.M2, Slt.b.M3, Slt.b.M4, Slt.b.M5, Slt.b.TM1, Slt.b.TM2, Slt.c.M1, Slt.c.M2, Slt.c.M3, Slt.c.M4, Slt.c.M5, Slt.c.TM1, Slt.c.TM2, Slt.e.M1, Slt.e.M2, Slt.e.M3, Slt.e.M4, Slt.e.M5, Slt.e.TM1, Slt.e.TM2, Slt.e1_M1, Slt.e1_M2, Slt.e1_M3, Slt.e1_M4, Slt.e1_M5, Slt.e1_TM1, Slt.e1_TM2, Slt.f.M1, Slt.f.M2, Slt.f.M3, Slt.f.M4, Slt.f.M5, Slt.f.TM1, Slt.f.TM2, Slt.g.M5, Slt.g.TM1, Slt.h1, Slt.h2.M2, Slt.h2.M3, Slt.h2.M4, Slt.h2.M5, Slt.h3, Slt.h4, Slt.i_M1, Slt.i_M2, Slt.i_M3, Slt.i_M4, Slt.i_M5, Slt.i_TM1, Slt.i_TM2, TGO.a, TGO.b, TGO.c, TGO.d, TGO.e, TGO.f, TM1.c, TM1.d, TM1Fil.a, TM1Fil.a1, TM1Fil.b, TM1Fil.c, TM1Fil.d, TM2.bR, TM2.c, TM2.d, TM2Fil.a, TM2Fil.a1, TM2Fil.b, TM2Fil.c, TM2Fil.d, V1.b1, V1.c1, V2.b1, V2.c1, V3.b1, V3.c1, V4.b1, V4.c1`
 
-`coverage.skipped` is `[]`, `coverage.nothing_checked` is `false`, and all 42
-`rules_skipped` entries also appear in `coverage.inapplicable` with reason
+`coverage.skipped` is `[]`, `coverage.nothing_checked` is `false`,
+`coverage.marker_blind_layers_in_stream` is `[]`, and all 20 `rules_skipped`
+entries also appear in `coverage.inapplicable` with reason
 `no_applicable_geometry`. `coverage.layers_checked` is
-`1/0, 1/20, 6/0, 8/0, 10/0, 14/0, 19/0, 29/0, 30/0` and
-`coverage.rules_checked` has 20 rules: `activ.enclosing.cont.1, activ.space.1,
-activ.width.1, cont.space.1, cont.width.1, metal1.enclosing.via1.1,
-metal1.space.1, metal1.width.1, metal2.enclosing.via2.1, metal2.space.1,
-metal2.width.1, metal3.space.1, metal3.width.1, psd.area.1, psd.space.1,
-psd.width.1, via1.space.1, via1.width.1, via2.space.1, via2.width.1` — two of
-which (`cont.width.1`, `cont.space.1`) measured nothing, as above. The layers
-the HBT cell and the pin shapes draw without rules are not DRC-checked at
-all, so this `clean` does not cover them.
+`1/0, 1/20, 5/0, 6/0, 7/21, 8/0, 10/0, 14/0, 19/0, 29/0, 30/0, 36/0, 49/0, 50/0, 63/0, 66/0, 67/0, 125/0, 126/0`
+and `coverage.rules_checked` has 48 rules: `activ.enclosing.cont.1,
+activ.space.1, activ.width.1, cont.ongrid.1, cont.space.1, cont.width.1,
+gatpoly.enclosing.cont.1, gatpoly.separation.activ.1, gatpoly.space.1,
+gatpoly.width.1, metal1.enclosing.cont.1, metal1.enclosing.via1.1,
+metal1.space.1, metal1.width.1, metal2.enclosing.via1.1,
+metal2.enclosing.via2.1, metal2.space.1, metal2.width.1,
+metal3.enclosing.via2.1, metal3.enclosing.via3.1, metal3.space.1,
+metal3.width.1, metal4.enclosing.via3.1, metal4.enclosing.via4.1,
+metal4.space.1, metal4.width.1, metal5.enclosing.mim.1,
+metal5.enclosing.topvia1.1, metal5.enclosing.via4.1, metal5.space.1,
+metal5.width.1, mim.enclosing.topvia1.1, psd.area.1, psd.space.1,
+psd.width.1, topmetal1.enclosing.topvia1.1, topmetal1.space.1,
+topmetal1.width.1, topvia1.space.1, topvia1.width.1, via1.space.1,
+via1.width.1, via2.space.1, via2.width.1, via3.space.1, via3.width.1,
+via4.space.1, via4.width.1`, two of which (`cont.width.1`, `cont.space.1`)
+measured nothing, as above. The layers the HBT cell, the resistor and the
+pin shapes draw without rules are not DRC-checked at all, so this `clean`
+does not cover them.
 
-Relative to the 0.7.0 run, 0.9.1 also added the `pSD` and `NW` scopes and
-rules for 1/20 and 14/0, which is why those two layers moved out of
-`layers_in_stream_without_rules` and `rules_checked` grew from 12 to 15.
-Relative to the unrouted placement, #330's routing moved
-`metal2.enclosing.via2.1`, `metal3.space.1`, `metal3.width.1`, `via2.space.1`
-and `via2.width.1` into `rules_checked` (15 to 20), added 29/0 and 30/0 to
-`layers_checked`, and put the pin and label layers 30/2 and 30/25 among the
-layers drawn without rules.
+Relative to the 0.9.1 report on the one-cell-per-call stream, the 0.10.9
+deck brought 28 rules into `rules_checked` (the Metal4, Metal5, TopMetal1,
+TopVia1, Via3 and Via4 families, the gatpoly rules, the upper-metal via
+enclosures and `cont.ongrid.1`) and lists the wide-line and via-array
+families as `unmodeled_rules` instead of leaving them unmentioned; the
+0.7.0-to-0.9.1 history is under "The 28 `cont.width.1` violations" below.
 
 ### What would take item 3 back to `unmet`
 
@@ -509,30 +613,122 @@ itself:
   back to `unmet` with its `reason`; the deck is not relaxed and no rule is
   waived to recover a `met`.
 
-Item 4 (LVS) is a separate item and is still `unmet` / `no_evidence`; the
-staged census run is recorded under "T1 item 4 (LVS clean)" below. Nothing
-there or here claims an LVS match.
+Item 4 (LVS) is a separate item; its record is under "T1 item 4 (LVS clean)"
+below. A DRC re-run that is not `clean` and an LVS re-run that is not `match`
+are each reported as such.
 
 ## T1 item 4 (LVS clean)
 
 ### The claim
 
-There is still none. `manifests/sg13g2-pa.json` does not cite item 4 and the
-record renders it `unmet` / `no_evidence`. Two attempts are committed, each
-recorded as it came out:
+`manifests/sg13g2-pa.json` cites
+[`../layout/reports/lvs-runset-klt-0.10.9.json`](../layout/reports/lvs-runset-klt-0.10.9.json)
+as item 4, and the record renders item 4 **`met`** (since 2026-12-22):
+`citation.kind: "lvs"`, `check_status: "match"`, `exit_status: 0`,
+`engine: "klayout-runset"`, `input_verified: true` against the stream's hash
+`sha256:b0837500...` (the report's `provenance.input.content_hash`, the value
+the manifest pins), `runset_content_hash
+sha256:e01bcb1ec5858e8069bade8f7fd7ec28c1026fc2fd0590e8f611d3398a5bbbd7`
+(resolved by the grader's allowlist to IHP-Open-PDK `v0.3.0`, commit
+`5cccb161`), `reference_drift.state: "current"` for
+`layout/pa/lvs-reference.spice` (`sha256:2f67c671...`, the decision record
+0007 derivation of the item-1 netlist), and `coverage_qualification:
+"partial_coverage"` with 40 runset classes `declared_not_recognized`, every
+one of them a class this block does not instantiate (disclosure only, issue
+#6902). The closing run is recorded under "The closing run (2026-12-22)"
+below; the two earlier attempts, each recorded as it came out, follow it.
 
-- the **staged census run** of 2026-12-06, which the operator ruling on #39
-  approved (option `a`, split): the device census on the curated deck and the
-  as-is `klt lvs` result, on the unrouted placement ("The staged run" below);
-- the **closing-run attempt** of 2026-12-10, after #330, #334 and #344
-  completed the layout and decision record 0007 fixed the reference
-  treatment ("The closing-run attempt" below): the PDK's own LVS runset
-  recognises all 15 HBTs, and the compare against the reference does not run,
-  because that runset's reader rejects the netlist's ideal resistor and
-  capacitor cards.
+**The one warning, and the two statuses the checklist asks for.** The report's
+`mismatches` holds exactly one entry, severity `warning`: `pin 'VB' of circuit
+'sg13g2_pa' is present only on the layout side, but the runset's own compare
+graded the pin pair matched (Match)`. `VB` is an internal net in the schematic
+and a labelled net in the layout (the label names it for the connectivity
+check), so the runset extracts it as a top-level pin the reference does not
+list; the compare paired it with the reference's internal `VB` net and the
+item-4 grade is not affected. `power_connectivity.status` is
+**`unchecked`**: `no subcircuit instance in the runset's extracted netlist
+declares a power/ground-named pin -- the extraction carries no instance-level
+power connectivity to check`. The checklist accepts `unchecked` for this item
+(the question was never asked, not "verified"); item 11 needs `"match"` and
+stays downstream in #42. `body_verification` is **`null`**: the
+`klayout-runset` engine emits no `body_verification` block (the foundry runset
+does its own extraction and compare), so no body was verified by this report
+and none is claimed.
 
-Item 4 goes `met` only after a closing run satisfies the item-4 criteria. No
-deck was relaxed, no device was hand-edited and no netlist was substituted.
+No deck was relaxed, no device was hand-edited and no netlist was substituted
+to obtain the `match`.
+
+### The closing run (2026-12-22)
+
+Made after the three prerequisites closed: the layout draws every unit cell
+of DR 0003's sizing (140 on the array, 10 on the bias branch), the schematic
+states its passives as PDK devices at the drawn geometry (decision record
+0008), and `klt` 0.10.9 runs and grades the report. Simulated tooling output
+on the PDK's own runset, not a signoff.
+
+- Report: [`../layout/reports/lvs-runset-klt-0.10.9.json`](../layout/reports/lvs-runset-klt-0.10.9.json),
+  `status: match`, `mismatch_count: 1` (the warning above), `error_count: 0`,
+  schema_version 3, `engine: "klayout-runset"`, `reference_conversion:
+  {form: "subckt-call", native_cards: true}`. Counts: nets 6 layout / 6
+  reference / **6 matched**; devices 5 / 5 / **5 matched**; pins 6 / 5 / 5
+  matched. `net_correspondence` pairs `COLL`, `GND`, `RFIN`, `RFOUT`, `VB`
+  and `VREF` by name. `sg13g2_passive_pairing.status: "all_devices_paired"`.
+- The **device census**, the tier document's fourth runset condition:
+  `device_census.layout` `{npn13G2: 2, rppd: 1, cap_cmim: 2}`,
+  `device_census.reference` `{NPN13G2: 2, RPPD: 1, CAP_CMIM: 2}` and
+  `device_census.reference_source` `{NPN13G2: 2, RPPD: 1, CAP_CMIM: 2}`:
+  equal, case-folded, with the reference-source evidence present. The two
+  `npn13G2` devices are the runset's simplification of the 140 parallel array
+  units (`m=140`) and the 10 bias units (`m=10`); the reference's 14 cards of
+  `Nx=10` and `XQref`'s one simplify to the same two multipliers, and the
+  compare found the device parameters equal. Each capacitor is twelve
+  `cap_cmim` units (`m=12`), `Rb` one `rppd` of 0.5 x 1.675 um.
+- Tool: `klt` 0.10.9 (`klt_git_commit af4268097dde4c1abbd3bc862dd3fa95b6c5e952`,
+  `klt_reinstall_spec klayout-tools==0.10.9`), KLayout application 0.30.12
+  (`provenance.klayout_version` and `provenance.runset
+  .klayout_application_version`), pip klayout module 0.30.14
+  (`klayout_module_version`). Runset `sg13g2.lvs`, content hash
+  `sha256:e01bcb1ec5858e8069bade8f7fd7ec28c1026fc2fd0590e8f611d3398a5bbbd7`,
+  the digest `signoff_runset.PINNED_RUNSETS` holds for IHP-Open-PDK v0.3.0;
+  `comparison_mode: "foundry_runset"` (the runset unmodified),
+  `strict_top_port_mode: true`, `deck_vars: {}`, `engine_error_lines: []`.
+  IHP-Open-PDK `fetched:0.3.0`.
+- Inputs. Layout `layout/pa/sg13g2_pa.gds`, sha256
+  `b0837500482c7bb1d0d6bdbfe5c28b0b8afa03d59c39111afba7a62acab709ed`.
+  Reference `layout/pa/lvs-reference.spice`, sha256
+  `2f67c671b8818b3ed2e2103a79182914a31fb3c57b27f828d0c0f3120c671c66`, the
+  whole include closure (one file), derived by
+  [`../layout/pa/lvs_reference.py`](../layout/pa/lvs_reference.py) from
+  `design/netlist/sg13g2-pa.spice` (sha256 `d4b19390...`, the hash
+  `evidence/item1.json` records) by decision record 0007's three steps and
+  nothing else; `python3 -I layout/pa/lvs_reference.py --check` reports
+  `match`. Its device cards are the schematic's own: 15 `npn13G2` calls of
+  `Nx=10`, `XRb VB VREF GND rppd w=0.5u l=1.675u m=1 b=0`, and the two
+  `cap_cmim` cards of 12 x 74.5 um, `Cin VB RFIN` and `Cblock COLL RFOUT`.
+  `reference.form: "subckt-call"` has `klt` convert them to the native cards
+  the IHP reader accepts (`Q<n> ... npn13G2 le=900n we=70n m=<Nx>`,
+  `R<n> A B SUB rppd ...`, `C<n> PLUS MINUS cap_cmim ...`), which is how the
+  attempt of 2026-12-10's reader failure is avoided: there are no ideal value
+  cards left to collide.
+- Request: [`../layout/pa/lvs-runset.request.json`](../layout/pa/lvs-runset.request.json),
+  the committed GDS on `sg13g2_pa` against the reference on `sg13g2-pa`, the
+  runset named as the `$PDK_ROOT` token. Command, from the repo root after
+  `source sim/env.sh` (the request is read from stdin so its paths resolve
+  against the root; see "Regenerate"):
+  `uvx --from "klayout-tools==0.10.9" klt lvs --format json - < layout/pa/lvs-runset.request.json > layout/reports/lvs-runset-klt-0.10.9.json`
+  (exit 0). Freshness: `klt lvs --check` on the committed report reports
+  `status: match` with `environment.layout_sha256`,
+  `environment.reference_sha256` and `provenance.runset.content_hash` all
+  `[OK]`, and so does `--check --rerun`, which re-runs the compare and diffs
+  the verdict-bearing fields.
+- What the compare does not see. The runset's simplification folds the 140
+  array units into one device before the compare, so the report proves the
+  **multiplier** `m=140`, not which 140 cells carry it: that each of the 150
+  unit cells sits on its netlist net is the connectivity record's finding
+  (`../layout/reports/connectivity-klt-0.10.9-20261222.json`, 508 of 508
+  probes). The substrate tap is extracted as no device. `VB`'s layout-only
+  pin is the one warning. `body_verification` is `null` on this engine, and
+  `power_connectivity` is `unchecked`.
 
 ### The staged run (2026-12-06)
 
@@ -914,39 +1110,33 @@ report, as `runset_unrecognised_device` on the count of source cards
 (klayout-tools#9753; item 3 below). It is not evidence, it is not cited and
 it says nothing for item 4; the record is in a comment on #39.
 
-### What would take item 4 to `met`
+### What would take item 4 back to `unmet`
 
-The layout is complete (#330, #334, #344) and the reference treatment is
-recorded (decision record 0007). The closing run still needs the following;
-none of it is decided here.
+The citation binds one stream, one reference, one runset and one pin, so it is
+not durable by itself:
 
-1. **A ruling on the schematic-to-layout correspondence** (items 1-3 above):
-   the layout completed to the schematic's HBT count and the schematic
-   stating its passives as PDK devices, which is a design change through
-   `spec/`, or another recorded treatment. Routed to the operator on #39.
-2. **A reference the runset's reader accepts**, once that is ruled.
-3. **A `klt` release that can run and grade it.** At the pinned 0.9.1 the
-   runset engine pairs the layout and reference tops only by name
-   (`sg13g2_pa` against `sg13g2-pa`: "Can't find a schematic counterpart for
-   the top cell"), and its signoff counts every class the runset declares but
-   a layout does not instantiate as not recognised, 42 on the PDK's own
-   golden HBT testcase. 0.10.0 writes the SG13G2 native cards (#7836, #7855),
-   renames the reference top (#5402), grades a runset report on a case-folded
-   census (#6902), and grades the PDK's own `cap_cmim` testcase `met` once
-   that testcase's unlabelled-pin findings are ignored. It would still refuse
-   a matching report for this block: its source-class accounting takes the
-   reference's card count before the runset's simplification and its device
-   count after it, and the simplification joins the 14 parallel array calls
-   into one device, so the report is graded `runset_unrecognised_device`
-   ([`2AMLogic/klayout-tools#9753`](https://github.com/2AMLogic/klayout-tools/issues/9753)).
-   0.10.0 is the newest release on PyPI as of 2026-12-10; the `v0.10.1` git
-   tag has no PyPI release there, and the automated release is blocked
-   (klayout-tools#9388). A pin bump regenerates every envelope and the
-   record, so it lands with the closing run that needs it and not with this
-   evidence.
+- The GDS changes (`layout/pa/generate.sh` re-run with a different result).
+  `klt lvs --check` then reports `drifted`, `input_verified` goes `false`,
+  and the item is `unmet` until the LVS is re-run on the new stream and both
+  the report and the record are regenerated in the same PR.
+- The item-1 netlist changes without the reference being re-derived, or the
+  reference is edited by hand. `lvs_reference.py --check` reports `drifted`,
+  `klt lvs --check` reports the reference `drifted`, and the grader renders
+  the item `stale_evidence` (`reference_drift.state: "stale"`): the compare
+  proved an equivalence with a netlist that is no longer there.
+- The `klt` pin or the runset moves. A different runset content hash is a
+  different measurement (`runset_hash_mismatch`, or `runset_not_pinned` if
+  the new digest is not on the grader's allowlist). Keep the layout and
+  signoff pins on `klt.pin` in [`../layout/toolchain.json`](../layout/toolchain.json).
+- The re-run is not `match`, or its census stops balancing (a card the
+  runset's reader drops, a class the layout instantiates and the reference
+  does not account for: `runset_unrecognised_device`). That is reported as
+  not `match`; no deck is relaxed, no device is hand-edited and no netlist is
+  substituted to recover a `met`.
 
-Then: run `klt lvs`, commit the report, cite it in `manifests/sg13g2-pa.json`
-with its `content_hash`, regenerate and commit the record in the same change,
-and replace "The claim" above. A re-run that is not `match` is reported as not
-`match`; no deck is relaxed, no device is hand-edited and no netlist is
-substituted to recover a `met`.
+The history of this item, in order: the staged census run of 2026-12-06 on
+the curated deck (0 of 15 HBTs recognised, no compare), the closing-run
+attempt of 2026-12-10 on the runset (15 of 15 recognised, no compare: the
+reader refused the ideal passive cards), and the closing run of 2026-12-22
+above (`match`). Item 11 (ERC and supply pairing, #42) consumes the closing
+report and is a separate item; nothing here claims it.
