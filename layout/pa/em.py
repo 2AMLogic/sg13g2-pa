@@ -136,12 +136,13 @@ def currents(record, n_devices, i_ref_a):
 
 def report(conductors, record, netlist_text):
     doc = nets.parse(netlist_text)
-    n_devices = len(doc["devices"])
+    array = [d for d in doc["devices"].values() if d["nodes"][:2] == ["COLL", "VB"]]
+    n_devices = len(array)
     if not n_devices:
-        raise ValueError("no drawn XQ<n> npn13G2 device in the netlist")
-    units = {d["nx"] for d in doc["devices"].values()}
+        raise ValueError("no output npn13G2 device on COLL and VB in the netlist")
+    units = {d["nx"] for d in array}
     if len(units) != 1:
-        raise ValueError(f"the drawn HBTs mix Nx values {sorted(units)}; one unit current serves all")
+        raise ValueError(f"the output HBTs mix Nx values {sorted(units)}; one unit current serves all")
     units = units.pop()
     i_ref_a = sum(amps(c["value"]) for name, c in doc["cards"].items() if name[0] in "Ii")
     cur = currents(record, n_devices, i_ref_a)

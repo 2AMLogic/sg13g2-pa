@@ -537,6 +537,12 @@ def cblock_farads(text=None):
     """The DUT's ``Cblock`` (top plate COLL, bottom plate RFOUT) in farads: the nominal
     capacitance of its ``cap_cmim`` card's geometry, from the PDK compact model's typical
     parameters."""
+    # Archived benches before DR 0008 inlined a primitive capacitor.
+    if text is not None:
+        ideal = re.findall(r"^Cblock[ \t]+RFOUT[ \t]+COLL[ \t]+(\S+)[ \t]+m=1[ \t]*$",
+                           text, re.I | re.M)
+        if len(ideal) == 1 and not _CBLOCK_RE.search(text):
+            return _spice_value(ideal[0])
     hits = _CBLOCK_RE.findall(netlist_text() if text is None else text)
     if len(hits) != 1:
         raise ValueError(f"expected exactly one `XCblock COLL RFOUT cap_cmim w= l= m=` line in "
@@ -685,6 +691,12 @@ PSAT_VARIANTS = ("bare", "match")
 PSAT_MATCH_NAME = "psat_sweep_match"
 
 
+def psat_bench_name(variant):
+    if variant not in PSAT_VARIANTS:
+        raise ValueError(f"unknown psat variant {variant!r} (want one of {PSAT_VARIANTS})")
+    return PSAT_MATCH_NAME if variant == "match" else "psat_sweep"
+
+
 def _eng(x):
     """An element value for a deck line: plain scientific notation, no SI suffix.
 
@@ -696,7 +708,7 @@ def _eng(x):
     return f"{x:.12e}"
 
 
-def psat_bench(variant="bare"):
+def psat_bench(variant="bare", text=None):
     """Every fact the deck and the record must agree on, for one psat variant.
 
     ``psat_record.py`` reads the bench name, the load and harmonic-termination prose
@@ -711,19 +723,18 @@ def psat_bench(variant="bare"):
     device): the one each `.save` line names and `stress()` looks up, derived by
     `tj_rise_v()` from the netlist rather than typed here or in the reducer.
     """
-    if variant not in PSAT_VARIANTS:
-        raise ValueError(f"unknown psat variant {variant!r} (want one of {PSAT_VARIANTS})")
+    name = psat_bench_name(variant)
     if variant == "bare":
         return {
             "variant": "bare",
-            "name": "psat_sweep",
+            "name": name,
             "suffix": "",
             # The load branch is the only other element on `out`, so one 0 V source
             # serves as both the load sense and the chip-boundary sense.
             "p_out_v": "v(out)", "p_out_i": "i(vlsense)",
             "ic_sense_i": "i(vlsense)",
             "ic_sense_md": "i(load)",
-            "tj_rise_v": tj_rise_v(),
+            "tj_rise_v": tj_rise_v(text),
             "network": None,
             "load_md": f"Load: {RL_OHM:g} ohm resistive.",
             "terminations_md": (
@@ -731,17 +742,17 @@ def psat_bench(variant="bare"):
                 "(the default, labelled; a flat resistor).** Results under other "
                 "terminations are not comparable."),
         }
-    net = match_network()
+    net = match_network(text=text)
     return {
         "variant": "match",
-        "name": PSAT_MATCH_NAME,
+        "name": name,
         "suffix": "-match",
         # P_out and the harmonics come from the 50 ohm resistor's OWN V and I (the spec's
         # "DFT of the load voltage/current"); `I_C` comes from the chip boundary.
         "p_out_v": "v(outl)", "p_out_i": "i(vlsense)",
         "ic_sense_i": "i(vbsense)",
         "ic_sense_md": "i(RFOUT boundary)",
-        "tj_rise_v": tj_rise_v(),
+        "tj_rise_v": tj_rise_v(text),
         "network": net,
         "load_md": (
             f"Load: {RL_OHM:g} ohm resistive **through an ideal, lossless off-chip "

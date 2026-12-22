@@ -7,6 +7,7 @@ from collections import Counter
 import json
 import os
 import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -16,6 +17,7 @@ import gen_dut_benches as gdb  # noqa: E402
 import sparams as sp  # noqa: E402
 import spec_rows as sr
 from complex_vectors import load_complex_vectors  # noqa: E402
+from deck_provenance import measured_deck, model_summary, reported_digest
 from finding_trackers import line_md, units_md
 from provenance import commit_line  # noqa: E402
 from pvt_cells import cell_md, cell_of, rung  # noqa: E402
@@ -56,7 +58,7 @@ def _port_z():
     return f"{gdb.RS_OHM:g} ohm source, {gdb.RL_OHM:g} ohm load"
 
 
-def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
+def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path, models):
     """The PVT-matrix record (issue #173): one row per declared cell, graded
     against the RATIFIED rows, labelled provisional while the Supply row is
     DRAFT. Full per-frequency sweeps stay in the klt artifacts."""
@@ -90,8 +92,7 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
       "below is a pass claim; each is a per-cell finding.")
     w("")
     w("**Simulated** (ngspice). The DUT's `Lchoke` is **ideal** (lossless, no "
-      "self-resonance, no inductor model); `Cblock`, `Cin` and `Rb` are PDK devices "
-      "(`cap_cmim`, `rppd`; decision record 0008) at the cell's R/C corner. The network "
+      f"self-resonance, no inductor model). {models} The network "
       "is not matched (placeholder passives), so a poor S11 is the honest bench output.")
     w("")
     w("## Conditions")
@@ -105,9 +106,6 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
       f"{gdb.pvt_cell_count()} declared cells (`klt corner-matrix` verdicts committed under "
       f"`corners/{rid}/`). Quiescent point: the DUT's own mirror bias at the cell's "
       "Vcc. Self-heating on (card default).")
-    w("- **R/C process sections**: the spec pairs `res_*`/`cap_*` with the HBT corner of "
-      "the same name, and the DUT's `Cblock`/`Cin`/`Rb` are PDK devices (decision record "
-      "0008), so every cell loads `cap_<corner>` and `res_<corner>` beside its HBT section.")
     w(f"- DC solve: `.options gmin={gdb.AC_GMIN:g}` -- convergence aid (issue #188); "
       "keeps the 125 C cells' stepping clean without moving the OP or the sweep.")
     w(f"- Source and load: {_port_z()}, S-parameter reference {gdb.RS_OHM:g} ohm; "
@@ -204,8 +202,10 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path):
 def main(argv):
     kind, rid, git_sha, dirty, klt_v, ng_v, report_path = argv[1:8]
     rep = json.load(open(report_path))
+    path = gdb.REPO / "sim" / f"ac-{kind}" / f"ac_{kind}.spice"
+    models = model_summary(rep, measured_deck(path, reported_digest(rep), Path(report_path).parent))
     if len(rep.get("corners", [])) != 1:
-        return _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path)
+        return _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path, models)
     corner = rep["corners"][0]
     if corner.get("status") != "pass":
         print(f"ac_record.py: corner status {corner.get('status')!r}", file=sys.stderr)
@@ -217,8 +217,7 @@ def main(argv):
     w(f"# {'ac-gain' if kind == 'gain' else 'ac-stability'} record {rid}")
     w("")
     w("**Simulated** (ngspice), nominal cell only. The DUT's `Lchoke` is **ideal** "
-      "(lossless, no self-resonance, no inductor model); `Cblock`, `Cin` and `Rb` are "
-      "PDK devices (decision record 0008). "
+      f"(lossless, no self-resonance, no inductor model). {models} "
       "Not a pass/fail claim: this record shows the bench runs cold. The topology "
       "(DR 0003) is PROPOSED and the Supply row is DRAFT.")
     w("")

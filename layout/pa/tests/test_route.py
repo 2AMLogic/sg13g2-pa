@@ -59,6 +59,23 @@ def test_every_unit_cell_is_drawn_and_probed():
     assert ys == sorted(ys) and len(set(ys)) == 10
 
 
+def test_routing_refuses_a_column_with_the_wrong_unit_count(tmp_path):
+    layout, top = routed_layout()
+    # Write only the core HBT placement, without the routed geometry or bias row.
+    bare = layout.create_cell("bare")
+    for inst in top.each_inst():
+        if inst.cell.name == "npn13G2" and inst.bbox().bottom >= 0:
+            bare.insert(inst.cell_inst)
+    placement = tmp_path / "placement.gds"
+    output = tmp_path / "routed.gds"
+    routing = tmp_path / "routing.json"
+    bare.write(str(placement))
+    with pytest.raises(SystemExit, match=r"XQ1 has 10 unit cells, expected --units 1"):
+        route.main([str(placement), str(output), "--units", "1", "--routing", str(routing)])
+    assert not output.exists()
+    assert not routing.exists()
+
+
 def test_capacitor_plates_follow_the_card_order():
     """`XCblock COLL RFOUT`: node 1 is mim_top, so COLL is the top plate (decision record 0008)."""
     assert route.CAP_PLATES["Cblock.1"] == ("COLL", "TopMetal1")

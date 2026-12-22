@@ -268,31 +268,22 @@ If `attest/item10.json` changed, update its `content_hash` in
 `sg13g2-pa.json` (`sha256sum attest/item10.json`) before the next step.
 
 ```console
-uvx --from "klayout-tools==0.10.9" klt signoff \
-    --manifest manifests/sg13g2-pa.json \
-    --format json > manifests/sg13g2-pa.signoff.json
+scripts/render-signoff.sh uvx --from "klayout-tools==0.10.9" klt \
+    > manifests/sg13g2-pa.signoff.json
 ```
 
 `klt signoff --manifest` exits `3` when at least one item is `unmet` (a valid
 run: `unmet` with a per-item `reason` is the honest statement of the gap) and
 `0` when every T1 item is `met`; the redirect still writes the record on `3`.
 
-**Render the record where no PDK install is findable**, as the CI runner is:
-with `PDK_ROOT` unset and no `ihp-sg13g2` under klt's default search roots
-(`~/share/pdk`, `/usr/share/pdk`, `/usr/local/share/pdk`, `~/.volare`,
-`~/.ciel`); on a host that has one there, `HOME=<empty dir>` with
-`UV_CACHE_DIR` set is enough. For a cited runset report the grader re-hashes
-the runset on the rendering host and discloses `runset_rehash_status:
-"unverifiable"` only when it cannot: a render on a host that finds the PDK
-verifies the hash silently and omits that line, so the two renders differ by
-one line and the stock-runner gate (`scripts/check-ci.sh`, CI) fails the
-byte-compare against a record rendered with the PDK in reach. The committed
-record is the stock-runner render; the runset hash itself is verified by
-`klt lvs --check` on a host with the PDK (`provenance.runset.content_hash
-[OK]`). The host dependence is
-[klayout-tools#10106](https://github.com/2AMLogic/klayout-tools/issues/10106),
-closed 2026-12-21 by PR #10110 after v0.10.9 was cut; a later pin renders the
-record the same way everywhere.
+The CI gate uses this same command. It verifies the SHA-256 of the IHP
+v0.3.0 LVS runset before klt rehashes the item 4 citation. With the runset
+under `PDK_ROOT` or a PDK installation found by `sim/env.sh`, the render
+works offline. Otherwise the script fetches
+that one file from the pinned IHP commit into a temporary PDK root. A
+mismatched runset fails the render. The full LVS replay still uses the PDK
+installation as described above.
+
 Any change that affects the verdict (new evidence, a manifest edit, a `klt`
 pin bump — which also changes the bundled checklist) regenerates and commits
 the record in the same PR. **Any later edit to `README.md`, `LICENSE` or the workflow drifts

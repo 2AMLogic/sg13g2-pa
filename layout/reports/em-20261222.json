@@ -73,11 +73,11 @@
       "TopVia2": 10.0
     }
   },
-  "n_devices": 15,
+  "n_devices": 14,
   "units_per_device": 10,
   "currents": {
     "record_id": "20261122-020117-8062a122-match",
-    "n_devices": 15,
+    "n_devices": 14,
     "i_ref_ma": 1.0,
     "worst_cell": {
       "cell": {
@@ -88,7 +88,7 @@
       "corner_id": "hbt_bcs/vamp=2.000_vcc=0.880V/-40C",
       "p_out_w": 0.0035015135027069424,
       "ic_pk_ma": 11.52439347352387,
-      "ic_dc_ma": 2.1705459066631017,
+      "ic_dc_ma": 2.3255848999961803,
       "outside_window": true
     },
     "worst_in_window": {
@@ -100,7 +100,7 @@
       "corner_id": "hbt_typ/vamp=0.126_vcc=0.880V/-40C",
       "p_out_w": 0.0005237351617681776,
       "ic_pk_ma": 3.4533994718360916,
-      "ic_dc_ma": 1.1875323978008947,
+      "ic_dc_ma": 1.2723561405009587,
       "outside_window": false
     }
   },
@@ -117,9 +117,9 @@
       "width_um": 7.6,
       "capacity_ma": 7.6,
       "assessed": true,
-      "i_dc_ma": 0.21705459066631017,
+      "i_dc_ma": 0.23255848999961803,
       "i_pk_ma": 1.152439347352387,
-      "ratio_dc": 0.028559814561356603,
+      "ratio_dc": 0.030599801315739215,
       "ratio_pk": 0.15163675623057726,
       "flagged_dc": false,
       "flagged_pk": false
@@ -136,9 +136,9 @@
       "via_count": 105,
       "capacity_ma": 42.0,
       "assessed": true,
-      "i_dc_ma": 0.21705459066631017,
+      "i_dc_ma": 0.23255848999961803,
       "i_pk_ma": 1.152439347352387,
-      "ratio_dc": 0.005167966444435956,
+      "ratio_dc": 0.00553710690475281,
       "ratio_pk": 0.02743903207981874,
       "flagged_dc": false,
       "flagged_pk": false
@@ -174,9 +174,9 @@
       "width_um": 0.24,
       "capacity_ma": 0.36,
       "assessed": true,
-      "i_dc_ma": 0.21705459066631017,
+      "i_dc_ma": 0.23255848999961803,
       "i_pk_ma": 1.152439347352387,
-      "ratio_dc": 0.6029294185175282,
+      "ratio_dc": 0.6459958055544945,
       "ratio_pk": 3.2012204093121865,
       "flagged_dc": false,
       "flagged_pk": true
@@ -212,9 +212,9 @@
       "width_um": 1.555,
       "capacity_ma": 3.11,
       "assessed": true,
-      "i_dc_ma": 0.21705459066631017,
+      "i_dc_ma": 0.23255848999961803,
       "i_pk_ma": 1.152439347352387,
-      "ratio_dc": 0.06979247288305794,
+      "ratio_dc": 0.07477764951756208,
       "ratio_pk": 0.3705592756760087,
       "flagged_dc": false,
       "flagged_pk": false
@@ -231,9 +231,9 @@
       "width_um": 0.7,
       "capacity_ma": 0.7,
       "assessed": true,
-      "i_dc_ma": 0.21705459066631017,
+      "i_dc_ma": 0.23255848999961803,
       "i_pk_ma": 1.152439347352387,
-      "ratio_dc": 0.3100779866661574,
+      "ratio_dc": 0.33222641428516864,
       "ratio_pk": 1.6463419247891244,
       "flagged_dc": false,
       "flagged_pk": true
@@ -250,9 +250,9 @@
       "via_count": 8,
       "capacity_ma": 3.2,
       "assessed": true,
-      "i_dc_ma": 0.21705459066631017,
+      "i_dc_ma": 0.23255848999961803,
       "i_pk_ma": 1.152439347352387,
-      "ratio_dc": 0.06782955958322193,
+      "ratio_dc": 0.07267452812488064,
       "ratio_pk": 0.36013729604762096,
       "flagged_dc": false,
       "flagged_pk": false
@@ -347,9 +347,9 @@
       "width_um": 3.435,
       "capacity_ma": 6.87,
       "assessed": true,
-      "i_dc_ma": 3.0387642693283423,
+      "i_dc_ma": 3.2558188599946525,
       "i_pk_ma": 16.134150862933417,
-      "ratio_dc": 0.44232376554997704,
+      "ratio_dc": 0.4739183202321183,
       "ratio_pk": 2.348493575390599,
       "flagged_dc": false,
       "flagged_pk": true
@@ -366,9 +366,9 @@
       "width_um": 3.415,
       "capacity_ma": 6.83,
       "assessed": true,
-      "i_dc_ma": 3.0387642693283423,
+      "i_dc_ma": 3.2558188599946525,
       "i_pk_ma": 16.134150862933417,
-      "ratio_dc": 0.4449142414829198,
+      "ratio_dc": 0.4766938301602712,
       "ratio_pk": 2.3622475641190945,
       "flagged_dc": false,
       "flagged_pk": true
@@ -404,9 +404,9 @@
       "via_count": 84,
       "capacity_ma": 33.6,
       "assessed": true,
-      "i_dc_ma": 3.0387642693283423,
+      "i_dc_ma": 3.2558188599946525,
       "i_pk_ma": 16.134150862933417,
-      "ratio_dc": 0.09043941277762924,
+      "ratio_dc": 0.09689937083317418,
       "ratio_pk": 0.48018306139682787,
       "flagged_dc": false,
       "flagged_pk": false
@@ -423,9 +423,9 @@
       "via_count": 84,
       "capacity_ma": 33.6,
       "assessed": true,
-      "i_dc_ma": 3.0387642693283423,
+      "i_dc_ma": 3.2558188599946525,
       "i_pk_ma": 16.134150862933417,
-      "ratio_dc": 0.09043941277762924,
+      "ratio_dc": 0.09689937083317418,
       "ratio_pk": 0.48018306139682787,
       "flagged_dc": false,
       "flagged_pk": false
@@ -461,9 +461,9 @@
       "width_um": 6.0,
       "capacity_ma": 12.0,
       "assessed": true,
-      "i_dc_ma": 30.387642693283425,
+      "i_dc_ma": 32.558188599946526,
       "i_pk_ma": 161.3415086293342,
-      "ratio_dc": 2.5323035577736186,
+      "ratio_dc": 2.7131823833288773,
       "ratio_pk": 13.445125719111182,
       "flagged_dc": true,
       "flagged_pk": true
@@ -480,9 +480,9 @@
       "width_um": 6.0,
       "capacity_ma": 12.0,
       "assessed": true,
-      "i_dc_ma": 30.387642693283425,
+      "i_dc_ma": 32.558188599946526,
       "i_pk_ma": 161.3415086293342,
-      "ratio_dc": 2.5323035577736186,
+      "ratio_dc": 2.7131823833288773,
       "ratio_pk": 13.445125719111182,
       "flagged_dc": true,
       "flagged_pk": true

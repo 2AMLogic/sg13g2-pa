@@ -458,7 +458,7 @@ def draw_cap(draw, top, tile, p, name, x0, outward, bottom_y, bottom_end, top_y,
             "array_um": [um(x0), um(y0), um(x0 + width), um(y0 + height)]}
 
 
-def route(layout, top, devices, groups, cell_name):
+def route(layout, top, devices, groups, cell_name, units):
     """Draw the wiring over `devices`, named by `groups` (name -> unit cells).
 
     A netlist device is one column of unit cells: every row of the placement
@@ -467,9 +467,10 @@ def route(layout, top, devices, groups, cell_name):
     """
     p = {k: nm(v) for k, v in PARAMS_UM.items()}
     draw = Drawing(layout, top)
-    n_dev, units = len(groups), len(next(iter(groups.values())))
-    if any(len(ks) != units for ks in groups.values()):
-        raise SystemExit("route.py: every device is drawn with the same number of unit cells")
+    n_dev = len(groups)
+    for name, column in groups.items():
+        if len(column) != units:
+            raise SystemExit(f"route.py: {name} has {len(column)} unit cells, expected --units {units}")
     name_of = {k: name for name, ks in groups.items() for k in ks}
     by_row = {}
     for ks in groups.values():
@@ -864,7 +865,7 @@ def main(argv=None):
     top = single_top(layout)
     _cell, devices = placed_devices(layout, top)
     groups = name_instances(devices, None)
-    routing = route(layout, top, devices, groups, _cell)
+    routing = route(layout, top, devices, groups, _cell, args.units)
     options = db.SaveLayoutOptions()
     options.format = "GDS2"
     options.gds2_write_timestamps = False

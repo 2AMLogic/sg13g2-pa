@@ -73,20 +73,15 @@ what such a host would hit, not the hosts that exist today.
 
 **Deck state after decision record 0008 (2026-12-22).** The netlist now states
 `Rb`, `Cin` and `Cblock` as PDK devices, so every deck that inlines it moved:
-the psat decks and the Monte Carlo pilot decks are regenerated and load the
+the AC, Psat and Monte Carlo pilot decks are regenerated and load the
 paired `cap_<corner>`/`res_<corner>` sections (the pilot: the typical ones, so
 its statistics stay the HBT sections') beside the HBT one. One nominal cell of
 the ac-gain and of the bare psat deck was simulated locally (klt 0.10.0,
-ngspice-47) to show both run with the PDK models. The two AC decks
-(`ac-gain/ac_gain.spice`, `ac-stability/ac_stability.spice`) are **kept at the
-bytes the archived AC records ran on**: `lib/ac_band_extrema.py` verifies the
-committed deck against those records, and re-running the benches was refused
-by the fleet (`batch_no_capacity`, 600 s capacity wait exhausted), so
-`python3 -I sim/lib/gen_dut_benches.py --check` names exactly those two files
-as stale until the AC benches are re-run (the cold-start refresh tracked in
-#351). Every record under `sim/*/records/` predates 0008 and ran on ideal
-passives; the record renderers now state the choke is ideal and the other
-passives are PDK devices.
+ngspice-47) to show both run with the PDK models. The shared bench preflight (`python3 -I sim/lib/gen_dut_benches.py --check`)
+checks the active decks against the current DUT. For an archived AC or Psat
+report, the renderer uses the deck matching its recorded SHA-256. Historical
+inputs live in the bench's `decks/<sha256>.spice` or the run's `inputs/`.
+The report names the corner libraries. The cold-start fleet refresh is #351.
 
 Run against `design/netlist/sg13g2-pa.spice` (topology DR 0003, **PROPOSED**; an
 **ideal choke** in the output network, so no output-power or PAE figure is an on-chip

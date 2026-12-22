@@ -320,9 +320,9 @@ Stated for the committed stream, GDS sha256 `b0837500...` (2026-12-22, `klt`
   per unit cell (the table counts unit cells). Those currents are
   **simulated** (ngspice transient, a DUT with ideal passives): at the
   record's worst cell (`hbt_bcs`, -40 C, VCC 0.88 V) the collector current
-  is 11.52 mA peak and 2.17 mA DC per device, 1.15 mA peak and 0.22 mA DC per
+  is 11.52 mA peak and 2.33 mA DC per output device, 1.15 mA peak and 0.23 mA DC per
   unit; that point is labelled OUTSIDE MODEL WINDOW in the record. At the
-  worst in-window point it is 3.45 mA peak and 1.19 mA DC per device. Emitter
+  worst in-window point it is 3.45 mA peak and 1.27 mA DC per output device. Emitter
   conductors are priced at the collector current; base conductors and the
   isolated pads are listed but not assessed, because the bench extracts no
   base current and nothing is drawn on `RFIN`, `RFOUT` or `VCC`. The contact
@@ -336,18 +336,18 @@ Stated for the committed stream, GDS sha256 `b0837500...` (2026-12-22, `klt`
 
   | Net | Conductor | Drawn by | Layer | Width / vias | Limit (mA) | I DC (mA) | I pk (mA) | Flag |
   |---|---|---|---|---|---|---|---|---|
-  | COLL | collector post | routing | Metal1 | 7.60 um | 7.60 | 0.22 | 1.15 | within: DC x0.03, peak x0.15 |
-  | COLL | collector post via farm | routing | Via1 | 105 vias | 42.00 | 0.22 | 1.15 | within: DC x0.01, peak x0.03 |
-  | COLL | collector bar | pdk-cell | Metal1 | 0.24 um | 0.36 | 0.22 | 1.15 | above limit at peak: x3.2 |
-  | GND | emitter pad | pdk-cell | Metal2 | 1.55 um | 3.11 | 0.22 | 1.15 | within: DC x0.07, peak x0.37 |
-  | GND | emitter Metal1 strip | pdk-cell | Metal1 | 0.70 um | 0.70 | 0.22 | 1.15 | above limit at peak: x1.6 |
-  | GND | emitter via stack | pdk-cell | Via1 | 8 vias | 3.20 | 0.22 | 1.15 | within: DC x0.07, peak x0.36 |
-  | GND | emitter strap | routing | Metal2 | 3.44 um | 6.87 | 3.04 | 16.13 | above limit at peak: x2.3 |
-  | COLL | collector strap | routing | Metal2 | 3.42 um | 6.83 | 3.04 | 16.13 | above limit at peak: x2.4 |
-  | GND | emitter strap-to-trunk via farm | routing | Via2 | 84 vias | 33.60 | 3.04 | 16.13 | within: DC x0.09, peak x0.48 |
-  | COLL | collector strap-to-trunk via farm | routing | Via2 | 84 vias | 33.60 | 3.04 | 16.13 | within: DC x0.09, peak x0.48 |
-  | GND | ground trunk | routing | Metal3 | 6.00 um | 12.00 | 30.39 | 161.34 | above limit: DC x2.5, peak x13.4 |
-  | COLL | collector trunk | routing | Metal3 | 6.00 um | 12.00 | 30.39 | 161.34 | above limit: DC x2.5, peak x13.4 |
+  | COLL | collector post | routing | Metal1 | 7.60 um | 7.60 | 0.23 | 1.15 | within: DC x0.03, peak x0.15 |
+  | COLL | collector post via farm | routing | Via1 | 105 vias | 42.00 | 0.23 | 1.15 | within: DC x0.01, peak x0.03 |
+  | COLL | collector bar | pdk-cell | Metal1 | 0.24 um | 0.36 | 0.23 | 1.15 | above limit at peak: x3.2 |
+  | GND | emitter pad | pdk-cell | Metal2 | 1.55 um | 3.11 | 0.23 | 1.15 | within: DC x0.07, peak x0.37 |
+  | GND | emitter Metal1 strip | pdk-cell | Metal1 | 0.70 um | 0.70 | 0.23 | 1.15 | above limit at peak: x1.6 |
+  | GND | emitter via stack | pdk-cell | Via1 | 8 vias | 3.20 | 0.23 | 1.15 | within: DC x0.07, peak x0.36 |
+  | GND | emitter strap | routing | Metal2 | 3.44 um | 6.87 | 3.26 | 16.13 | above limit at peak: x2.3 |
+  | COLL | collector strap | routing | Metal2 | 3.42 um | 6.83 | 3.26 | 16.13 | above limit at peak: x2.4 |
+  | GND | emitter strap-to-trunk via farm | routing | Via2 | 84 vias | 33.60 | 3.26 | 16.13 | within: DC x0.10, peak x0.48 |
+  | COLL | collector strap-to-trunk via farm | routing | Via2 | 84 vias | 33.60 | 3.26 | 16.13 | within: DC x0.10, peak x0.48 |
+  | GND | ground trunk | routing | Metal3 | 6.00 um | 12.00 | 32.56 | 161.34 | above limit: DC x2.7, peak x13.4 |
+  | COLL | collector trunk | routing | Metal3 | 6.00 um | 12.00 | 32.56 | 161.34 | above limit: DC x2.7, peak x13.4 |
 
   The table leaves out the 11 conductors not assessed (the base path, the
   contact bars and the three isolated pads). With one tenth of a device's

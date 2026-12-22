@@ -91,14 +91,12 @@ operator's question (0007); nothing here sizes it.
    nominal cell of the ac-gain and of the psat deck was simulated locally
    on 2026-12-22 at klt 0.10.0 and ngspice-47 to show both decks run; no
    corner matrix or Monte Carlo run was made, and every simulated record in
-   `sim/` still states the netlist it ran on. The committed AC decks stay
-   the ones the archived AC records ran on until those benches are re-run
-   (the batch fleet had no capacity on 2026-12-22); `gen_dut_benches.py
-   --check` names them.
+   `sim/` still states the netlist it ran on. The active AC decks follow the current DUT.
+   Each bench retains the earlier deck bytes by digest for offline replay.
 2. **Every simulated figure before this record is "through ideal
    passives".** The records under `sim/*/records/` are append-only and keep
-   that label, which was true of the DUT they ran. The record renderers now
-   say the choke is ideal and the three other passives are PDK devices.
+   that label, which was true of the DUT they ran. The record renderers identify the passive cards in the
+   measured deck and the corner libraries named by its report.
 3. **The item-1 envelope moves** (the schematic and the netlist it hashes),
    and with it every envelope and the signoff record, at the one pin.
 4. **The LVS reference is still 0007's derivation**, unchanged: delete the

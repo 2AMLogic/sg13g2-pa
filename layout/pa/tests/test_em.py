@@ -15,7 +15,8 @@ sys.path.insert(0, os.path.dirname(HERE))
 import em  # noqa: E402
 
 NETLIST = ".subckt dut RFIN RFOUT VCC GND\n" + "".join(
-    f"XQ{n} COLL VB GND GND npn13G2 Nx=10\n" for n in range(1, 15)) + "Iref VCC VREF 1m\n.ends\n"
+    f"XQ{n} COLL VB GND GND npn13G2 Nx=10\n" for n in range(1, 15)) + (
+        "XQref VREF VREF GND GND npn13G2 Nx=10\nIref VCC VREF 1m\n.ends\n")
 
 RECORD = {
     "record_id": "20260101-000000-abcdef0-match",

@@ -9,7 +9,7 @@
     "script": "layout/pa/generate.sh",
     "script_content_hash": "sha256:287e76ac2c6eff0859008136a7b09a2d4414105366ee434237ebf5a97d303f0e",
     "routing_script": "layout/pa/route.py",
-    "routing_script_content_hash": "sha256:7477588839937783d6fe81099a9d2ac0ea0a90739a5663a8c004150dabe4ec22",
+    "routing_script_content_hash": "sha256:50d1d2dda1402852422e23a98c92bfe1e41088b9b739abde09cba12d18117b11",
     "note": "A commit id cannot name the commit that contains its own provenance file; the scripts' content hashes are recorded instead."
   },
   "klt": {
