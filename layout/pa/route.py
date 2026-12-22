@@ -648,9 +648,17 @@ def route(layout, top, devices, groups, cell_name, units):
     draw.box("Metal3", vb_x[0], west[1] - nm(0.5), vb_x[1], south)
     draw.box("Via1", east[0] - half1, east[1] - half1, east[0] + half1, east[1] + half1)
     draw.box("Metal2", east[0] - half3, east[1] - half3, jx0 + nm(0.5), east[1] + half3)
-    # Substrate tap: the PDK ptap cell's geometry on the XQref row's emitter strap (Metal2, GND),
-    # east of the row, under the strap's run to the GND trunk.
+    # Place the ptap on the XQref emitter strap (Metal2, GND). The collector post
+    # can overhang the last HBT. Keep the entire tap east of both with routing clearance.
+    tap_min_x = max(ref_right, rx1) + p["gap"] - min(box[2] for box in PTAP_CELL)
+    tap_max_x = gnd_x[1] - max(box[4] for box in PTAP_CELL)
+    if tap_min_x > tap_max_x:
+        raise SystemExit("route.py: no room for the substrate tap east of XQref on the GND strap")
+    # Prefer the gap before the trunk. A narrow array can put the trunk under the bias
+    # row, leaving space for the tap farther east on the same strap.
     tx = grid_midpoint(ref_right, gnd_x[0]) - 390
+    if not tap_min_x <= tx <= tap_max_x:
+        tx = grid_midpoint(tap_min_x, tap_max_x)
     ty = yr + (gnd_bot + gnd_top) // 2 // GRID * GRID - 390
     for layer, dt, x0, y0, x1, y1 in PTAP_CELL:
         draw.raw(layer, dt, x0 + tx, y0 + ty, x1 + tx, y1 + ty)

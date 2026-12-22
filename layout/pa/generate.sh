@@ -127,15 +127,19 @@ fi
 rows="$units"
 cols="$n_dev"
 
-tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+# Stage write-mode outputs beside the destination so validation finishes before
+# either artifact is replaced and readers only ever open a complete stream.
+if [[ $mode == write ]]; then
+  tmp="$(mktemp -d "$ROOT/layout/pa/.generate.XXXXXXXX")"
+else
+  tmp="$(mktemp -d)"
+fi
+trap 'rm -rf "$tmp"' EXIT
 report="$tmp/klt_report.json"
 placement="$tmp/placement.gds"
 routing="$tmp/routing.json"
-out="$ROOT/${GDS}"
-prov_out="$ROOT/${PROV}"
-if [[ $mode == check ]]; then
-  out="$tmp/sg13g2_pa.gds"; prov_out="$tmp/provenance.json"
-fi
+out="$tmp/sg13g2_pa.gds"
+prov_out="$tmp/provenance.json"
 
 klt() { uvx --from "klayout-tools==${KLT_PIN}" klt "$@"; }
 kpy() { uvx --from "klayout-tools==${KLT_PIN}" python "$@"; }
@@ -182,5 +186,7 @@ if [[ $mode == check ]]; then
   cmp -s "$prov_out" "$ROOT/$PROV" || { echo "STALE: regenerated provenance differs from $PROV (netlist, generator or pin changed)" >&2; exit 1; }
   echo "layout/pa is fresh (GDS bytes and provenance reproduce)."
 else
+  mv "$out" "$GDS"
+  mv "$prov_out" "$PROV"
   echo "wrote $GDS and $PROV"
 fi

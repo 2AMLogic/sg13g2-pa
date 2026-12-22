@@ -59,21 +59,73 @@ def test_every_unit_cell_is_drawn_and_probed():
     assert ys == sorted(ys) and len(set(ys)) == 10
 
 
-def test_routing_refuses_a_column_with_the_wrong_unit_count(tmp_path):
+def write_core_placement(path, columns):
+    """Keep the western columns of the committed HBT array, before routing."""
     layout, top = routed_layout()
-    # Write only the core HBT placement, without the routed geometry or bias row.
+    core = [i for i in top.each_inst() if i.cell.name == "npn13G2" and i.bbox().bottom >= 0]
+    xs = sorted({i.bbox().left for i in core})[:columns]
     bare = layout.create_cell("bare")
-    for inst in top.each_inst():
-        if inst.cell.name == "npn13G2" and inst.bbox().bottom >= 0:
+    for inst in core:
+        if inst.bbox().left in xs:
             bare.insert(inst.cell_inst)
+    bare.write(str(path))
+
+
+def test_routing_refuses_a_column_with_the_wrong_unit_count(tmp_path):
     placement = tmp_path / "placement.gds"
+    write_core_placement(placement, 14)
     output = tmp_path / "routed.gds"
     routing = tmp_path / "routing.json"
-    bare.write(str(placement))
     with pytest.raises(SystemExit, match=r"XQ1 has 10 unit cells, expected --units 1"):
         route.main([str(placement), str(output), "--units", "1", "--routing", str(routing)])
     assert not output.exists()
     assert not routing.exists()
+
+
+def test_eleven_columns_keep_the_substrate_tap_on_ground_and_clear_of_vref(tmp_path):
+    placement, output = tmp_path / "placement.gds", tmp_path / "routed.gds"
+    write_core_placement(placement, 11)
+    assert route.main([str(placement), str(output), "--units", "10"]) == 0
+
+    layout = db.Layout()
+    layout.read(str(output))
+    top = layout.top_cell()
+    probes = {p["name"]: p for p in route.probes(layout, top)}
+    top.flatten(True)
+    extractor = db.LayoutToNetlist(db.RecursiveShapeIterator(layout, top, []))
+    layers = {}
+    for name in ("Metal1", "Via1", "Metal2", "Via2", "Metal3"):
+        region = extractor.make_layer(layout.layer(*route.LAYERS[name][:2]), name)
+        extractor.connect(region)
+        layers[name] = region
+    for via, lower, upper in (("Via1", "Metal1", "Metal2"), ("Via2", "Metal2", "Metal3")):
+        extractor.connect(layers[lower], layers[via])
+        extractor.connect(layers[via], layers[upper])
+    extractor.extract_netlist()
+
+    def cluster(probe_name, metal):
+        probe = probes[probe_name]
+        point = db.DPoint(probe["x"], probe["y"])
+        net = extractor.probe_net(layers[metal], point)
+        assert net is not None, probe_name
+        return net.cluster_id
+
+    tap = cluster("TAP.B", "Metal1")
+    assert tap == cluster("pin:GND", "Metal3")
+    assert tap != cluster("pin:VREF", "Metal3")
+
+
+@pytest.mark.parametrize("columns", [9, 10])
+def test_too_short_an_emitter_strap_is_refused_before_writing(tmp_path, columns):
+    placement = tmp_path / "placement.gds"
+    write_core_placement(placement, columns)
+    output, routing = tmp_path / "routed.gds", tmp_path / "routing.json"
+    output.write_bytes(b"previous stream")
+    routing.write_bytes(b"previous routing")
+    with pytest.raises(SystemExit, match="no room for the substrate tap"):
+        route.main([str(placement), str(output), "--units", "10", "--routing", str(routing)])
+    assert output.read_bytes() == b"previous stream"
+    assert routing.read_bytes() == b"previous routing"
 
 
 def test_capacitor_plates_follow_the_card_order():
