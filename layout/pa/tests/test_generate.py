@@ -93,6 +93,16 @@ def test_a_resized_array_changes_the_placement_request():
     assert 'klt gen bjt_array --params {"rows": 8, "cols": 13} ' in argv[0]
 
 
+def test_removing_a_middle_device_is_refused_before_generating_renumbered_columns():
+    assert_refused(with_card("XQ7", ""), "missing XQ7", "unexpected XQ14")
+
+
+@pytest.mark.parametrize("name", ["XQ0", "XQ01"])
+def test_a_noncanonical_column_name_is_refused(name):
+    assert_refused(with_card("XQ1", f"{name} COLL VB GND GND npn13G2 Nx=10"),
+                   "missing XQ1", f"unexpected {name}")
+
+
 def test_one_card_with_a_decimal_size_stops_the_generator_before_any_output():
     """The reviewed defect: XQ1 at `Nx=1.0` was counted as a column while the
     other 13 cards supplied its size, so 140 cells were drawn for a netlist

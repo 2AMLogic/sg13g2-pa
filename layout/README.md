@@ -21,9 +21,12 @@ the GDS bytes or the provenance differ, so a netlist, script or pin change
 turns the committed layout stale. The script reads the device count and `Nx`
 in one pass over every card that calls `npn13G2`, and stops with
 `NETLIST_HBT_UNSUPPORTED`, in both modes and before it generates anything, on
-a card it cannot draw: a size spelled any way but `Nx=<positive integer>`, a
-second parameter, an instance other than `XQ<n>` or `XQref`, or more than one
-`Nx` between the array and `XQref` (`pa/tests/test_generate.py`). Three regenerations at the committed scripts
+a card it cannot draw, including an unsupported size spelling, an extra
+parameter, or different `Nx` values between devices. For an array of N
+columns, the router writes the names `XQ1` through `XQ<N>`. The generator
+requires that exact set of array names plus the bias device `XQref`.
+Removing an interior device therefore reports the missing and unexpected
+names before placement (`pa/tests/test_generate.py`). Three regenerations at the committed scripts
 (one direct `route.py` run, `generate.sh`, and `generate.sh --check`) were
 byte-identical. The check needs the PDK, so it is local-only and is not a step
 in the stock-runner `signoff` workflow.
@@ -316,54 +319,49 @@ Stated for the committed stream, GDS sha256 `b0837500...` (2026-12-22, `klt`
   `reports/lvs-klt-0.9.1.error.json`); the earlier closing-run attempt
   (2026-12-10, `reports/lvs-runset-klt-0.9.1.error.json`) stopped in the
   runset's reader on the netlist's ideal passive cards.
-- **Electromigration: recorded against the DRAFT row, and not met.**
-  `reports/em-20261222.json` comes from `pa/em.py`, which prices the
-  conductor table in `pa/provenance.json` against the (P) §2.15 limits the
-  DRAFT EM row of `spec/target-spec.md` quotes, at the per-device collector
-  current of the retained design's 27-cell PVT record
-  `sim/psat-sweep/records/20261122-020117-8062a122-match` divided by `Nx=10`
-  per unit cell (the table counts unit cells). Those currents are
-  **simulated** (ngspice transient, a DUT with ideal passives): at the
-  record's worst cell (`hbt_bcs`, -40 C, VCC 0.88 V) the collector current
-  is 11.52 mA peak and 2.33 mA DC per output device, 1.15 mA peak and 0.23 mA DC per
-  unit; that point is labelled OUTSIDE MODEL WINDOW in the record. At the
-  worst in-window point it is 3.45 mA peak and 1.27 mA DC per output device. Emitter
-  conductors are priced at the collector current; base conductors and the
-  isolated pads are listed but not assessed, because the bench extracts no
-  base current and nothing is drawn on `RFIN`, `RFOUT` or `VCC`. The contact
-  bars are listed and not priced: (P) gives 0.3 mA per contact and the HBT
-  cell's contacts are bars. **The bias branch is not in the table**: `XQref`,
-  `Rb`, the tap and the GND and VB trunk extensions carry the reference
-  current (nominally 1 mA from the off-chip `Iref`) and are not priced;
-  neither are the capacitors' tabs, straps and via stacks. At the worst cell,
-  **6 of the 23 conductors are above the limit**; at the worst in-window
-  point, 2 of 23 (the two trunks).
+- **Electromigration exceeds the DRAFT limits.** `reports/em-20261222-r2.json`
+  applies the (P) §2.15 limits from `spec/target-spec.md` to the conductor
+  geometry in `pa/provenance.json`. The currents come from the retained
+  1 kΩ design's [27-cell Psat record](../sim/psat-sweep/records/20261121-003533-b2746d0-match.md).
+  That historical ngspice transient simulation used ideal passives and an
+  off-chip match. It predates the PDK passive models in DR 0008. The earlier
+  `reports/em-20261222.json` used the discarded 10 Ω experiment.
+
+  The highest simulated peak occurs at `hbt_bcs`, −40 °C, VCC 0.88 V,
+  outside the model window. Each output device carries an estimated
+  17.49 mA DC (upper bound) and 40.54 mA peak. Dividing by its ten unit
+  cells gives 1.75 mA DC and 4.05 mA peak per unit. At this point **10 of
+  23 conductors exceed a limit**. At the highest in-window peak
+  (`hbt_bcs`, −40 °C, VCC 0.80 V), each device carries 1.70 mA DC and
+  3.85 mA peak. **Three conductors exceed a limit there** — the collector
+  bar and the ground and collector trunks.
 
   | Net | Conductor | Drawn by | Layer | Width / vias | Limit (mA) | I DC (mA) | I pk (mA) | Flag |
   |---|---|---|---|---|---|---|---|---|
-  | COLL | collector post | routing | Metal1 | 7.60 um | 7.60 | 0.23 | 1.15 | within: DC x0.03, peak x0.15 |
-  | COLL | collector post via farm | routing | Via1 | 105 vias | 42.00 | 0.23 | 1.15 | within: DC x0.01, peak x0.03 |
-  | COLL | collector bar | pdk-cell | Metal1 | 0.24 um | 0.36 | 0.23 | 1.15 | above limit at peak: x3.2 |
-  | GND | emitter pad | pdk-cell | Metal2 | 1.55 um | 3.11 | 0.23 | 1.15 | within: DC x0.07, peak x0.37 |
-  | GND | emitter Metal1 strip | pdk-cell | Metal1 | 0.70 um | 0.70 | 0.23 | 1.15 | above limit at peak: x1.6 |
-  | GND | emitter via stack | pdk-cell | Via1 | 8 vias | 3.20 | 0.23 | 1.15 | within: DC x0.07, peak x0.36 |
-  | GND | emitter strap | routing | Metal2 | 3.44 um | 6.87 | 3.26 | 16.13 | above limit at peak: x2.3 |
-  | COLL | collector strap | routing | Metal2 | 3.42 um | 6.83 | 3.26 | 16.13 | above limit at peak: x2.4 |
-  | GND | emitter strap-to-trunk via farm | routing | Via2 | 84 vias | 33.60 | 3.26 | 16.13 | within: DC x0.10, peak x0.48 |
-  | COLL | collector strap-to-trunk via farm | routing | Via2 | 84 vias | 33.60 | 3.26 | 16.13 | within: DC x0.10, peak x0.48 |
-  | GND | ground trunk | routing | Metal3 | 6.00 um | 12.00 | 32.56 | 161.34 | above limit: DC x2.7, peak x13.4 |
-  | COLL | collector trunk | routing | Metal3 | 6.00 um | 12.00 | 32.56 | 161.34 | above limit: DC x2.7, peak x13.4 |
+  | COLL | collector post | routing | Metal1 | 7.60 um | 7.60 | 1.75 | 4.05 | within: DC x0.23, peak x0.53 |
+  | COLL | collector post via farm | routing | Via1 | 105 vias | 42.00 | 1.75 | 4.05 | within: DC x0.04, peak x0.10 |
+  | COLL | collector bar | pdk-cell | Metal1 | 0.24 um | 0.36 | 1.75 | 4.05 | above limit: DC x4.9, peak x11.3 |
+  | GND | emitter pad | pdk-cell | Metal2 | 1.55 um | 3.11 | 1.75 | 4.05 | above limit at peak: x1.3 |
+  | GND | emitter Metal1 strip | pdk-cell | Metal1 | 0.70 um | 0.70 | 1.75 | 4.05 | above limit: DC x2.5, peak x5.8 |
+  | GND | emitter via stack | pdk-cell | Via1 | 8 vias | 3.20 | 1.75 | 4.05 | above limit at peak: x1.3 |
+  | GND | emitter strap | routing | Metal2 | 3.44 um | 6.87 | 24.49 | 56.76 | above limit: DC x3.6, peak x8.3 |
+  | COLL | collector strap | routing | Metal2 | 3.42 um | 6.83 | 24.49 | 56.76 | above limit: DC x3.6, peak x8.3 |
+  | GND | emitter strap-to-trunk via farm | routing | Via2 | 84 vias | 33.60 | 24.49 | 56.76 | above limit at peak: x1.7 |
+  | COLL | collector strap-to-trunk via farm | routing | Via2 | 84 vias | 33.60 | 24.49 | 56.76 | above limit at peak: x1.7 |
+  | GND | ground trunk | routing | Metal3 | 6.00 um | 12.00 | 244.88 | 567.60 | above limit: DC x20.4, peak x47.3 |
+  | COLL | collector trunk | routing | Metal3 | 6.00 um | 12.00 | 244.88 | 567.60 | above limit: DC x20.4, peak x47.3 |
 
-  The table leaves out the 11 conductors not assessed (the base path, the
-  contact bars and the three isolated pads). With one tenth of a device's
-  current per unit cell, the PDK cell's own collector bar (0.24 um of Metal1,
-  priced at the table's 0.36 mA per narrow wire) is 3.2 times its limit at
-  peak, where the one-cell-per-call layout made it 112 times; the row straps
-  serve one unit of each of the 14 devices and are 2.4 times theirs; the
-  trunks carry the whole array and are unchanged, 13.4 times theirs, because
-  Metal1 to Metal3 carry 1 to 2 mA/um under this table and the corridor over
-  a row is 3.4 um high. TopMetal1 (15 mA/um) is the layer that can carry this
-  current and is not drawn for the array. The row is not ratified, its
-  DC-vs-RMS reading is undecided (DR 0001, D-2), and no EM pass is claimed.
-  The earlier records (`reports/em-20261207*.json`, one cell per call at the
-  2026-11-21 record's 40.54 mA peak) are kept.
+  Each 6 µm Metal3 trunk serves all 140 array units. At the worst point,
+  its 244.88 mA DC and 567.60 mA peak reach 20.4 and 47.3 times the
+  12 mA limit. Each row strap serves 14 units and reaches 8.3 times its
+  limit at peak. The collector bar in each unit reaches 11.3 times its limit
+  at peak. The earlier one-cell-per-call layouts are recorded separately in
+  `reports/em-20261207*.json`.
+
+  The table shows the 12 assessed conductors. `pa/em.py` uses collector
+  current for the emitter path as well. The other 11 entries cover the base
+  path, the contact bars, and the RFIN, RFOUT and VCC pin shapes. The bench
+  extracts no base current, and (P) gives a limit per square contact.
+  The estimate also excludes the bias branch and associated trunk extensions,
+  and the capacitor tabs, straps and via stacks. The EM row remains DRAFT
+  pending the DC-vs-RMS decision in DR 0001, D-2.

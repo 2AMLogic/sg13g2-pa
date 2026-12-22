@@ -55,7 +55,7 @@ source sim/env.sh >/dev/null
 # card is refused here by name, before a GDS or a provenance file is written:
 # another size spelling (`Nx=1.0`, `nx=10`, `Nx=0`, no Nx), a second
 # parameter (`m=2`, also on a `+` line), another instance name, a name used
-# twice, mixed sizes, a missing array or XQref.
+# twice, nonconsecutive column names, mixed sizes, a missing array or XQref.
 array="$(python3 -I - "$NETLIST" <<'PY'
 import re
 import sys
@@ -92,8 +92,16 @@ for card in cards:
         sizes[head] = int(size.group(1))
 
 if not problems:
-    if not any(head != BIAS for head in sizes):
+    array_names = sizes.keys() - {BIAS}
+    # route.py labels columns from west to east as XQ1 through XQ<count>.
+    expected_names = {f"XQ{n}" for n in range(1, len(array_names) + 1)}
+    if not array_names:
         problems.append(f"no XQ<n> {MODEL} device")
+    elif array_names != expected_names:
+        missing = ", ".join(sorted(expected_names - array_names))
+        unexpected = ", ".join(sorted(array_names - expected_names))
+        problems.append(f"expected array names XQ1 through XQ{len(array_names)} "
+                        f"(missing {missing}, unexpected {unexpected})")
     if BIAS not in sizes:
         problems.append(f"no {BIAS} {MODEL} device")
     by_size = {}

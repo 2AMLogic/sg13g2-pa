@@ -108,11 +108,13 @@ pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.
   manifest**: no `status` exists. Kept as the record of that attempt; see "T1
   item 4 (LVS clean)".
 - **`../layout/reports/connectivity-klt-0.10.9-20261222.json`** and
-  **`../layout/reports/em-20261222.json`**: the committed layout's connectivity
+  **`../layout/reports/em-20261222-r2.json`**: the committed layout's connectivity
   record (`klt extract --probe` with `../layout/pa/nets.py`, cross-checked by
   `klt components`; written by `../layout/pa/check-connectivity.sh`) and its
   electromigration record against the DRAFT EM row (written by
-  `../layout/pa/em.py`). **Not cited by the manifest**: no T1 item grades
+  `../layout/pa/em.py` using the retained 1 kΩ ideal-passive simulation).
+  The earlier `em-20261222.json` used the discarded 10 Ω candidate.
+  **Not cited by the manifest**: no T1 item grades
   either. Both are dated and append-only, as are their predecessors (the
   `connectivity-klt-0.9.1-*` and `em-20261207*` files); see
   [`../layout/README.md`](../layout/README.md).
