@@ -116,6 +116,45 @@ def run_setup_check():
         check=False, capture_output=True, text=True, timeout=60)
 
 
+def test_dut_sidecar_hashes_passive_libraries_models_and_preload(setup_pdk, tmp_path):
+    (setup_pdk / ".fetched-version").write_text(MARKER_RELEASE)
+    tech = setup_pdk.resolve() / "libs.tech/ngspice"
+    models = tech / "models"
+    cap = models / "capacitors.mod"
+    res = models / "resistors.mod"
+    (models / "cornerCAP.lib").write_text(f".include {cap.name}\n")
+    (models / "cornerRES.lib").write_text(f".include {res.name}\n")
+    cap.write_text("* capacitor model\n")
+    res.write_text("* resistor model\n")
+    osdi = tech / "osdi" / "r3_cmc.osdi"
+    osdi.parent.mkdir()
+    osdi.write_bytes(b"\0resistor object")
+
+    def sidecar(run):
+        script = """
+source sim/env.sh >/dev/null
+sim_require_pdk test --dut-passives
+SCRIPT_DIR="$1"
+sim_begin_record
+cat "$PROV"
+"""
+        proc = subprocess.run(
+            ["bash", "-euc", script, "bash", tmp_path / run],
+            cwd=REPO, text=True, capture_output=True, check=True)
+        return model_inputs(proc)
+
+    before = sidecar("original")
+    inputs = [models / "cornerHBT.lib", models / "cornerCAP.lib", models / "cornerRES.lib",
+              cap, res, osdi]
+    assert before == {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
+    for changed in (cap, res, osdi):
+        changed.write_bytes(changed.read_bytes() + b"\nupdated")
+        after = sidecar(changed.name)
+        assert after == {**before, str(changed): hashlib.sha256(changed.read_bytes()).hexdigest()}
+        assert after[str(changed)] != before[str(changed)]
+        before = after
+
+
 def test_setup_reports_variant_marker_over_parent(setup_pdk):
     (setup_pdk / ".fetched-version").write_text(MARKER_RELEASE)
     (setup_pdk.parent / ".fetched-version").write_text("0.2.0")

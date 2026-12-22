@@ -9,8 +9,8 @@
 * type prefix on a hierarchical device vector). One draw's 14 output currents
 * stay separate; the array current is never divided by 14, which would erase
 * the per-instance mismatch being measured.
-* Output network: IDEAL passives (Lchoke, Cblock, Cin in the DUT); Iref, Rb and
-* the terminations are ideal and contribute no variation.
+* Lchoke, Iref and the terminations are ideal. Cin and Cblock use PDK cap_cmim
+* at cap_typ, and Rb uses PDK rppd at res_typ. Only the HBT models vary.
 
 * ---- DUT (verbatim copy of design/netlist/sg13g2-pa.spice) ----
 ** klt-netlist-inputs: {"pdk_variant": "ihp-sg13g2", "rcfile": "xschemrc", "xschem_version": "3.4.7"}

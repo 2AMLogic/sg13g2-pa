@@ -33,9 +33,8 @@ nominal cell and the per-device vector names -- are declared here once;
 facts (nominal cell, port impedances) come from ``sim/lib/gen_dut_benches.py``,
 the single source every DUT bench shares.
 
-Nothing here is a result; the decks and requests are simulated benches. The
-DUT's output network is ideal passives (see ``design/README.md``), and every
-request says so through the deck headers.
+The pilot holds the PDK capacitor and resistor models at their typical
+sections while sampling the HBTs (decision record 0008).
 """
 import json
 import os
@@ -134,8 +133,8 @@ def dc_deck():
             f"type prefix on a hierarchical device vector). One draw's {n_devices} output currents",
             f"stay separate; the array current is never divided by {n_devices}, which would erase",
             "the per-instance mismatch being measured.",
-            "Output network: IDEAL passives (Lchoke, Cblock, Cin in the DUT); Iref, Rb and",
-            "the terminations are ideal and contribute no variation.",
+            "Lchoke, Iref and the terminations are ideal. Cin and Cblock use PDK cap_cmim",
+            "at cap_typ, and Rb uses PDK rppd at res_typ. Only the HBT models vary.",
         ],
         # This deck is written by gen_mc_pilot.py, not by gen_dut_benches.py: a
         # header naming the wrong regenerator would send whoever edits the DUT

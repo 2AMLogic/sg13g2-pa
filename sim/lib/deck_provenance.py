@@ -18,12 +18,13 @@ def reported_digest(report):
     return env_hash
 
 
-def measured_deck(path, digest, run_dir=None):
+def measured_deck(path, digest, run_dir=None, *, archive_dir=None):
     """A run snapshot takes precedence. Every candidate must match the digest."""
     if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
         return None
     inputs = Path(run_dir) / "inputs" if run_dir else None
-    candidates = (path, path.parent / "decks" / f"{digest}.spice")
+    archive = archive_dir if archive_dir is not None else path.parent / "decks"
+    candidates = (path, archive / f"{digest}.spice")
     if inputs and inputs.is_dir():
         candidates = (inputs / path.name,)
     for candidate in candidates:

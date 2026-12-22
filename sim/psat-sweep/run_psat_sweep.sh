@@ -52,7 +52,7 @@ BENCH="psat_sweep"
 [[ "${VARIANT}" == bare ]] || BENCH="psat_sweep_match"
 # shellcheck source=../env.sh
 source "${SCRIPT_DIR}/../env.sh"
-sim_require_pdk run_psat_sweep.sh
+sim_require_pdk run_psat_sweep.sh --dut-passives
 sim_require_numpy
 sim_resolve_klt
 

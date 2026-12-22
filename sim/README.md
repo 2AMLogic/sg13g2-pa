@@ -54,7 +54,10 @@ committed). `npn13G2` is a native VBIC card and needs none; `cap_cmim` is a
 native capacitor card. The poly resistor `rppd` (the DUT's `Rb` since
 decision record 0008) is a Verilog-A model (`r3_cmc`), so every DUT bench
 request preloads `libs.tech/ngspice/osdi/r3_cmc.osdi`
-(`options.osdi_preload`, resolved on the runner for the fleet).
+(`options.osdi_preload`, resolved on the runner for the fleet). The AC, Psat
+and MC runners hash that object and the HBT, capacitor and resistor corner
+libraries, including their transitive model files, in the submitting host's
+`.pdk-provenance.json` sidecar.
 
 **ngspice floor.** OpenVAF-Reloaded emits OSDI 0.4; ngspice-43 and earlier
 accept only 0.3. A MOS deck therefore needs ngspice >= 44 (enforced as
@@ -78,7 +81,7 @@ paired `cap_<corner>`/`res_<corner>` sections (the pilot: the typical ones, so
 its statistics stay the HBT sections') beside the HBT one. One nominal cell of
 the ac-gain and of the bare psat deck was simulated locally (klt 0.10.0,
 ngspice-47) to show both run with the PDK models. The shared bench preflight (`python3 -I sim/lib/gen_dut_benches.py --check`)
-checks the active decks against the current DUT. For an archived AC or Psat
+checks the active decks against the current DUT. For an archived AC, Psat or MC
 report, the renderer uses the deck matching its recorded SHA-256. Historical
 inputs live in the bench's `decks/<sha256>.spice` or the run's `inputs/`.
 The report names the corner libraries. The cold-start fleet refresh is #351.
