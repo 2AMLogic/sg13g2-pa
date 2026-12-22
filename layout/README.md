@@ -18,7 +18,12 @@ counts, and the routing's levels, ports and conductor table. Regenerate with `la
 sim/env.sh` is done by the script). Verify with
 `layout/pa/generate.sh --check`: it regenerates into a temp dir and fails if
 the GDS bytes or the provenance differ, so a netlist, script or pin change
-turns the committed layout stale. Three regenerations at the committed scripts
+turns the committed layout stale. The script reads the device count and `Nx`
+in one pass over every card that calls `npn13G2`, and stops with
+`NETLIST_HBT_UNSUPPORTED`, in both modes and before it generates anything, on
+a card it cannot draw: a size spelled any way but `Nx=<positive integer>`, a
+second parameter, an instance other than `XQ<n>` or `XQref`, or more than one
+`Nx` between the array and `XQref` (`pa/tests/test_generate.py`). Three regenerations at the committed scripts
 (one direct `route.py` run, `generate.sh`, and `generate.sh --check`) were
 byte-identical. The check needs the PDK, so it is local-only and is not a step
 in the stock-runner `signoff` workflow.

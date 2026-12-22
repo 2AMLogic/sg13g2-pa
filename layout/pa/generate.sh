@@ -46,18 +46,74 @@ source sim/env.sh >/dev/null
 # PA core devices: XQ<digits> instances of npn13G2 (not XQref, the bias diode),
 # each `Nx` unit cells. The layout draws all of them: one unit row per Nx,
 # one column per device.
-n_dev="$(grep -cE '^XQ[0-9]+ .* npn13G2( |$)' "$NETLIST")"
-if (( n_dev < 1 )); then
-  echo "generate.sh: expected at least one XQ<n> npn13G2 device, found $n_dev" >&2
-  exit 1
-fi
-units="$(grep -oE '^XQ[0-9]+ .* npn13G2 Nx=[0-9]+( |$)' "$NETLIST" | sed -E 's/.*Nx=//' | sort -u)"
-if [[ ! "$units" =~ ^[1-9][0-9]*$ ]]; then
-  echo "generate.sh: expected one Nx value, a positive integer, on every XQ<n> npn13G2 card of $NETLIST, found '${units}'" >&2
-  exit 1
-fi
-if (( $(grep -cE "^XQref .* npn13G2 Nx=${units}( |$)" "$NETLIST") != 1 )); then
-  echo "generate.sh: expected XQref to carry the same Nx=${units} as the array" >&2
+#
+# The device count and the size are read in one pass over every card that
+# calls npn13G2, so a card cannot be counted as a column and left out of the
+# size. Each such card must be `XQ<n>` or `XQref` and end in `npn13G2
+# Nx=<positive integer>`, the spelling `klt netlist` writes, with no other
+# parameter; the array and XQref must state one Nx between them. Any other
+# card is refused here by name, before a GDS or a provenance file is written:
+# another size spelling (`Nx=1.0`, `nx=10`, `Nx=0`, no Nx), a second
+# parameter (`m=2`, also on a `+` line), another instance name, a name used
+# twice, mixed sizes, a missing array or XQref.
+array="$(python3 -I - "$NETLIST" <<'PY'
+import re
+import sys
+
+netlist = sys.argv[1]
+MODEL, BIAS = "npn13G2", "XQref"
+ARRAY = re.compile(r"XQ[0-9]+")
+SIZE = re.compile(r"Nx=([1-9][0-9]*)")
+
+cards = []  # one entry per card: a `+` line continues the card before it
+for raw in open(netlist, encoding="utf-8").read().splitlines():
+    line = raw.strip()
+    if not line or line.startswith("*"):
+        continue
+    if line.startswith("+") and cards:
+        cards[-1] += " " + line[1:].strip()
+    else:
+        cards.append(line)
+
+problems, sizes = [], {}
+for card in cards:
+    tokens = card.split()
+    if tokens[0].startswith(".") or MODEL.lower() not in (t.lower() for t in tokens):
+        continue
+    head, size = tokens[0], SIZE.fullmatch(tokens[-1])
+    if not (ARRAY.fullmatch(head) or head == BIAS):
+        problems.append(f"{head} calls {MODEL} but the layout draws only XQ<n> and {BIAS}: '{card}'")
+    elif tokens[-2] != MODEL or not size or any("=" in t for t in tokens[1:-1]):
+        problems.append(f"{head} must end in '{MODEL} Nx=<positive integer>' with no other "
+                        f"parameter, found '{card}'")
+    elif head in sizes:
+        problems.append(f"{head} is on more than one card")
+    else:
+        sizes[head] = int(size.group(1))
+
+if not problems:
+    if not any(head != BIAS for head in sizes):
+        problems.append(f"no XQ<n> {MODEL} device")
+    if BIAS not in sizes:
+        problems.append(f"no {BIAS} {MODEL} device")
+    by_size = {}
+    for head, nx in sizes.items():
+        by_size.setdefault(nx, []).append(head)
+    if len(by_size) > 1:
+        stated = "; ".join(f"Nx={nx} on {' '.join(heads)}" for nx, heads in sorted(by_size.items()))
+        problems.append(f"the {MODEL} cards state more than one size ({stated}); the layout "
+                        f"draws one unit-cell count for every array device and {BIAS}")
+
+if problems:
+    for problem in problems:
+        print(f"generate.sh: NETLIST_HBT_UNSUPPORTED: {netlist}: {problem}", file=sys.stderr)
+    sys.exit(1)
+print(len(sizes) - 1, sizes[BIAS])
+PY
+)" || { echo "generate.sh: nothing was generated." >&2; exit 1; }
+read -r n_dev units <<<"$array"
+if [[ ! "$n_dev" =~ ^[1-9][0-9]*$ || ! "$units" =~ ^[1-9][0-9]*$ ]]; then
+  echo "generate.sh: NETLIST_HBT_UNSUPPORTED: $NETLIST: could not read the array size (got '${array}'); nothing was generated." >&2
   exit 1
 fi
 rows="$units"

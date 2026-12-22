@@ -455,15 +455,36 @@ def netlist_sha256():
     return hashlib.sha256(NETLIST.read_bytes()).hexdigest()
 
 
-# One output-array device: an npn13G2 instance on the shared COLL/VB nodes. The bias
-# reference (XQref, on VREF) is deliberately not matched.
-_ARRAY_DEVICE_RE = re.compile(r"^(X\S+)\s+COLL\s+VB\s+GND\s+GND\s+npn13G2\s+Nx=(\d+)\s*$",
-                              re.IGNORECASE | re.MULTILINE)
+# One output-array device: an npn13G2 instance on the shared COLL/VB nodes, its size stated
+# as `Nx=<positive integer>` and nothing after it. The bias reference (XQref, on VREF) is
+# deliberately not matched.
+_ARRAY_DEVICE_RE = re.compile(r"^(X\S+)\s+COLL\s+VB\s+GND\s+GND\s+npn13G2\s+Nx=([1-9]\d*)\s*$",
+                              re.IGNORECASE)
+# Any card that calls the model on those two nodes, however the rest of it is spelled. A
+# card this matches and the pattern above does not is an array device that cannot be read.
+_ARRAY_CALL_RE = re.compile(r"^\s*X\S+\s+COLL\s+VB\s.*\bnpn13G2\b", re.IGNORECASE)
 
 
 def output_array_devices(text=None):
-    """Return the lowercase instance names in netlist order and their common Nx."""
-    devices = _ARRAY_DEVICE_RE.findall(netlist_text() if text is None else text)
+    """Return the lowercase instance names in netlist order and their common Nx.
+
+    Every npn13G2 call on the shared COLL/VB nodes has to read as one array device. A card
+    that does not (`Nx=1.0`, no Nx, a second parameter, other emitter or substrate nodes)
+    raises ValueError by name: left out, it would shrink the device count the reducers
+    divide by and the total Nx the load line is sized for, and raise nothing.
+    """
+    devices, unread = [], []
+    for line in (netlist_text() if text is None else text).splitlines():
+        card = _ARRAY_DEVICE_RE.match(line)
+        if card:
+            devices.append(card.groups())
+        elif _ARRAY_CALL_RE.match(line):
+            unread.append(line.strip())
+    if unread:
+        raise ValueError(
+            f"cannot read the size of {len(unread)} output-array card(s) in {NETLIST}: "
+            + "; ".join(repr(card) for card in unread)
+            + ". Expected 'X<name> COLL VB GND GND npn13G2 Nx=<positive integer>'")
     if not devices:
         raise ValueError("no npn13G2 instance on the shared COLL/VB nodes "
                          f"(expected the output array in {NETLIST})")

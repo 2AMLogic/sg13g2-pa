@@ -253,6 +253,24 @@ def test_output_array_rejects_a_mixed_nx_array():
         gdb.output_array(text)
 
 
+@pytest.mark.parametrize("card", [
+    pytest.param("XQ1 COLL VB GND GND npn13G2 Nx=1.0", id="decimal_size"),
+    pytest.param("XQ1 COLL VB GND GND npn13G2", id="no_size"),
+    pytest.param("XQ1 COLL VB GND GND npn13G2 Nx=0", id="zero_size"),
+    pytest.param("XQ1 COLL VB GND GND npn13G2 Nx=10 m=2", id="second_parameter"),
+    pytest.param("XQ1 COLL VB E1 GND npn13G2 Nx=10", id="other_emitter_node"),
+    pytest.param(" XQ1 COLL VB GND GND npn13G2 Nx=10", id="indented"),
+])
+def test_output_array_rejects_an_array_card_it_cannot_read(card):
+    """One unreadable card used to be dropped: the 14-device netlist with XQ1 at
+    `Nx=1.0` read as (13, 10), a smaller divisor and total Nx, with nothing raised."""
+    text = gdb.netlist_text().replace("XQ1 COLL VB GND GND npn13G2 Nx=10", card)
+    assert text != gdb.netlist_text()
+    with pytest.raises(ValueError, match="cannot read the size of 1 output-array card") as raised:
+        gdb.output_array(text)
+    assert repr(card.strip()) in str(raised.value)
+
+
 def test_output_array_rejects_a_netlist_with_no_array():
     with pytest.raises(ValueError, match="no npn13G2 instance"):
         gdb.output_array("* no output stage\n" + _REF_DEVICE)
