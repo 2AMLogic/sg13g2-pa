@@ -25,6 +25,7 @@ sys.path.insert(0, HERE)
 import ac_record as AC  # noqa: E402
 import gen_dut_benches as gdb  # noqa: E402
 import spec_rows as sr  # noqa: E402
+from provenance import sha
 
 
 def _sidecar(path, s21_lin, s11_lin):
@@ -47,8 +48,9 @@ def _sidecar(path, s21_lin, s11_lin):
         json.dump({"frequency_hz": freq, "data": data}, fh)
 
 
-def _render(tmp_path, kind, corners):
-    report = {"environment": {"backend": "test", "remote": "n/a"}, "corners": corners}
+def _render(tmp_path, kind, corners, model_env=None):
+    report = {"environment": {"backend": "test", "remote": "n/a", **(model_env or {})},
+              "corners": corners}
     rep_path = os.path.join(str(tmp_path), "report.json")
     with open(rep_path, "w") as fh:
         json.dump(report, fh)
@@ -70,6 +72,19 @@ def _corners(tmp_path, cells):
                         "supply_v": {"vcc": vcc},
                         "artifacts": {"complex_vectors": side}})
     return corners
+
+
+@pytest.mark.parametrize("verified", [True, False])
+def test_gain_identifies_pdk_passives_only_from_the_measured_deck(tmp_path, verified):
+    path = gdb.REPO / "sim/ac-gain/ac_gain.spice"
+    env = {"netlist_sha256": sha(path) if verified else "0" * 64,
+           "corner_section_libs": [{"name": "cornerCAP.lib"}, {"name": "cornerRES.lib"}]}
+    corners = _corners(tmp_path, [("hbt_typ", 27, 0.8, 1.0, 0.1)])
+    rc, md = _render(tmp_path, "gain", corners, env)
+    assert rc == 0
+    assert ("PDK devices (`cap_cmim`, `rppd`)" in md) == verified
+    assert ("could not be verified" in md) != verified
+    assert "`cornerCAP.lib`, `cornerRES.lib`" in md
 
 
 def _spy(monkeypatch, name):
@@ -468,6 +483,8 @@ def test_every_committed_ac_report_replays_from_the_checkout(report):
     rc, md = _render_report(kind, report)
     assert rc == 0, md
     assert md.startswith(f"# ac-{kind} record rid")
+    assert "ideal capacitor and resistor cards" in md
+    assert "`cornerHBT.lib`" in md and "cornerRES.lib" not in md
     record = report.parents[2] / "records" / (report.parent.name + ".md")
     figures = _figures(md)
     assert figures

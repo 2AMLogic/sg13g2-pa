@@ -33,9 +33,8 @@ nominal cell and the per-device vector names -- are declared here once;
 facts (nominal cell, port impedances) come from ``sim/lib/gen_dut_benches.py``,
 the single source every DUT bench shares.
 
-Nothing here is a result; the decks and requests are simulated benches. The
-DUT's output network is ideal passives (see ``design/README.md``), and every
-request says so through the deck headers.
+The pilot holds the PDK capacitor and resistor models at their typical
+sections while sampling the HBTs (decision record 0008).
 """
 import json
 import os
@@ -74,6 +73,10 @@ UNIT_TIMEOUT_S = 120
 # mechanism each section actually exercises; for these decks it is a label,
 # not a control (klt feeds ngspice one combined rndseed either way -- see the
 # request comment in mc_pilot_record.py's "Tool check" section).
+# The DUT's PDK passives (cap_cmim, rppd; decision record 0008) are modelled at
+# their typical sections in both requests (`passives="typ"`), with the resistor's
+# Verilog-A model preloaded (`osdi`): this pilot measures the HBT sections'
+# variation, and the passives add none.
 SECTIONS = {
     "stat": ("hbt_typ_stat", "process"),
     "mismatch": ("hbt_typ_mismatch", "mismatch"),
@@ -130,8 +133,8 @@ def dc_deck():
             f"type prefix on a hierarchical device vector). One draw's {n_devices} output currents",
             f"stay separate; the array current is never divided by {n_devices}, which would erase",
             "the per-instance mismatch being measured.",
-            "Output network: IDEAL passives (Lchoke, Cblock, Cin in the DUT); Iref, Rb and",
-            "the terminations are ideal and contribute no variation.",
+            "Lchoke, Iref and the terminations are ideal. Cin and Cblock use PDK cap_cmim",
+            "at cap_typ, and Rb uses PDK rppd at res_typ. Only the HBT models vary.",
         ],
         # This deck is written by gen_mc_pilot.py, not by gen_dut_benches.py: a
         # header naming the wrong regenerator would send whoever edits the DUT
@@ -164,7 +167,7 @@ def dc_request(section_key):
     req = bench_gen.request(
         "mc_op.spice", {"kind": "op", "args": ""}, _dc_options(),
         [section], [gdb.TEMP_NOM_C], monte_carlo=mc, measurements=dc_measurements(),
-        batch=True)
+        batch=True, passives="typ", osdi=[bench_gen.OSDI_R3_CMC])
     req["remote"] = {"hosts": gdb.batch_hosts(N_SAMPLES, UNIT_TIMEOUT_S)}
     return req
 
@@ -175,7 +178,8 @@ def ac_request(section_key):
         "mc_ac_gain.spice",
         gdb.ac_gain_analysis(),
         gdb.ac_options(timeout_s=UNIT_TIMEOUT_S),
-        [section], [gdb.TEMP_NOM_C], monte_carlo=mc, batch=True)
+        [section], [gdb.TEMP_NOM_C], monte_carlo=mc, batch=True, passives="typ",
+        osdi=[bench_gen.OSDI_R3_CMC])
     req["remote"] = {"hosts": gdb.batch_hosts(N_SAMPLES, UNIT_TIMEOUT_S)}
     return req
 
@@ -190,7 +194,8 @@ def _probe_request(extra):
     mc, section = _mc("mismatch", extra=extra)
     req = bench_gen.request(
         "mc_op.spice", {"kind": "op", "args": ""}, _dc_options(timeout_s=60),
-        [section], [gdb.TEMP_NOM_C], monte_carlo=mc, measurements=dc_measurements())
+        [section], [gdb.TEMP_NOM_C], monte_carlo=mc, measurements=dc_measurements(),
+        passives="typ", osdi=[bench_gen.OSDI_R3_CMC])
     req["backend"] = "local"
     return req
 

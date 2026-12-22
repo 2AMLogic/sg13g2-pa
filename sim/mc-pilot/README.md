@@ -74,7 +74,8 @@ rows pending operator ratification. [Item 9 inventory](../../attest/item9.json)
   per-instance area multiplier has 10% sigma even at Nx=10. Extending the
   simulated spread to silicon requires characterization of that scaling.
 
-Everything here is **simulated**, through the DUT's **ideal** output passives
-and an ideal bias source (`Iref`, `Rb` contribute no variation; only the 15
-HBTs are PDK devices, so the resistor/capacitor statistical sections reach
-nothing in this netlist).
+The historical feasibility runs used ideal cards for `Cin`, `Cblock` and
+`Rb`. The current decks use the PDK models `cap_cmim` and `rppd`. Both HBT
+experiments hold the passive sections fixed at `cap_typ` and `res_typ`.
+`Lchoke`, `Iref` and the terminations remain ideal. The record identifies
+each run's passive cards from the deck matching its reported SHA-256.

@@ -103,14 +103,14 @@ def _run_psat(report, rep_path, out_json, variant="match", rid="rid"):
     return rc, buf.getvalue()
 
 
-def _render(tmp_path, variant, remote="n/a", **wave):
+def _render(tmp_path, variant, remote="n/a", model_env=None, **wave):
     """Run psat_record.main for one variant; returns (markdown, json).
 
     ``**wave`` is forwarded to `_waveform`, so a test can move a trace."""
     wav = os.path.join(tmp_path, "waveform.raw.json")
     _waveform(wav, **wave)
     report = {
-        "environment": {"backend": "test", "remote": remote},
+        "environment": {"backend": "test", "remote": remote, **(model_env or {})},
         "corners": [{
             "corner_id": "hbt_typ/vamp=1.000_vcc=0.800V/27C", "status": "pass",
             "supply_v": {"vamp": 1.0, "vcc": VCC}, "temperature_c": 27,
@@ -217,17 +217,34 @@ def test_the_matched_record_names_the_nominal_cell_from_the_bench(tmp_path, monk
 
 def test_the_matched_record_states_the_chip_boundary_and_the_ideality(tmp_path):
     """AC 3 and AC 11."""
-    md, _doc = _render(str(tmp_path), "match")
+    models = {"netlist_sha256": MATCH_DECK_HASH.removeprefix("sha256:"), "corner_section_libs": [
+        {"name": name} for name in ("cornerHBT.lib", "cornerCAP.lib", "cornerRES.lib")]}
+    md, _doc = _render(str(tmp_path), "match", model_env=models)
     assert "chip boundary is `RFOUT`" in md
-    # which elements are on which side
-    assert "`Lchoke`, `Cblock`, `Cin`" in md
+    # which elements are on which side: the choke ideal, the capacitors PDK devices (DR 0008)
+    assert "`Lchoke` (ideal), `Cblock` and `Cin`" in md
+    assert "`cornerCAP.lib`" in md and "`cornerRES.lib`" in md
     assert "`Vbsense`, `Lmatch`" in md
+    assert "decision record 0008" in md and "`cap_cmim`, `rppd`" in md
+    assert "through **ideal passives" not in md
     assert "ideal and lossless" in md.lower()
     assert "no inductor model is used" in md.lower()
     assert "DR 0001 D-1" in md
     assert "Fallback" in md and "unevidenced" in md
     assert "not counted as the chip's" in md
     assert "not a pass/fail claim" in md.lower()
+
+
+@pytest.mark.parametrize("variant,run", [
+    ("bare", "20261124-113714-1e34f506"), ("match", "20261114-034225-54cb27b-match")])
+def test_nominal_psat_replay_describes_the_recorded_ideal_passives(tmp_path, variant, run):
+    report = Path(REPO) / "sim/psat-sweep/corners" / run / (gdb.psat_bench_name(variant) + ".report.json")
+    md, record = _render(tmp_path, variant, model_env=json.loads(report.read_text())["environment"])
+    if variant == "match":
+        assert record["output_network"]["cblock_f"] == pytest.approx(100e-12, abs=1e-18)
+    assert "ideal capacitor and resistor cards" in md
+    assert "`cornerHBT.lib`" in md and "cornerCAP.lib" not in md
+    assert "PDK devices" not in md
 
 
 def test_the_matched_record_derives_ropt_and_cites_the_load_line_row(tmp_path):
@@ -686,7 +703,7 @@ def test_an_errored_corner_with_a_null_supply_carries_its_cell():
 # enough to exercise the grouping and the grading.
 
 
-def _matrix_render(tmp_path):
+def _matrix_render(tmp_path, model_report=None):
     tmp = str(tmp_path)
     wav = os.path.join(tmp, "waveform.raw.json")
     _waveform(wav)
@@ -702,6 +719,9 @@ def _matrix_render(tmp_path):
             })
     report = {"provenance": {"input": {"content_hash": MATCH_DECK_HASH}},
               "environment": {"backend": "test", "remote": "n/a"}, "corners": corners}
+    if model_report:
+        report["provenance"] = model_report["provenance"]
+        report["environment"] = model_report["environment"]
     rep_path = os.path.join(tmp, "report.json")
     out_json = os.path.join(tmp, "rec.json")
     rc, md = _run_psat(report, rep_path, out_json)
@@ -724,6 +744,17 @@ def test_a_matrix_report_reduces_per_cell_and_labels_it_provisional(tmp_path):
     # The 27 C cell and the 125 C cell are separate detail blocks.
     assert "`hbt_typ` / 27 C / 0.8 V" in md
     assert "`hbt_wcs` / 125 C / 0.72 V" in md
+
+
+def test_archived_psat_matrix_describes_the_models_in_its_snapshot(tmp_path):
+    run = Path(REPO) / "sim/psat-sweep/corners/20261122-020117-8062a122-match"
+    (tmp_path / "inputs").symlink_to(run / "inputs", target_is_directory=True)
+    report = json.loads((run / "psat_sweep_match.report.json").read_text())
+    rc, md, doc = _matrix_render(tmp_path, model_report=report)
+    assert rc == 0
+    assert doc["output_network"]["cblock_f"] == pytest.approx(100e-12, abs=1e-18)
+    assert "ideal capacitor and resistor cards" in md and "cornerCAP.lib" not in md
+    assert "`cornerHBT.lib`" in md
 
 
 def test_candidate_matrix_identifies_and_links_its_archived_input(tmp_path):

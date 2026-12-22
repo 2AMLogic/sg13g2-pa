@@ -15,7 +15,7 @@
         "check": "stream_readable",
         "role": "layout",
         "passed": true,
-        "content_hash": "sha256:83c6fc423ad7a40d247850d18feeccf3c222891d804f3d8ea2aa3269dffa8b81"
+        "content_hash": "sha256:b0837500482c7bb1d0d6bdbfe5c28b0b8afa03d59c39111afba7a62acab709ed"
       },
       {
         "check": "top_cell_non_empty",
@@ -34,7 +34,9 @@
     ]
   },
   "provenance": {
-    "klt_version": "0.9.1",
+    "klt_version": "0.10.9",
+    "klt_git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+    "klt_reinstall_spec": "klayout-tools==0.10.9",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
@@ -43,11 +45,11 @@
         "path": "layout/pa/sg13g2_pa.gds",
         "scope": "repo"
       },
-      "content_hash": "sha256:83c6fc423ad7a40d247850d18feeccf3c222891d804f3d8ea2aa3269dffa8b81"
+      "content_hash": "sha256:b0837500482c7bb1d0d6bdbfe5c28b0b8afa03d59c39111afba7a62acab709ed"
     },
     "regeneration": {
       "generator": "layout/pa/generate.sh",
-      "regenerated_hash": "sha256:83c6fc423ad7a40d247850d18feeccf3c222891d804f3d8ea2aa3269dffa8b81"
+      "regenerated_hash": "sha256:b0837500482c7bb1d0d6bdbfe5c28b0b8afa03d59c39111afba7a62acab709ed"
     }
   }
 }

@@ -1,20 +1,20 @@
 {
   "schema_version": 2,
-  "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). PDK npn13G2 cells placed by klt gen bjt_array and routed by layout/pa/route.py: collectors to COLL, bases to VB, emitters to GND, pin shapes for RFIN, RFOUT, VCC, GND, COLL and VREF; the bias branch XQref (an npn13G2 with collector and base on VREF), Rb (an rppd body stretched to 1 kohm, VB to VREF) and one ptap substrate tap on GND; and Cin (VB to RFIN) and Cblock (RFOUT to COLL), each 12 MIM tiles (Metal5 bottom plate, TopMetal1 top plate) of 74.5 um, 100.05 pF nominal from the cmim model parameters, not extracted. No Lchoke or Iref is drawn (off-chip, decision record 0007). See layout/README.md.",
+  "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). Every unit cell of DR 0003's sizing: klt gen bjt_array places Nx PDK npn13G2 unit cells per netlist device (14 x Nx=10, one unit row per Nx and one column per device) and layout/pa/route.py routes them: collectors to COLL, bases to VB, emitters to GND, pin shapes for RFIN, RFOUT, VCC, GND, COLL and VREF; the bias branch XQref (the same Nx unit cells in a row south of the array, collector and base on VREF), Rb (an rppd body stretched to 1 kohm, VB to VREF, substrate on GND) and one ptap substrate tap on GND; and Cin (top plate VB, bottom plate RFIN) and Cblock (top plate COLL, bottom plate RFOUT), each 12 MIM tiles (Metal5 bottom plate, TopMetal1 top plate) of 74.5 um, 100.05 pF nominal from the cmim model parameters, not extracted, the card order of decision record 0008. No Lchoke or Iref is drawn (off-chip, decision record 0007). See layout/README.md.",
   "netlist": {
     "path": "design/netlist/sg13g2-pa.spice",
-    "content_hash": "sha256:b10bc89410f84bd0051a7009fd1648c1d12a46bda2ffebfc54bd0e6e33f056c6"
+    "content_hash": "sha256:d4b19390ad5f314418081ee963283c6df6f3dc90b1062804518980f0cb5d096d"
   },
   "generator": {
     "script": "layout/pa/generate.sh",
-    "script_content_hash": "sha256:d90758958cb5f15785923e01e3331a651cde8798be651701eb4def474c6ac06b",
+    "script_content_hash": "sha256:029e2d989132b2ed71ff52a6733b4c73c055d86cb08105d6357b9759385a0a97",
     "routing_script": "layout/pa/route.py",
-    "routing_script_content_hash": "sha256:718f5fa6994b6f8e74815b638a386c8e096b54b00aa79ad5d2535f668ad976ff",
+    "routing_script_content_hash": "sha256:25678670e39f962bc6861c69aa4862ae51b564fa567669614f2e58d457952955",
     "note": "A commit id cannot name the commit that contains its own provenance file; the scripts' content hashes are recorded instead."
   },
   "klt": {
-    "pin": "0.9.1",
-    "run_as": "uvx --from klayout-tools==0.9.1 klt gen bjt_array; uvx --from klayout-tools==0.9.1 python layout/pa/route.py"
+    "pin": "0.10.9",
+    "run_as": "uvx --from klayout-tools==0.10.9 klt gen bjt_array; uvx --from klayout-tools==0.10.9 python layout/pa/route.py --units Nx"
   },
   "pdk": {
     "name": "ihp-sg13g2",
@@ -23,9 +23,10 @@
   },
   "params": {
     "generator": "bjt_array",
-    "rows": 2,
-    "cols": 7,
+    "rows": 10,
+    "cols": 14,
     "cell_name": "sg13g2_pa",
+    "units_per_device": 10,
     "routing": {
       "gap": 0.3,
       "via_pitch": 0.5,
@@ -45,7 +46,6 @@
       "ref_x": 12.0,
       "ref_y": -20.0,
       "jumper_width": 1.36,
-      "tap_x": 35.0,
       "rb_x": 7.0,
       "rb_y": -15.0,
       "vref_pad_x": 8.9,
@@ -57,7 +57,7 @@
       "mim_vmim_pitch": 1.26,
       "cap_y0": -110.0,
       "cin_x_east": -60.0,
-      "cblock_x_west": 120.0,
+      "cblock_x_west": 160.0,
       "cap_tab_width": 4.0,
       "cap_land_width": 7.0,
       "cap_land_height": 6.0,
@@ -68,15 +68,56 @@
       "cblock_top_y": 12.0
     }
   },
-  "devices_placed": 14,
+  "netlist_devices": 14,
+  "devices_placed": 140,
+  "bias_unit_cells_placed": 10,
   "routing": {
     "devices": {
       "XQ1": {
-        "instance_origin_um": [
-          0.0,
-          0.0
+        "unit_cells": 10,
+        "instance_origins_um": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            9.11
+          ],
+          [
+            0.0,
+            18.22
+          ],
+          [
+            0.0,
+            27.33
+          ],
+          [
+            0.0,
+            36.44
+          ],
+          [
+            0.0,
+            45.55
+          ],
+          [
+            0.0,
+            54.66
+          ],
+          [
+            0.0,
+            63.77
+          ],
+          [
+            0.0,
+            72.88
+          ],
+          [
+            0.0,
+            81.99
+          ]
         ],
-        "terminals": {
+        "terminals_from_origin_um": {
           "C": {
             "layer": "Metal1",
             "rect_um": [
@@ -122,651 +163,1247 @@
         }
       },
       "XQ2": {
-        "instance_origin_um": [
-          8.7,
-          0.0
+        "unit_cells": 10,
+        "instance_origins_um": [
+          [
+            8.7,
+            0.0
+          ],
+          [
+            8.7,
+            9.11
+          ],
+          [
+            8.7,
+            18.22
+          ],
+          [
+            8.7,
+            27.33
+          ],
+          [
+            8.7,
+            36.44
+          ],
+          [
+            8.7,
+            45.55
+          ],
+          [
+            8.7,
+            54.66
+          ],
+          [
+            8.7,
+            63.77
+          ],
+          [
+            8.7,
+            72.88
+          ],
+          [
+            8.7,
+            81.99
+          ]
         ],
-        "terminals": {
-          "C": {
-            "layer": "Metal1",
-            "rect_um": [
-              11.125,
-              4.34,
-              12.975,
-              4.58
-            ],
-            "probe_layer": "metal0",
-            "probe_um": [
-              12.05,
-              4.46
-            ]
-          },
-          "B": {
-            "layer": "Metal1",
-            "rect_um": [
-              11.075,
-              2.07,
-              13.025,
-              2.31
-            ],
-            "probe_layer": "metal0",
-            "probe_um": [
-              12.05,
-              2.19
-            ]
-          },
-          "E": {
-            "layer": "Metal2",
-            "rect_um": [
-              11.125,
-              2.545,
-              12.975,
-              4.1
-            ],
-            "probe_layer": "metal1",
-            "probe_um": [
-              12.05,
-              3.322
-            ]
-          }
-        }
-      },
-      "XQ3": {
-        "instance_origin_um": [
-          17.4,
-          0.0
-        ],
-        "terminals": {
-          "C": {
-            "layer": "Metal1",
-            "rect_um": [
-              19.825,
-              4.34,
-              21.675,
-              4.58
-            ],
-            "probe_layer": "metal0",
-            "probe_um": [
-              20.75,
-              4.46
-            ]
-          },
-          "B": {
-            "layer": "Metal1",
-            "rect_um": [
-              19.775,
-              2.07,
-              21.725,
-              2.31
-            ],
-            "probe_layer": "metal0",
-            "probe_um": [
-              20.75,
-              2.19
-            ]
-          },
-          "E": {
-            "layer": "Metal2",
-            "rect_um": [
-              19.825,
-              2.545,
-              21.675,
-              4.1
-            ],
-            "probe_layer": "metal1",
-            "probe_um": [
-              20.75,
-              3.322
-            ]
-          }
-        }
-      },
-      "XQ4": {
-        "instance_origin_um": [
-          26.1,
-          0.0
-        ],
-        "terminals": {
-          "C": {
-            "layer": "Metal1",
-            "rect_um": [
-              28.525,
-              4.34,
-              30.375,
-              4.58
-            ],
-            "probe_layer": "metal0",
-            "probe_um": [
-              29.45,
-              4.46
-            ]
-          },
-          "B": {
-            "layer": "Metal1",
-            "rect_um": [
-              28.475,
-              2.07,
-              30.425,
-              2.31
-            ],
-            "probe_layer": "metal0",
-            "probe_um": [
-              29.45,
-              2.19
-            ]
-          },
-          "E": {
-            "layer": "Metal2",
-            "rect_um": [
-              28.525,
-              2.545,
-              30.375,
-              4.1
-            ],
-            "probe_layer": "metal1",
-            "probe_um": [
-              29.45,
-              3.322
-            ]
-          }
-        }
-      },
-      "XQ5": {
-        "instance_origin_um": [
-          34.8,
-          0.0
-        ],
-        "terminals": {
-          "C": {
-            "layer": "Metal1",
-            "rect_um": [
-              37.225,
-              4.34,
-              39.075,
-              4.58
-            ],
-            "probe_layer": "metal0",
-            "probe_um": [
-              38.15,
-              4.46
-            ]
-          },
-          "B": {
-            "layer": "Metal1",
-            "rect_um": [
-              37.175,
-              2.07,
-              39.125,
-              2.31
-            ],
-            "probe_layer": "metal0",
-            "probe_um": [
-              38.15,
-              2.19
-            ]
-          },
-          "E": {
-            "layer": "Metal2",
-            "rect_um": [
-              37.225,
-              2.545,
-              39.075,
-              4.1
-            ],
-            "probe_layer": "metal1",
-            "probe_um": [
-              38.15,
-              3.322
-            ]
-          }
-        }
-      },
-      "XQ6": {
-        "instance_origin_um": [
-          43.5,
-          0.0
-        ],
-        "terminals": {
-          "C": {
-            "layer": "Metal1",
-            "rect_um": [
-              45.925,
-              4.34,
-              47.775,
-              4.58
-            ],
-            "probe_layer": "metal0",
-            "probe_um": [
-              46.85,
-              4.46
-            ]
-          },
-          "B": {
-            "layer": "Metal1",
-            "rect_um": [
-              45.875,
-              2.07,
-              47.825,
-              2.31
-            ],
-            "probe_layer": "metal0",
-            "probe_um": [
-              46.85,
-              2.19
-            ]
-          },
-          "E": {
-            "layer": "Metal2",
-            "rect_um": [
-              45.925,
-              2.545,
-              47.775,
-              4.1
-            ],
-            "probe_layer": "metal1",
-            "probe_um": [
-              46.85,
-              3.322
-            ]
-          }
-        }
-      },
-      "XQ7": {
-        "instance_origin_um": [
-          52.2,
-          0.0
-        ],
-        "terminals": {
-          "C": {
-            "layer": "Metal1",
-            "rect_um": [
-              54.625,
-              4.34,
-              56.475,
-              4.58
-            ],
-            "probe_layer": "metal0",
-            "probe_um": [
-              55.55,
-              4.46
-            ]
-          },
-          "B": {
-            "layer": "Metal1",
-            "rect_um": [
-              54.575,
-              2.07,
-              56.525,
-              2.31
-            ],
-            "probe_layer": "metal0",
-            "probe_um": [
-              55.55,
-              2.19
-            ]
-          },
-          "E": {
-            "layer": "Metal2",
-            "rect_um": [
-              54.625,
-              2.545,
-              56.475,
-              4.1
-            ],
-            "probe_layer": "metal1",
-            "probe_um": [
-              55.55,
-              3.322
-            ]
-          }
-        }
-      },
-      "XQ8": {
-        "instance_origin_um": [
-          0.0,
-          9.11
-        ],
-        "terminals": {
+        "terminals_from_origin_um": {
           "C": {
             "layer": "Metal1",
             "rect_um": [
               2.425,
-              13.45,
+              4.34,
               4.275,
-              13.69
+              4.58
             ],
             "probe_layer": "metal0",
             "probe_um": [
               3.35,
-              13.57
+              4.46
             ]
           },
           "B": {
             "layer": "Metal1",
             "rect_um": [
               2.375,
-              11.18,
+              2.07,
               4.325,
-              11.42
+              2.31
             ],
             "probe_layer": "metal0",
             "probe_um": [
               3.35,
-              11.3
+              2.19
             ]
           },
           "E": {
             "layer": "Metal2",
             "rect_um": [
               2.425,
-              11.655,
+              2.545,
               4.275,
-              13.21
+              4.1
             ],
             "probe_layer": "metal1",
             "probe_um": [
               3.35,
-              12.432
+              3.322
+            ]
+          }
+        }
+      },
+      "XQ3": {
+        "unit_cells": 10,
+        "instance_origins_um": [
+          [
+            17.4,
+            0.0
+          ],
+          [
+            17.4,
+            9.11
+          ],
+          [
+            17.4,
+            18.22
+          ],
+          [
+            17.4,
+            27.33
+          ],
+          [
+            17.4,
+            36.44
+          ],
+          [
+            17.4,
+            45.55
+          ],
+          [
+            17.4,
+            54.66
+          ],
+          [
+            17.4,
+            63.77
+          ],
+          [
+            17.4,
+            72.88
+          ],
+          [
+            17.4,
+            81.99
+          ]
+        ],
+        "terminals_from_origin_um": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.425,
+              4.34,
+              4.275,
+              4.58
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              4.46
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.375,
+              2.07,
+              4.325,
+              2.31
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              2.19
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              2.425,
+              2.545,
+              4.275,
+              4.1
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              3.35,
+              3.322
+            ]
+          }
+        }
+      },
+      "XQ4": {
+        "unit_cells": 10,
+        "instance_origins_um": [
+          [
+            26.1,
+            0.0
+          ],
+          [
+            26.1,
+            9.11
+          ],
+          [
+            26.1,
+            18.22
+          ],
+          [
+            26.1,
+            27.33
+          ],
+          [
+            26.1,
+            36.44
+          ],
+          [
+            26.1,
+            45.55
+          ],
+          [
+            26.1,
+            54.66
+          ],
+          [
+            26.1,
+            63.77
+          ],
+          [
+            26.1,
+            72.88
+          ],
+          [
+            26.1,
+            81.99
+          ]
+        ],
+        "terminals_from_origin_um": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.425,
+              4.34,
+              4.275,
+              4.58
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              4.46
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.375,
+              2.07,
+              4.325,
+              2.31
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              2.19
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              2.425,
+              2.545,
+              4.275,
+              4.1
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              3.35,
+              3.322
+            ]
+          }
+        }
+      },
+      "XQ5": {
+        "unit_cells": 10,
+        "instance_origins_um": [
+          [
+            34.8,
+            0.0
+          ],
+          [
+            34.8,
+            9.11
+          ],
+          [
+            34.8,
+            18.22
+          ],
+          [
+            34.8,
+            27.33
+          ],
+          [
+            34.8,
+            36.44
+          ],
+          [
+            34.8,
+            45.55
+          ],
+          [
+            34.8,
+            54.66
+          ],
+          [
+            34.8,
+            63.77
+          ],
+          [
+            34.8,
+            72.88
+          ],
+          [
+            34.8,
+            81.99
+          ]
+        ],
+        "terminals_from_origin_um": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.425,
+              4.34,
+              4.275,
+              4.58
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              4.46
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.375,
+              2.07,
+              4.325,
+              2.31
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              2.19
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              2.425,
+              2.545,
+              4.275,
+              4.1
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              3.35,
+              3.322
+            ]
+          }
+        }
+      },
+      "XQ6": {
+        "unit_cells": 10,
+        "instance_origins_um": [
+          [
+            43.5,
+            0.0
+          ],
+          [
+            43.5,
+            9.11
+          ],
+          [
+            43.5,
+            18.22
+          ],
+          [
+            43.5,
+            27.33
+          ],
+          [
+            43.5,
+            36.44
+          ],
+          [
+            43.5,
+            45.55
+          ],
+          [
+            43.5,
+            54.66
+          ],
+          [
+            43.5,
+            63.77
+          ],
+          [
+            43.5,
+            72.88
+          ],
+          [
+            43.5,
+            81.99
+          ]
+        ],
+        "terminals_from_origin_um": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.425,
+              4.34,
+              4.275,
+              4.58
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              4.46
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.375,
+              2.07,
+              4.325,
+              2.31
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              2.19
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              2.425,
+              2.545,
+              4.275,
+              4.1
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              3.35,
+              3.322
+            ]
+          }
+        }
+      },
+      "XQ7": {
+        "unit_cells": 10,
+        "instance_origins_um": [
+          [
+            52.2,
+            0.0
+          ],
+          [
+            52.2,
+            9.11
+          ],
+          [
+            52.2,
+            18.22
+          ],
+          [
+            52.2,
+            27.33
+          ],
+          [
+            52.2,
+            36.44
+          ],
+          [
+            52.2,
+            45.55
+          ],
+          [
+            52.2,
+            54.66
+          ],
+          [
+            52.2,
+            63.77
+          ],
+          [
+            52.2,
+            72.88
+          ],
+          [
+            52.2,
+            81.99
+          ]
+        ],
+        "terminals_from_origin_um": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.425,
+              4.34,
+              4.275,
+              4.58
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              4.46
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.375,
+              2.07,
+              4.325,
+              2.31
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              2.19
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              2.425,
+              2.545,
+              4.275,
+              4.1
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              3.35,
+              3.322
+            ]
+          }
+        }
+      },
+      "XQ8": {
+        "unit_cells": 10,
+        "instance_origins_um": [
+          [
+            60.9,
+            0.0
+          ],
+          [
+            60.9,
+            9.11
+          ],
+          [
+            60.9,
+            18.22
+          ],
+          [
+            60.9,
+            27.33
+          ],
+          [
+            60.9,
+            36.44
+          ],
+          [
+            60.9,
+            45.55
+          ],
+          [
+            60.9,
+            54.66
+          ],
+          [
+            60.9,
+            63.77
+          ],
+          [
+            60.9,
+            72.88
+          ],
+          [
+            60.9,
+            81.99
+          ]
+        ],
+        "terminals_from_origin_um": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.425,
+              4.34,
+              4.275,
+              4.58
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              4.46
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.375,
+              2.07,
+              4.325,
+              2.31
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              2.19
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              2.425,
+              2.545,
+              4.275,
+              4.1
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              3.35,
+              3.322
             ]
           }
         }
       },
       "XQ9": {
-        "instance_origin_um": [
-          8.7,
-          9.11
+        "unit_cells": 10,
+        "instance_origins_um": [
+          [
+            69.6,
+            0.0
+          ],
+          [
+            69.6,
+            9.11
+          ],
+          [
+            69.6,
+            18.22
+          ],
+          [
+            69.6,
+            27.33
+          ],
+          [
+            69.6,
+            36.44
+          ],
+          [
+            69.6,
+            45.55
+          ],
+          [
+            69.6,
+            54.66
+          ],
+          [
+            69.6,
+            63.77
+          ],
+          [
+            69.6,
+            72.88
+          ],
+          [
+            69.6,
+            81.99
+          ]
         ],
-        "terminals": {
+        "terminals_from_origin_um": {
           "C": {
             "layer": "Metal1",
             "rect_um": [
-              11.125,
-              13.45,
-              12.975,
-              13.69
+              2.425,
+              4.34,
+              4.275,
+              4.58
             ],
             "probe_layer": "metal0",
             "probe_um": [
-              12.05,
-              13.57
+              3.35,
+              4.46
             ]
           },
           "B": {
             "layer": "Metal1",
             "rect_um": [
-              11.075,
-              11.18,
-              13.025,
-              11.42
+              2.375,
+              2.07,
+              4.325,
+              2.31
             ],
             "probe_layer": "metal0",
             "probe_um": [
-              12.05,
-              11.3
+              3.35,
+              2.19
             ]
           },
           "E": {
             "layer": "Metal2",
             "rect_um": [
-              11.125,
-              11.655,
-              12.975,
-              13.21
+              2.425,
+              2.545,
+              4.275,
+              4.1
             ],
             "probe_layer": "metal1",
             "probe_um": [
-              12.05,
-              12.432
+              3.35,
+              3.322
             ]
           }
         }
       },
       "XQ10": {
-        "instance_origin_um": [
-          17.4,
-          9.11
+        "unit_cells": 10,
+        "instance_origins_um": [
+          [
+            78.3,
+            0.0
+          ],
+          [
+            78.3,
+            9.11
+          ],
+          [
+            78.3,
+            18.22
+          ],
+          [
+            78.3,
+            27.33
+          ],
+          [
+            78.3,
+            36.44
+          ],
+          [
+            78.3,
+            45.55
+          ],
+          [
+            78.3,
+            54.66
+          ],
+          [
+            78.3,
+            63.77
+          ],
+          [
+            78.3,
+            72.88
+          ],
+          [
+            78.3,
+            81.99
+          ]
         ],
-        "terminals": {
+        "terminals_from_origin_um": {
           "C": {
             "layer": "Metal1",
             "rect_um": [
-              19.825,
-              13.45,
-              21.675,
-              13.69
+              2.425,
+              4.34,
+              4.275,
+              4.58
             ],
             "probe_layer": "metal0",
             "probe_um": [
-              20.75,
-              13.57
+              3.35,
+              4.46
             ]
           },
           "B": {
             "layer": "Metal1",
             "rect_um": [
-              19.775,
-              11.18,
-              21.725,
-              11.42
+              2.375,
+              2.07,
+              4.325,
+              2.31
             ],
             "probe_layer": "metal0",
             "probe_um": [
-              20.75,
-              11.3
+              3.35,
+              2.19
             ]
           },
           "E": {
             "layer": "Metal2",
             "rect_um": [
-              19.825,
-              11.655,
-              21.675,
-              13.21
+              2.425,
+              2.545,
+              4.275,
+              4.1
             ],
             "probe_layer": "metal1",
             "probe_um": [
-              20.75,
-              12.432
+              3.35,
+              3.322
             ]
           }
         }
       },
       "XQ11": {
-        "instance_origin_um": [
-          26.1,
-          9.11
+        "unit_cells": 10,
+        "instance_origins_um": [
+          [
+            87.0,
+            0.0
+          ],
+          [
+            87.0,
+            9.11
+          ],
+          [
+            87.0,
+            18.22
+          ],
+          [
+            87.0,
+            27.33
+          ],
+          [
+            87.0,
+            36.44
+          ],
+          [
+            87.0,
+            45.55
+          ],
+          [
+            87.0,
+            54.66
+          ],
+          [
+            87.0,
+            63.77
+          ],
+          [
+            87.0,
+            72.88
+          ],
+          [
+            87.0,
+            81.99
+          ]
         ],
-        "terminals": {
+        "terminals_from_origin_um": {
           "C": {
             "layer": "Metal1",
             "rect_um": [
-              28.525,
-              13.45,
-              30.375,
-              13.69
+              2.425,
+              4.34,
+              4.275,
+              4.58
             ],
             "probe_layer": "metal0",
             "probe_um": [
-              29.45,
-              13.57
+              3.35,
+              4.46
             ]
           },
           "B": {
             "layer": "Metal1",
             "rect_um": [
-              28.475,
-              11.18,
-              30.425,
-              11.42
+              2.375,
+              2.07,
+              4.325,
+              2.31
             ],
             "probe_layer": "metal0",
             "probe_um": [
-              29.45,
-              11.3
+              3.35,
+              2.19
             ]
           },
           "E": {
             "layer": "Metal2",
             "rect_um": [
-              28.525,
-              11.655,
-              30.375,
-              13.21
+              2.425,
+              2.545,
+              4.275,
+              4.1
             ],
             "probe_layer": "metal1",
             "probe_um": [
-              29.45,
-              12.432
+              3.35,
+              3.322
             ]
           }
         }
       },
       "XQ12": {
-        "instance_origin_um": [
-          34.8,
-          9.11
+        "unit_cells": 10,
+        "instance_origins_um": [
+          [
+            95.7,
+            0.0
+          ],
+          [
+            95.7,
+            9.11
+          ],
+          [
+            95.7,
+            18.22
+          ],
+          [
+            95.7,
+            27.33
+          ],
+          [
+            95.7,
+            36.44
+          ],
+          [
+            95.7,
+            45.55
+          ],
+          [
+            95.7,
+            54.66
+          ],
+          [
+            95.7,
+            63.77
+          ],
+          [
+            95.7,
+            72.88
+          ],
+          [
+            95.7,
+            81.99
+          ]
         ],
-        "terminals": {
+        "terminals_from_origin_um": {
           "C": {
             "layer": "Metal1",
             "rect_um": [
-              37.225,
-              13.45,
-              39.075,
-              13.69
+              2.425,
+              4.34,
+              4.275,
+              4.58
             ],
             "probe_layer": "metal0",
             "probe_um": [
-              38.15,
-              13.57
+              3.35,
+              4.46
             ]
           },
           "B": {
             "layer": "Metal1",
             "rect_um": [
-              37.175,
-              11.18,
-              39.125,
-              11.42
+              2.375,
+              2.07,
+              4.325,
+              2.31
             ],
             "probe_layer": "metal0",
             "probe_um": [
-              38.15,
-              11.3
+              3.35,
+              2.19
             ]
           },
           "E": {
             "layer": "Metal2",
             "rect_um": [
-              37.225,
-              11.655,
-              39.075,
-              13.21
+              2.425,
+              2.545,
+              4.275,
+              4.1
             ],
             "probe_layer": "metal1",
             "probe_um": [
-              38.15,
-              12.432
+              3.35,
+              3.322
             ]
           }
         }
       },
       "XQ13": {
-        "instance_origin_um": [
-          43.5,
-          9.11
+        "unit_cells": 10,
+        "instance_origins_um": [
+          [
+            104.4,
+            0.0
+          ],
+          [
+            104.4,
+            9.11
+          ],
+          [
+            104.4,
+            18.22
+          ],
+          [
+            104.4,
+            27.33
+          ],
+          [
+            104.4,
+            36.44
+          ],
+          [
+            104.4,
+            45.55
+          ],
+          [
+            104.4,
+            54.66
+          ],
+          [
+            104.4,
+            63.77
+          ],
+          [
+            104.4,
+            72.88
+          ],
+          [
+            104.4,
+            81.99
+          ]
         ],
-        "terminals": {
+        "terminals_from_origin_um": {
           "C": {
             "layer": "Metal1",
             "rect_um": [
-              45.925,
-              13.45,
-              47.775,
-              13.69
+              2.425,
+              4.34,
+              4.275,
+              4.58
             ],
             "probe_layer": "metal0",
             "probe_um": [
-              46.85,
-              13.57
+              3.35,
+              4.46
             ]
           },
           "B": {
             "layer": "Metal1",
             "rect_um": [
-              45.875,
-              11.18,
-              47.825,
-              11.42
+              2.375,
+              2.07,
+              4.325,
+              2.31
             ],
             "probe_layer": "metal0",
             "probe_um": [
-              46.85,
-              11.3
+              3.35,
+              2.19
             ]
           },
           "E": {
             "layer": "Metal2",
             "rect_um": [
-              45.925,
-              11.655,
-              47.775,
-              13.21
+              2.425,
+              2.545,
+              4.275,
+              4.1
             ],
             "probe_layer": "metal1",
             "probe_um": [
-              46.85,
-              12.432
+              3.35,
+              3.322
             ]
           }
         }
       },
       "XQ14": {
-        "instance_origin_um": [
-          52.2,
-          9.11
+        "unit_cells": 10,
+        "instance_origins_um": [
+          [
+            113.1,
+            0.0
+          ],
+          [
+            113.1,
+            9.11
+          ],
+          [
+            113.1,
+            18.22
+          ],
+          [
+            113.1,
+            27.33
+          ],
+          [
+            113.1,
+            36.44
+          ],
+          [
+            113.1,
+            45.55
+          ],
+          [
+            113.1,
+            54.66
+          ],
+          [
+            113.1,
+            63.77
+          ],
+          [
+            113.1,
+            72.88
+          ],
+          [
+            113.1,
+            81.99
+          ]
         ],
-        "terminals": {
+        "terminals_from_origin_um": {
           "C": {
             "layer": "Metal1",
             "rect_um": [
-              54.625,
-              13.45,
-              56.475,
-              13.69
+              2.425,
+              4.34,
+              4.275,
+              4.58
             ],
             "probe_layer": "metal0",
             "probe_um": [
-              55.55,
-              13.57
+              3.35,
+              4.46
             ]
           },
           "B": {
             "layer": "Metal1",
             "rect_um": [
-              54.575,
-              11.18,
-              56.525,
-              11.42
+              2.375,
+              2.07,
+              4.325,
+              2.31
             ],
             "probe_layer": "metal0",
             "probe_um": [
-              55.55,
-              11.3
+              3.35,
+              2.19
             ]
           },
           "E": {
             "layer": "Metal2",
             "rect_um": [
-              54.625,
-              11.655,
-              56.475,
-              13.21
+              2.425,
+              2.545,
+              4.275,
+              4.1
             ],
             "probe_layer": "metal1",
             "probe_um": [
-              55.55,
-              12.432
+              3.35,
+              3.322
+            ]
+          }
+        }
+      },
+      "XQref": {
+        "unit_cells": 10,
+        "instance_origins_um": [
+          [
+            12.45,
+            -20.0
+          ],
+          [
+            21.15,
+            -20.0
+          ],
+          [
+            29.85,
+            -20.0
+          ],
+          [
+            38.55,
+            -20.0
+          ],
+          [
+            47.25,
+            -20.0
+          ],
+          [
+            55.95,
+            -20.0
+          ],
+          [
+            64.65,
+            -20.0
+          ],
+          [
+            73.35,
+            -20.0
+          ],
+          [
+            82.05,
+            -20.0
+          ],
+          [
+            90.75,
+            -20.0
+          ]
+        ],
+        "terminals_from_origin_um": {
+          "C": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.425,
+              4.34,
+              4.275,
+              4.58
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              4.46
+            ]
+          },
+          "B": {
+            "layer": "Metal1",
+            "rect_um": [
+              2.375,
+              2.07,
+              4.325,
+              2.31
+            ],
+            "probe_layer": "metal0",
+            "probe_um": [
+              3.35,
+              2.19
+            ]
+          },
+          "E": {
+            "layer": "Metal2",
+            "rect_um": [
+              2.425,
+              2.545,
+              4.275,
+              4.1
+            ],
+            "probe_layer": "metal1",
+            "probe_um": [
+              3.35,
+              3.322
             ]
           }
         }
@@ -814,14 +1451,14 @@
         "pin": true,
         "layer": "Metal3",
         "rect_um": [
-          73.95,
-          18.79,
-          78.45,
-          22.79
+          134.85,
+          91.67,
+          139.35,
+          95.67
         ],
         "label_um": [
-          76.2,
-          20.79
+          137.1,
+          93.67
         ]
       },
       {
@@ -829,14 +1466,14 @@
         "pin": true,
         "layer": "Metal3",
         "rect_um": [
-          65.95,
-          24.79,
-          71.95,
-          28.79
+          126.85,
+          97.67,
+          132.85,
+          101.67
         ],
         "label_um": [
-          68.95,
-          26.79
+          129.85,
+          99.67
         ]
       },
       {
@@ -844,13 +1481,13 @@
         "pin": true,
         "layer": "Metal3",
         "rect_um": [
-          59.45,
+          120.35,
           -3.0,
-          65.45,
+          126.35,
           1.0
         ],
         "label_um": [
-          62.45,
+          123.35,
           -1.0
         ]
       },
@@ -859,14 +1496,14 @@
         "pin": true,
         "layer": "Metal3",
         "rect_um": [
-          65.95,
-          18.79,
-          71.95,
-          22.79
+          126.85,
+          91.67,
+          132.85,
+          95.67
         ],
         "label_um": [
-          68.95,
-          20.79
+          129.85,
+          93.67
         ]
       },
       {
@@ -909,7 +1546,7 @@
         "kind": "wire",
         "carries": "collector",
         "devices_served": 1,
-        "count": 14,
+        "count": 140,
         "width_um": 7.6
       },
       {
@@ -920,7 +1557,7 @@
         "kind": "via",
         "carries": "collector",
         "devices_served": 1,
-        "count": 14,
+        "count": 140,
         "via_count": 105
       },
       {
@@ -931,7 +1568,7 @@
         "kind": "via",
         "carries": "base",
         "devices_served": 1,
-        "count": 14,
+        "count": 140,
         "via_count": 10
       },
       {
@@ -942,7 +1579,7 @@
         "kind": "wire",
         "carries": "collector",
         "devices_served": 1,
-        "count": 14,
+        "count": 140,
         "width_um": 0.24
       },
       {
@@ -953,7 +1590,7 @@
         "kind": "wire",
         "carries": "base",
         "devices_served": 1,
-        "count": 14,
+        "count": 140,
         "width_um": 0.24
       },
       {
@@ -964,7 +1601,7 @@
         "kind": "wire",
         "carries": "emitter",
         "devices_served": 1,
-        "count": 14,
+        "count": 140,
         "width_um": 1.555
       },
       {
@@ -975,7 +1612,7 @@
         "kind": "wire",
         "carries": "emitter",
         "devices_served": 1,
-        "count": 14,
+        "count": 140,
         "width_um": 0.7
       },
       {
@@ -986,7 +1623,7 @@
         "kind": "via",
         "carries": "emitter",
         "devices_served": 1,
-        "count": 14,
+        "count": 140,
         "via_count": 8
       },
       {
@@ -997,7 +1634,7 @@
         "kind": "unpriced",
         "carries": "collector",
         "devices_served": 1,
-        "count": 14,
+        "count": 140,
         "width_um": 0.16,
         "length_um": 1.65
       },
@@ -1009,7 +1646,7 @@
         "kind": "unpriced",
         "carries": "base",
         "devices_served": 1,
-        "count": 14,
+        "count": 140,
         "width_um": 0.16,
         "length_um": 1.52
       },
@@ -1020,8 +1657,8 @@
         "layer": "Metal1",
         "kind": "wire",
         "carries": "base",
-        "devices_served": 7,
-        "count": 2,
+        "devices_served": 14,
+        "count": 10,
         "width_um": 1.44
       },
       {
@@ -1031,8 +1668,8 @@
         "layer": "Metal2",
         "kind": "wire",
         "carries": "base",
-        "devices_served": 7,
-        "count": 2,
+        "devices_served": 14,
+        "count": 10,
         "width_um": 1.36
       },
       {
@@ -1042,8 +1679,8 @@
         "layer": "Metal2",
         "kind": "wire",
         "carries": "emitter",
-        "devices_served": 7,
-        "count": 2,
+        "devices_served": 14,
+        "count": 10,
         "width_um": 3.435
       },
       {
@@ -1053,8 +1690,8 @@
         "layer": "Metal2",
         "kind": "wire",
         "carries": "collector",
-        "devices_served": 7,
-        "count": 2,
+        "devices_served": 14,
+        "count": 10,
         "width_um": 3.415
       },
       {
@@ -1064,8 +1701,8 @@
         "layer": "Via2",
         "kind": "via",
         "carries": "base",
-        "devices_served": 7,
-        "count": 2,
+        "devices_served": 14,
+        "count": 10,
         "via_count": 18
       },
       {
@@ -1075,8 +1712,8 @@
         "layer": "Via2",
         "kind": "via",
         "carries": "emitter",
-        "devices_served": 7,
-        "count": 2,
+        "devices_served": 14,
+        "count": 10,
         "via_count": 84
       },
       {
@@ -1086,8 +1723,8 @@
         "layer": "Via2",
         "kind": "via",
         "carries": "collector",
-        "devices_served": 7,
-        "count": 2,
+        "devices_served": 14,
+        "count": 10,
         "via_count": 84
       },
       {
@@ -1097,7 +1734,7 @@
         "layer": "Metal3",
         "kind": "wire",
         "carries": "base",
-        "devices_served": 14,
+        "devices_served": 140,
         "count": 1,
         "width_um": 4.5
       },
@@ -1108,7 +1745,7 @@
         "layer": "Metal3",
         "kind": "wire",
         "carries": "emitter",
-        "devices_served": 14,
+        "devices_served": 140,
         "count": 1,
         "width_um": 6.0
       },
@@ -1119,7 +1756,7 @@
         "layer": "Metal3",
         "kind": "wire",
         "carries": "collector",
-        "devices_served": 14,
+        "devices_served": 140,
         "count": 1,
         "width_um": 6.0
       },
@@ -1177,9 +1814,9 @@
         "mim_area_um2": 66603.0,
         "nominal_ff": 100047.5,
         "array_um": [
-          120.0,
+          160.0,
           -110.0,
-          345.5,
+          385.5,
           191.0
         ],
         "vmim_per_tile": 3364
@@ -1188,22 +1825,22 @@
     "bbox_um": [
       -286.1,
       -110.6,
-      346.1,
+      386.1,
       191.6
     ]
   },
   "gds": {
     "path": "layout/pa/sg13g2_pa.gds",
-    "content_hash": "sha256:83c6fc423ad7a40d247850d18feeccf3c222891d804f3d8ea2aa3269dffa8b81",
+    "content_hash": "sha256:b0837500482c7bb1d0d6bdbfe5c28b0b8afa03d59c39111afba7a62acab709ed",
     "bbox_um": [
       -286.1,
       -110.6,
-      346.1,
+      386.1,
       191.6
     ]
   },
   "generator_notes": [
-    "sg13g2 HBT: 14 instance(s) of the PDK cell 'npn13G2' read from $PDK_ROOT/ihp-sg13g2/libs.ref/sg13g2_pr/gds/sg13g2_pr.gds; params emitter_um, topology, dummy, add_collector_ring do not apply to the PDK-authored HBT and are ignored (no ring, dummies or common-centroid pairing is drawn)",
+    "sg13g2 HBT: 140 instance(s) of the PDK cell 'npn13G2' read from $PDK_ROOT/ihp-sg13g2/libs.ref/sg13g2_pr/gds/sg13g2_pr.gds; params emitter_um, topology, dummy, add_collector_ring do not apply to the PDK-authored HBT and are ignored (no ring, dummies or common-centroid pairing is drawn)",
     "extraction/LVS recognition of npn13G2 is not claimed by this generator (tracked by #4397)"
   ],
   "reproducibility": "Byte-identical on regeneration (layout/pa/generate.sh --check compares GDS bytes)."

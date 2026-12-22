@@ -30,9 +30,11 @@ wins over anything written here. Open work is in
   passes). Done when a re-run of the three benches after #172/#188/#192
   shows every cell simulated with the ratified rows judged without
   softening.
-- **Staged LVS run for item 4** (device census plus `klt lvs` recorded as-is
-  on the placement GDS). Done when the report is committed and any
-  recognition gap is filed upstream. #39.
+- **LVS `match` for item 4** (the layout at DR 0003's unit-cell sizing, the
+  schematic's passives as PDK devices, and `klt lvs` on the PDK's own runset).
+  Done: `status: match` on 2026-12-22, item 4 `met`; #39. Left open by it:
+  the DUT bench requests moved with the schematic (DR 0008), so the item-9
+  cold-start attest is stale until the benches re-run on the fleet (#351).
 - **Re-run the PA DRC on a klt release that includes the fix for
   [klayout-tools#5435](https://github.com/2AMLogic/klayout-tools/issues/5435)**
   (closed upstream). Done when the cited report no longer grades
@@ -41,11 +43,11 @@ wins over anything written here. Open work is in
 
 ## Later
 
-- **Complete layout** (bias device, `Rb`, `Cin`, `Cblock`, the choke and a
-  substrate tie on top of #330's array wiring), then LVS `match` (item 4),
-  ERC supply evidence (item 11, #42) and post-layout re-verification (item
-  7). First question: is the choke on chip, and if so where does its model
-  come from (DR 0001 D-1)?
+- **ERC supply evidence** (item 11, #42, on the item-4 report) and
+  post-layout re-verification (item 7). The complete layout and the LVS
+  `match` landed (#39); the choke and `Iref` are off-chip (DR 0007), so the
+  open passive question is the inductor model for an on-chip match (DR 0001
+  D-1).
 - **Ratify the DRAFT rows** with a decision record. First question: does the
   0.040 V margin to BVCEO(min) at 0.8 V +10 % (DR 0003) survive a real,
   reactive load, or is 0.7 V the nominal?

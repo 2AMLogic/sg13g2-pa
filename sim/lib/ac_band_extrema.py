@@ -7,7 +7,6 @@ python3 -I sim/lib/ac_band_extrema.py --check    # verify committed sim/ac-band-
 """
 
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -22,6 +21,7 @@ import gen_dut_benches as gdb
 import sparams as sp
 import spec_rows as sr
 from complex_vectors import load_complex_vectors, sidecar_path
+from deck_provenance import measured_deck, model_summary, reported_digest
 from pvt_cells import cell_md, cell_of, rung
 
 REPO = Path(__file__).resolve().parents[2]
@@ -179,22 +179,16 @@ def _read_pdk_provenance(pdk_path):
     return doc, True
 
 
-def _inspect_dut_deck(repo_root, bench_netlist_path, recorded_sha256):
-    if not bench_netlist_path or not recorded_sha256:
-        return False, None, None, None
-    deck_file = Path(repo_root) / bench_netlist_path
-    if not deck_file.is_file():
-        return False, None, None, None
-    deck_bytes = deck_file.read_bytes()
-    if hashlib.sha256(deck_bytes).hexdigest() != recorded_sha256:
-        return False, None, None, None
-    text = deck_bytes.decode("utf-8")
+def _inspect_dut_deck(deck):
+    if deck is None:
+        return None, None, None
+    text = deck.read_text(encoding="utf-8")
     dut_match = _DUT_HEADER_RE.search(text)
     subckt_match = _SUBCKT_RE.search(text)
     dut_path = dut_match.group(1) if dut_match else None
     dut_sha = dut_match.group(2) if dut_match else None
     subckt = subckt_match.group(1) if subckt_match else None
-    return True, dut_path, dut_sha, subckt
+    return dut_path, dut_sha, subckt
 
 
 def _gap_entry(
@@ -357,16 +351,10 @@ def analyze_bench(
     rep_prov = rep.get("provenance") or {}
     netlist_info = rep.get("netlist") or {}
     bench_nl_path = netlist_info.get("path") if isinstance(netlist_info, dict) else None
-    bench_nl_sha = env.get("netlist_sha256")
-    if not bench_nl_sha:
-        inp = rep_prov.get("input") or {}
-        ch = inp.get("content_hash")
-        if isinstance(ch, str) and ch.startswith("sha256:"):
-            bench_nl_sha = ch.split(":", 1)[1]
+    bench_nl_sha = reported_digest(rep)
 
-    verified_deck, dut_path, dut_sha, dut_subckt = _inspect_dut_deck(
-        repo_root, bench_nl_path, bench_nl_sha
-    )
+    deck = measured_deck(repo_root / bench_nl_path, bench_nl_sha, rp.parent) if bench_nl_path else None
+    dut_path, dut_sha, dut_subckt = _inspect_dut_deck(deck)
     rep_pdk = rep_prov.get("pdk") or {}
     provenance.update(
         {
@@ -376,7 +364,9 @@ def analyze_bench(
             "bench_netlist_path": bench_nl_path,
             "bench_netlist_sha256": bench_nl_sha,
             "bench_netlist_identity": env.get("netlist_identity"),
-            "bench_netlist_verified": verified_deck,
+            "bench_netlist_verified": deck is not None,
+            "verified_path": _rel_posix(deck, repo_root) if deck else None,
+            "models": model_summary(rep, deck),
             "dut_netlist_path": dut_path,
             "dut_netlist_sha256": dut_sha,
             "dut_subckt": dut_subckt,
@@ -759,7 +749,7 @@ def _render_bench_provenance(w, bench):
         if prov.get("bench_netlist_verified"):
             w(
                 f"- Bench and DUT identity: `{prov['bench_netlist_path']}` "
-                f"(sha256 `{nl_sha}`, netlist identity `{nl_id}`), verified against checkout -> "
+                f"(sha256 `{nl_sha}`, netlist identity `{nl_id}`), verified at `{prov['verified_path']}` -> "
                 f"DUT `{prov['dut_netlist_path']}` (sha256 `{prov['dut_netlist_sha256']}`, "
                 f"`.subckt {prov['dut_subckt']}`)"
             )
@@ -784,12 +774,13 @@ def _render_bench_provenance(w, bench):
         ]
     model_str = f"; models: {', '.join(model_hashes)}" if model_hashes else ""
     w(f"- PDK and model identity: {', '.join(pdk_parts)}{model_str}")
+    if prov.get("models"):
+        w("- " + prov["models"])
     if prov.get("engine") or prov.get("klt_version"):
         w(
             f"- Simulator and runner recorded in report: "
             f"`{prov.get('engine') or 'unknown'}` {prov.get('engine_version') or '?'}, "
             f"`klt` {prov.get('klt_version') or '?'}; quiescent mirror bias, "
-            f"ideal lossless passives (`Lchoke`/`Cblock`/`Cin`), "
             f"{gdb.RS_OHM:g} ohm source / {gdb.RL_OHM:g} ohm load"
         )
     w("")
@@ -944,7 +935,7 @@ def render_markdown(evidence):
     w(
         "**PROVISIONAL — NOT A SIGNOFF PASS CLAIM.** This table is generated offline from "
         "committed `klt sim` archives (`ngspice` simulations) at each cell's quiescent operating "
-        "point through **ideal, lossless passives** (`Lchoke`, `Cblock`, `Cin`). The `Band`, "
+        "point. Each bench below identifies its passive models. The `Band`, "
         "`Power gain` and `Stability, small-signal` rows of `spec/target-spec.md` are **RATIFIED** "
         "(DR 0001), while `Supply` remains **DRAFT** (the 0.8 V nominal for 0.72/0.8/0.88 V is "
         "DR 0003, PROPOSED). All threshold rungs below are provisional."
@@ -1045,7 +1036,7 @@ def render_markdown(evidence):
     w("## Remaining T1 item 8 evidence gaps")
     w("")
     w(
-        f"This offline table covers only quiescent, ideal-passive in-band `S21` and sampled "
+        f"This offline table covers only quiescent in-band `S21` and sampled "
         f"in-band `mu` across the {evidence['declared_count']} declared PVT cells. The following "
         "gaps remain before characterization evidence can support a T1 item 8 citation in "
         "`manifests/sg13g2-pa.json`:"
@@ -1112,8 +1103,7 @@ def render_markdown(evidence):
     w(
         "3. **DRAFT spec rows and provisional conditions:** `Supply` remains DRAFT (0.8 V nominal "
         "is PROPOSED DR 0003), so all matrix results are provisional. Also DRAFT/outside "
-        "this table: `PAE at back-off`, `Inductor / passive models` (DR 0001 D-1 deferred; current "
-        "benches use ideal passives), `Stability, large-signal`, `Device flavour and stacking`, "
+        "this table: `PAE at back-off`, `Inductor / passive models` (DR 0001 D-1 deferred), `Stability, large-signal`, `Device flavour and stacking`, "
         "`Thermal`, `Electromigration`, `Harmonics (2nd, 3rd)`, and `Area`."
     )
     w(

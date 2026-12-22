@@ -6,15 +6,25 @@
     nets.py --check <extract.json> <netlist.spice>     verdict; exit 0 match, 1 mismatch
 
 An expected group is one netlist net and the probes that must share one
-extracted cluster: every drawn device terminal on that net (`XQ<n>.<C|B|E>`)
-and the layout's own label for the net (`pin:<net>`). Only `XQ<n>` instances
-of the PDK HBT (the core `XQ<n>` and the bias device `XQref`) are drawn, with the
-resistor `Rb` (probes `Rb.1`, `Rb.2` on its Metal1 end pads) and one substrate
-tap (probe `TAP.B`, on the net the HBTs' substrate terminal names), and the two
-capacitors `Cin` and `Cblock`: each terminal is probed on its plate in every one of
-the CAP_TILES MIM tiles (`Cin.1#1` ... `Cin.2#12`), so a plate that is open between
-tiles shows up as a split net. Every other card (Lchoke, Iref) is read and adds no
-probe: they are off-chip (decision record 0007).
+extracted cluster: every drawn device terminal on that net and the layout's
+own label for the net (`pin:<net>`).
+
+- An `XQ<n>` instance of the PDK HBT (the core `XQ<n>` and the bias device
+  `XQref`) is `Nx` unit cells (DR 0003), and every unit is drawn: probes
+  `XQ<n>#<u>.<C|B|E>` for u = 1..Nx, south to north.
+- The resistor `Rb` is a PDK `rppd` card (`XRb n1 n2 sub rppd w= l=`): probes
+  `Rb.1`, `Rb.2` on its Metal1 end pads, node 1 and node 2 of the card, and
+  its substrate node must be the HBTs' substrate net, where the one tap is
+  drawn (probe `TAP.B`).
+- The capacitors `Cin` and `Cblock` are PDK `cap_cmim` cards (`XCin n1 n2
+  cap_cmim w= l= m=`): node 1 is the top plate (TopMetal1) and node 2 the
+  bottom plate (Metal5), the order the PDK's LVS reader takes a card in
+  (decision record 0008). Each terminal is probed on its plate in every one
+  of the CAP_TILES MIM tiles (`Cin.1#1` ... `Cin.2#12`), so a plate that is
+  open between tiles shows up as a split net.
+
+Every other card (Lchoke, Iref) is read and adds no probe: they are off-chip
+(decision record 0007).
 """
 import json
 import re
@@ -22,8 +32,8 @@ import sys
 
 TERMINALS = ("C", "B", "E")
 DRAWN = re.compile(r"^XQ([0-9]+|ref)$")
-DRAWN_PASSIVES = ("Rb",)
-DRAWN_CAPS = ("Cin", "Cblock")
+DRAWN_PASSIVES = {"Rb": "rppd"}  # instance name -> the PDK model the layout draws
+DRAWN_CAPS = {"Cin": "cap_cmim", "Cblock": "cap_cmim"}
 CAP_TILES = 12  # route.py CAP_COLS x CAP_ROWS
 
 
@@ -44,7 +54,11 @@ def parse(text):
                 "params": [t for t in tokens[1:] if "=" in t]}
         cards[head] = card
         if DRAWN.match(head) and card["value"] == "npn13G2" and len(card["nodes"]) >= 3:
-            devices[head] = {"model": card["value"], "nodes": card["nodes"]}
+            nx = [t for t in card["params"] if t.lower().startswith("nx=")]
+            units = int(nx[0].split("=")[1]) if len(nx) == 1 else 0
+            if units < 1:
+                raise ValueError(f"{head}: an npn13G2 card states Nx as a positive integer")
+            devices[head] = {"model": card["value"], "nodes": card["nodes"], "nx": units}
     return {"name": name, "ports": ports, "devices": devices, "cards": cards}
 
 
@@ -55,21 +69,30 @@ def expected_groups(text):
         raise ValueError("no drawn XQ<n> npn13G2 device in the netlist")
     groups = {net: set() for net in doc["ports"]}
     for dev, device in doc["devices"].items():
-        for term, net in zip(TERMINALS, device["nodes"][:3], strict=True):
-            groups.setdefault(net, set()).add(f"{dev}.{term}")
-    for card in DRAWN_PASSIVES:
-        if card in doc["cards"] and len(doc["cards"][card]["nodes"]) == 2:
-            for i, net in enumerate(doc["cards"][card]["nodes"], 1):
-                groups.setdefault(net, set()).add(f"{card}.{i}")
-    for card in DRAWN_CAPS:
-        if card in doc["cards"] and len(doc["cards"][card]["nodes"]) == 2:
-            for i, net in enumerate(doc["cards"][card]["nodes"], 1):
-                for k in range(1, CAP_TILES + 1):
-                    groups.setdefault(net, set()).add(f"{card}.{i}#{k}")
+        for unit in range(1, device["nx"] + 1):
+            for term, net in zip(TERMINALS, device["nodes"][:3], strict=True):
+                groups.setdefault(net, set()).add(f"{dev}#{unit}.{term}")
     substrates = {d["nodes"][3] for d in doc["devices"].values() if len(d["nodes"]) > 3}
     if len(substrates) != 1:
         raise ValueError(f"the drawn HBTs name {len(substrates)} substrate nets; one tap is drawn")
-    groups.setdefault(substrates.pop(), set()).add("TAP.B")
+    tap_net = substrates.pop()
+    for card, model in DRAWN_PASSIVES.items():
+        head, c = "X" + card, doc["cards"].get("X" + card)
+        if c and c["value"] == model:
+            if len(c["nodes"]) != 3:
+                raise ValueError(f"{head}: a {model} card names two ends and a substrate node")
+            for i, net in enumerate(c["nodes"][:2], 1):
+                groups.setdefault(net, set()).add(f"{card}.{i}")
+            if c["nodes"][2] != tap_net:
+                raise ValueError(f"{head}: its substrate node is {c['nodes'][2]}, but the tap is "
+                                 f"drawn on {tap_net}")
+    for card, model in DRAWN_CAPS.items():
+        head, c = "X" + card, doc["cards"].get("X" + card)
+        if c and c["value"] == model and len(c["nodes"]) == 2:
+            for i, net in enumerate(c["nodes"], 1):
+                for k in range(1, CAP_TILES + 1):
+                    groups.setdefault(net, set()).add(f"{card}.{i}#{k}")
+    groups.setdefault(tap_net, set()).add("TAP.B")
     for net in groups:
         groups[net].add(f"pin:{net}")
     return {net: sorted(members) for net, members in groups.items()}

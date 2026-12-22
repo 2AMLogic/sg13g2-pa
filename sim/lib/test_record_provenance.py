@@ -69,28 +69,38 @@ def test_the_provenance_bullet_literal_lives_only_in_provenance_py():
         + "\n  ".join(offenders))
 
 
-def test_every_record_renderer_imports_the_shared_commit_bullet():
-    """The positive half: each renderer actually reaches for the helper."""
-    missing = [rel for rel in RENDERERS
-               if "commit_line" not in open(os.path.join(REPO, rel)).read()]
-    assert not missing, f"renderers not using provenance.commit_line: {missing}"
+def _calls_commit_line(tree):
+    """Recognize direct and module-qualified calls to provenance.commit_line."""
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "provenance":
+            names.update(alias.asname or alias.name for alias in node.names
+                         if alias.name == "commit_line")
+        elif isinstance(node, ast.Import):
+            names.update(f"{alias.asname or alias.name}.commit_line" for alias in node.names
+                         if alias.name == "provenance")
+    return any(ast.unparse(node.func) in names for node in ast.walk(tree)
+               if isinstance(node, ast.Call))
 
 
-def test_the_renderer_roster_names_every_module_that_imports_provenance():
-    """A new renderer cannot join sim/ without joining RENDERERS (issue #133).
-
-    A source-substring check, like the rest of this file -- not an import graph.
-    """
-    unlisted = []
+def test_renderer_roster_matches_callers_of_the_shared_commit_bullet():
+    """Every listed renderer emits the shared bullet, and every caller is listed."""
+    callers = set()
     for rel in sim_modules(exclude=(OWNER,)):
-        with open(os.path.join(REPO, rel)) as fh:
-            src = fh.read()
-        if ("import provenance" in src or "from provenance import" in src) \
-                and rel not in RENDERERS:
-            unlisted.append(rel)
-    assert not unlisted, (
-        "these modules use sim/lib/provenance.py but are missing from RENDERERS; "
-        f"add them so the positive half covers them: {unlisted}")
+        tree = ast.parse(_read_source(os.path.join(REPO, rel)), filename=rel)
+        if _calls_commit_line(tree):
+            callers.add(rel)
+    assert callers == set(RENDERERS)
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("from provenance import commit_line as bullet\nbullet(sha, dirty)", True),
+    ("import provenance as p\np.commit_line(sha, dirty)", True),
+    ("import provenance as p\np.sha(path)", False),
+    ("from provenance import commit_line, sha\nsha(path)", False),
+])
+def test_commit_bullet_caller_detection(source, expected):
+    assert _calls_commit_line(ast.parse(source)) == expected
 
 
 def test_commit_line_marks_a_dirty_tree_and_only_a_dirty_tree():

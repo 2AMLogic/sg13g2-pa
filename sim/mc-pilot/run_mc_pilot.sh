@@ -22,7 +22,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../env.sh
 source "${SCRIPT_DIR}/../env.sh"
-sim_require_pdk run_mc_pilot.sh
+sim_require_pdk run_mc_pilot.sh --dut-passives
 sim_require_numpy
 sim_resolve_klt
 
@@ -31,6 +31,8 @@ python3 -I "${SCRIPT_DIR}/gen_mc_pilot.py" --check
 
 sim_begin_record --pathspec sim --pathspec design \
   --pathspec ":!sim/mc-pilot/records" --pathspec ":!sim/mc-pilot/corners"
+mkdir "${OUT}/inputs"
+cp "${SCRIPT_DIR}/mc_op.spice" "${SCRIPT_DIR}/mc_ac_gain.spice" "${OUT}/inputs/"
 
 # --- The negative-control probes (client-side, expected to be refused at 0.9.0)
 for probe in scale instances; do

@@ -116,12 +116,13 @@ _LL_CELL = {
 }
 
 
-def _array(n_units, nx, cblock="100p"):
-    """A minimal DUT netlist: an n_units x Nx array, the bias reference, and Cblock."""
+def _array(n_units, nx, tiles=12):
+    """A minimal DUT netlist: an n_units x Nx array, the bias reference, and Cblock as
+    the committed PDK cap_cmim card (`tiles` 74.5 um unit cells, decision record 0008)."""
     return ("".join(f"XQ{i} COLL VB GND GND npn13G2 Nx={nx}\n"
                     for i in range(1, n_units + 1))
             + "XQref VREF VREF GND GND npn13G2 Nx=10\n"
-            + f"Cblock RFOUT COLL {cblock} m=1\n")
+            + f"XCblock COLL RFOUT cap_cmim w=74.5u l=74.5u m={tiles}\n")
 
 
 def test_match_network_reproduces_the_committed_derivation():
@@ -183,30 +184,40 @@ def test_match_network_absorbs_cblock_so_the_collector_sees_a_real_load():
         assert abs(rows[lab][1] - 50.0) > 20.0
 
 
+def test_cblock_nominal_is_the_cmim_model_figure():
+    """12 x 74.5 um tiles: CJ x area + CJSW x perimeter from capacitors_mod.lib, typical."""
+    assert gdb.cblock_farads(_array(14, 10)) == pytest.approx(1.0004754e-10, rel=1e-6)
+
+
 def test_match_network_reads_cblock_from_the_netlist(tmp_path, monkeypatch):
-    """A changed Cblock must move the series branch, not be assumed 100p."""
+    """A changed Cblock must move the series branch, not be assumed 100 pF."""
     base = gdb.match_network(text=_array(14, 10), cell=_LL_CELL)
-    half = gdb.match_network(text=_array(14, 10, cblock="50p"), cell=_LL_CELL)
-    assert base["cblock_f"] == pytest.approx(100e-12, rel=1e-12)
-    assert half["cblock_f"] == pytest.approx(50e-12, rel=1e-12)
+    half = gdb.match_network(text=_array(14, 10, tiles=6), cell=_LL_CELL)
+    assert base["cblock_f"] == pytest.approx(100.0475e-12, rel=1e-6)
+    assert half["cblock_f"] == pytest.approx(base["cblock_f"] / 2, rel=1e-12)
     # Same Ropt, so the plain L-section is identical and only the absorption moves.
     assert half["ls_plain_h"] == pytest.approx(base["ls_plain_h"], rel=1e-12)
     assert half["ls_h"] > base["ls_h"]
     # The deck must agree with itself: the header diagram and the embedded DUT
     # read the same netlist, so both carry the changed value -- a hand-copied
     # `100p` in the diagram would stay behind while the DUT moved (issue #187).
-    alt = tmp_path / "dut-50p.spice"
-    alt.write_text(_array(14, 10, cblock="50p"))
+    alt = tmp_path / "dut-6-tiles.spice"
+    alt.write_text(_array(14, 10, tiles=6))
     monkeypatch.setattr(gdb, "NETLIST", alt)
     header, embedded = gdb.psat_deck("match").split("* ---- DUT", 1)
-    assert "Cblock 50p, ON CHIP" in header
-    assert "Cblock 100p" not in header
-    assert "Cblock RFOUT COLL 50p m=1" in embedded
-    assert "Cblock RFOUT COLL 100p" not in embedded
+    assert f"Cblock {half['cblock_f'] * 1e12:g}p, ON CHIP" in header
+    assert f"Cblock {base['cblock_f'] * 1e12:g}p" not in header
+    assert "XCblock COLL RFOUT cap_cmim w=74.5u l=74.5u m=6" in embedded
+    assert "m=12" not in embedded
+
+
+def test_cblock_farads_refuses_a_card_without_its_geometry():
+    with pytest.raises(ValueError, match="states no l="):
+        gdb.cblock_farads(_array(14, 10).replace(" l=74.5u", ""))
 
 
 @pytest.mark.parametrize("text,count", [(_array(14, 10) * 2, 2), (_array(14, 10).replace(
-    "Cblock RFOUT COLL 100p m=1\n", ""), 0)])
+    "XCblock COLL RFOUT cap_cmim w=74.5u l=74.5u m=12\n", ""), 0)])
 def test_cblock_farads_refuses_anything_but_one_cblock_line(text, count):
     with pytest.raises(ValueError, match=f"found {count}"):
         gdb.cblock_farads(text)

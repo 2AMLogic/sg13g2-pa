@@ -1,1 +1,1 @@
-{"engine": "klayout-runset", "layout": {"file": "sg13g2_pa.gds", "top": "sg13g2_pa"}, "reference": {"netlist": "lvs-reference.spice", "top": "sg13g2-pa"}}
+{"engine": "klayout-runset", "layout": {"file": "layout/pa/sg13g2_pa.gds", "top": "sg13g2_pa"}, "reference": {"netlist": "layout/pa/lvs-reference.spice", "top": "sg13g2-pa", "form": "subckt-call"}, "deck_file": "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/lvs/sg13g2.lvs"}

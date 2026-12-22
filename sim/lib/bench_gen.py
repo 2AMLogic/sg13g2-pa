@@ -35,6 +35,13 @@ import sys
 # path is a one-line change here, not one per generator.
 PDK_NAME = "ihp-sg13g2"
 CORNER_LIB = "libs.tech/ngspice/models/cornerHBT.lib"
+# The DUT's PDK passives (decision record 0008: cap_cmim, rppd) resolve from the capacitor and
+# resistor corner libraries, whose sections parallel the HBT ones (hbt_typ -> cap_typ, res_typ).
+CAP_LIB = "libs.tech/ngspice/models/cornerCAP.lib"
+RES_LIB = "libs.tech/ngspice/models/cornerRES.lib"
+# The poly resistor (`rppd`) is a Verilog-A model (resistors_mod.lib `r3_cmc`): ngspice loads
+# it from the PDK's compiled OSDI object (scripts/setup-env.sh, sim/tools/build-osdi.sh).
+OSDI_R3_CMC = {"pdk_relative": "libs.tech/ngspice/osdi/r3_cmc.osdi"}
 
 # The fleet is vCPU-budgeted: wait with backoff instead of failing on
 # batch_no_capacity (host rule; same effect as `--wait-for-capacity 600`).
@@ -42,16 +49,34 @@ CORNER_LIB = "libs.tech/ngspice/models/cornerHBT.lib"
 CAPACITY_WAIT_S = 600
 
 
-def process_block(names):
-    """``corners.process`` for the named sections of ``CORNER_LIB``."""
-    return [{"name": p, "sections": [{"lib": CORNER_LIB, "section": p}]} for p in names]
+def process_block(names, passives=None):
+    """``corners.process`` for the named sections of ``CORNER_LIB``.
+
+    ``passives="corner"`` adds, to every entry, the capacitor and resistor
+    sections that parallel its HBT section (``hbt_bcs`` -> ``cap_bcs``,
+    ``res_bcs``), so a DUT whose passives are PDK devices sees one coherent
+    corner; ``passives="typ"`` adds the typical sections to every entry, for a
+    bench whose statistics are the HBT sections' alone. ``None`` adds none.
+    """
+    out = []
+    for p in names:
+        corner = p.removeprefix("hbt_") if passives == "corner" else passives
+        sections = [{"lib": CORNER_LIB, "section": p}]
+        if corner:
+            sections += [{"lib": CAP_LIB, "section": f"cap_{corner}"},
+                         {"lib": RES_LIB, "section": f"res_{corner}"}]
+        out.append({"name": p, "sections": sections})
+    return out
 
 
 def request(netlist, analysis, options, process, temperature_c,
-            measurements=None, corners_extra=None, batch=False, monte_carlo=None):
+            measurements=None, corners_extra=None, batch=False, monte_carlo=None,
+            passives=None, osdi=None):
     """One `klt sim` request.
 
-    ``process`` are section names for ``process_block``; ``corners_extra`` adds
+    ``process`` are section names for ``process_block`` (``passives`` is
+    passed on to it, ``osdi`` becomes ``options.osdi_preload``, the Verilog-A
+    models the deck's devices need); ``corners_extra`` adds
     further corner axes (e.g. ``supply_v``) after ``temperature_c``. Pass
     ``measurements`` only for a bench whose request carries `.meas` cards,
     ``monte_carlo`` only for a Monte Carlo request, and ``batch=True`` for a
@@ -60,7 +85,7 @@ def request(netlist, analysis, options, process, temperature_c,
     Key order matters: the committed request JSON is content-hashed evidence, so
     the insertion order below is the order those files are already serialised in.
     """
-    corners = {"process": process_block(process), "temperature_c": list(temperature_c)}
+    corners = {"process": process_block(process, passives), "temperature_c": list(temperature_c)}
     corners.update(corners_extra or {})
     req = {
         "netlist": netlist,
@@ -73,6 +98,8 @@ def request(netlist, analysis, options, process, temperature_c,
     if measurements is not None:
         req["measurements"] = measurements
     req["options"] = options
+    if osdi is not None:
+        req["options"]["osdi_preload"] = list(osdi)
     if batch:
         req["batch"] = {"capacity_wait_s": CAPACITY_WAIT_S}
     return req

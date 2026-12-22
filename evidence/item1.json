@@ -17,7 +17,7 @@
         "role": "source",
         "path": "design/sg13g2-pa.sch",
         "passed": true,
-        "content_hash": "sha256:5d29c3e1653d0d18f9bf2b92794e9e28de4822420bad7a78bef31a4ad8c4cc06"
+        "content_hash": "sha256:19d7bcc36da305368f26f91995a23521c319f56aa16ed2c984f7a28f58181d40"
       },
       {
         "check": "present",
@@ -31,7 +31,7 @@
         "role": "derived",
         "path": "design/netlist/sg13g2-pa.spice",
         "passed": true,
-        "content_hash": "sha256:b10bc89410f84bd0051a7009fd1648c1d12a46bda2ffebfc54bd0e6e33f056c6"
+        "content_hash": "sha256:d4b19390ad5f314418081ee963283c6df6f3dc90b1062804518980f0cb5d096d"
       },
       {
         "check": "command",
@@ -54,11 +54,14 @@
         "passed": true,
         "local_only": true
       }
-    ]
+    ],
+    "description": "Design sources: the xschem schematic and its project-local xschemrc, plus the SPICE netlist derived from them. Freshness is klt netlist --check; it needs xschem and the pinned SG13G2 PDK (PDK_ROOT/PDK), so it is local_only and skipped on the stock CI runner."
   },
   "provenance": {
-    "klt_version": "0.9.1",
-    "klayout_version": null,
+    "klt_version": "0.10.9",
+    "klt_git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+    "klt_reinstall_spec": "klayout-tools==0.10.9",
+    "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
     "input": {
@@ -75,14 +78,14 @@
             "path": "design/netlist/sg13g2-pa.spice",
             "scope": "repo"
           },
-          "content_hash": "sha256:b10bc89410f84bd0051a7009fd1648c1d12a46bda2ffebfc54bd0e6e33f056c6"
+          "content_hash": "sha256:d4b19390ad5f314418081ee963283c6df6f3dc90b1062804518980f0cb5d096d"
         },
         {
           "path": {
             "path": "design/sg13g2-pa.sch",
             "scope": "repo"
           },
-          "content_hash": "sha256:5d29c3e1653d0d18f9bf2b92794e9e28de4822420bad7a78bef31a4ad8c4cc06"
+          "content_hash": "sha256:19d7bcc36da305368f26f91995a23521c319f56aa16ed2c984f7a28f58181d40"
         },
         {
           "path": {
@@ -92,7 +95,7 @@
           "content_hash": "sha256:dd8333f0379f4d150177b3930c8198217f3ccb7d5d336c4b148b6fa3f9849a5c"
         }
       ],
-      "content_hash": "sha256:acbcd09c20624fbe129e724385163066747cd5180fa72eb6aad01ae11ee24299"
+      "content_hash": "sha256:9c60c9954af2da7030b79f1d5ae3d665874f0f8a3815978b902d9a5eaa21c00f"
     }
   }
 }

@@ -16,6 +16,6 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../env.sh
 source "${SCRIPT_DIR}/../env.sh"
-sim_require_pdk run_ac_gain.sh
+sim_require_pdk run_ac_gain.sh --dut-passives
 sim_require_numpy
 sim_run_ac_bench gain

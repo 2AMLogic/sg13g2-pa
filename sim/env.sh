@@ -57,7 +57,7 @@ SIM_SCRIPT_NAME=""         # set by sim_require_pdk; prefixes every message
 SIM_PDK_PROVENANCE_JSON="" # set by sim_require_pdk: verified PDK identity + model hashes
 
 sim_require_pdk() {
-  # sim_require_pdk <script-name> [--osdi]
+  # sim_require_pdk <script-name> [--osdi] [--dut-passives]
   #
   # The PDK/ngspice preflight every runner shares. EVERY failure path prints
   # "<script-name>: <NAMED_ERROR>: <what is missing>" on stderr and exits 3.
@@ -69,12 +69,15 @@ sim_require_pdk() {
   # Sets, in the caller: SIM_SCRIPT_NAME, NGSPICE_VERSION, MODELS_LIB and --
   # with --osdi, for benches that instantiate a MOS/PSP103 device --
   # MOS_LIB (the LV corner library), OSDI_DIR and OSDI_FILES, each checked.
-  local want_osdi=0
+  # --dut-passives adds the DR 0008 capacitor and resistor corner libraries
+  # and the resistor's compiled model to the submitting host's provenance.
+  local want_osdi=0 dut_passives=0
   SIM_SCRIPT_NAME="${1:?sim_require_pdk: <script-name> is required}"
   shift
   while (( $# > 0 )); do
     case "$1" in
       --osdi) want_osdi=1 ;;
+      --dut-passives) dut_passives=1 ;;
       *) echo "sim_require_pdk: unknown option '$1'" >&2; exit 2 ;;
     esac
     shift
@@ -129,6 +132,11 @@ sim_require_pdk() {
   local __srp_extra=()
   if (( want_osdi )); then
     __srp_extra=("${MOS_LIB}" "${OSDI_FILES[@]}")
+  fi
+  if (( dut_passives )); then
+    __srp_extra+=("${SG13G2_NGSPICE_MODELS}/cornerCAP.lib"
+                  "${SG13G2_NGSPICE_MODELS}/cornerRES.lib"
+                  "${OSDI_DIR}/r3_cmc.osdi")
   fi
   local __srp_json
   if ! __srp_json="$(python3 -I "${SIM_DIR}/tools/pdk_identity.py" \

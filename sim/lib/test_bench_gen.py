@@ -277,12 +277,19 @@ GENERATED_REQUESTS = [
     if rel.endswith(".request.json")]
 
 
+# The benches that inline the PA DUT: its PDK passives (decision record 0008) resolve
+# from the capacitor and resistor corner libraries beside the HBT one. The single-device
+# bench instantiates no passive and takes the HBT library alone.
+DUT_BENCHES = ("sim/psat-sweep/", "sim/ac-gain/", "sim/ac-stability/", "sim/mc-pilot/")
+
+
 @pytest.mark.parametrize("rel, text", GENERATED_REQUESTS)
 def test_every_generated_request_carries_the_shared_pdk_facts(rel, text):
     req = json.loads(text)
     assert req["models"] == {"pdk": bg.PDK_NAME}
+    want = [bg.CORNER_LIB] + ([bg.CAP_LIB, bg.RES_LIB] if rel.startswith(DUT_BENCHES) else [])
     for entry in req["corners"]["process"]:
-        assert [s["lib"] for s in entry["sections"]] == [bg.CORNER_LIB]
+        assert [s["lib"] for s in entry["sections"]] == want
     if "batch" in req:
         assert req["batch"] == {"capacity_wait_s": bg.CAPACITY_WAIT_S}
 
@@ -341,7 +348,8 @@ def test_mc_pilot_ac_request_takes_its_sweep_and_options_from_gen_dut_benches(mo
     for section in ("stat", "mismatch"):
         req = mc_pilot.ac_request(section)
         assert req["analysis"] == sweep
-        assert req["options"] == {"timeout_s": mc_pilot.UNIT_TIMEOUT_S, "marker": True}
+        assert req["options"] == {"timeout_s": mc_pilot.UNIT_TIMEOUT_S, "marker": True,
+                                  "osdi_preload": [bg.OSDI_R3_CMC]}
     assert seen_timeouts == [mc_pilot.UNIT_TIMEOUT_S] * 2
 
 
@@ -351,8 +359,10 @@ def test_mc_pilot_ac_request_matches_the_ac_gain_sweep_at_the_pilot_timeout():
         req = mc_pilot.ac_request(section)
         assert req["analysis"] == gdb.ac_gain_analysis()
         assert req["analysis"] == gdb.ac_gain_request()["analysis"]
-        assert req["options"] == gdb.ac_options(timeout_s=mc_pilot.UNIT_TIMEOUT_S)
-        assert list(req["options"]) == list(gdb.ac_options())
+        # The pilot's options are the AC bench's plus the resistor model's OSDI preload.
+        assert req["options"] == {**gdb.ac_options(timeout_s=mc_pilot.UNIT_TIMEOUT_S),
+                                  "osdi_preload": [bg.OSDI_R3_CMC]}
+        assert list(req["options"]) == list(gdb.ac_options()) + ["osdi_preload"]
 
 
 def test_mc_pilot_op_deck_header_names_its_own_generator_and_keeps_the_dut_sha_line():

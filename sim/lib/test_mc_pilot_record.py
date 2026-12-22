@@ -216,7 +216,7 @@ def test_a_resized_output_array_resizes_the_pilot_benches_and_the_record(
     text = capsys.readouterr().out
     assert "sum of the 3 device currents, never the supply current divided by 3" in text
     assert "spread across the 3 identically biased output devices" in text
-    assert "Only the 4 HBTs are PDK devices" in text
+    assert "The DUT passive models could not be verified" in text
     assert "spread across the 14" not in text and "divided by 14" not in text
     out = json.loads(side.read_text())["dc_mismatch"]
     assert set(out["per_device"]) == {"ic1", "ic2", "ic3"}
@@ -422,6 +422,41 @@ def test_record_renders_a_total_refusal_as_the_evidence(tmp_path, capsys):
     assert "No completed mismatch draws" in text
     assert "Not established. 0/4 baseline requests completed" in text
     assert "no local fallback" in text
+
+
+def test_record_identifies_each_runs_passives_from_its_measured_deck(tmp_path, capsys):
+    pilot = Path(mpr.__file__).parent
+    header = mpr.gmp.dc_deck().partition(".subckt")[0]
+    assert "Cin and Cblock use PDK cap_cmim" in header
+    assert "at cap_typ, and Rb uses PDK rppd at res_typ" in header
+    historical = pilot / "corners" / "20261124-112846-1e34f506"
+    args = []
+    for key, stem in (("ac_stat", "mc_ac_stat"), ("dc_stat", "mc_op_stat")):
+        args.extend(["--run", f"{key}={historical / (stem + '.report.json')}"])
+    for key, deck in (("ac_mismatch", "mc_ac_gain.spice"), ("dc_mismatch", "mc_op.spice")):
+        env = {
+            "netlist_sha256": mpr.sha(pilot / deck),
+            "corner_section_libs": [{"name": name} for name in
+                                    ("cornerHBT.lib", "cornerCAP.lib", "cornerRES.lib")],
+        }
+        path = _write(tmp_path / f"{key}.report.json", {"corners": [], "environment": env})
+        args.extend(["--run", f"{key}={path}"])
+    side = tmp_path / "record.json"
+    assert mpr.main(["record", "fixture", "deadbee", "0", "klt", "ngspice",
+                     "--models-dir", str(tmp_path), "--json-out", str(side), *args]) == 0
+    md = capsys.readouterr().out
+    runs = json.loads(side.read_text())["runs"]
+    for key in ("dc_stat", "ac_stat"):
+        assert "ideal capacitor and resistor cards" in runs[key]["models"]
+        assert "cornerCAP.lib" not in runs[key]["models"]
+        assert runs[key]["models"] in md
+    for key in ("dc_mismatch", "ac_mismatch"):
+        assert "PDK devices (`cap_cmim`, `rppd`)" in runs[key]["models"]
+        assert "`cornerCAP.lib`, `cornerRES.lib`" in runs[key]["models"]
+        assert runs[key]["models"] in md
+    assert "fixed typical sections `cap_typ` and `res_typ`" in md
+    assert "are lossless" not in md
+    assert "HBTs are PDK devices" not in md
 
 
 def test_record_keeps_verbatim_errors_from_lost_shards(tmp_path, capsys):

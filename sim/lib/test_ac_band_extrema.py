@@ -712,6 +712,23 @@ def two_corner_sweep(tmp_path, request):
     return kind, report, cells
 
 
+def test_historical_deck_is_verified_by_content_after_the_active_deck_changes(tmp_path, two_corner_sweep):
+    kind, report, _ = two_corner_sweep
+    doc = json.loads(report.read_text())
+    active = tmp_path / doc["netlist"]["path"]
+    digest = doc["environment"]["netlist_sha256"]
+    archived = active.parent / "decks" / f"{digest}.spice"
+    archived.parent.mkdir()
+    active.rename(archived)
+    active.write_text("* regenerated deck\n")
+    matrix = _write_matrix(tmp_path / "sim" / "pvt-matrix.json")
+    inputs = {"repo_root": tmp_path, "matrix_path": matrix, f"{kind}_report": report}
+    prov = abe.build_evidence(**inputs)["benches"][kind]["provenance"]
+    assert prov["bench_netlist_verified"] and prov["verified_path"] == str(archived.relative_to(tmp_path))
+    archived.write_text("* mismatched bytes\n")
+    assert not abe.build_evidence(**inputs)["benches"][kind]["provenance"]["bench_netlist_verified"]
+
+
 @pytest.mark.parametrize("archived_hash", ["missing", "mismatched"])
 def test_substituted_checkout_deck_cannot_identify_the_measured_dut(
     tmp_path, two_corner_sweep, archived_hash

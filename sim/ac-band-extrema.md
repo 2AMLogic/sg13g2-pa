@@ -1,6 +1,6 @@
 # T1 item 8 offline AC band extrema table (provisional)
 
-**PROVISIONAL — NOT A SIGNOFF PASS CLAIM.** This table is generated offline from committed `klt sim` archives (`ngspice` simulations) at each cell's quiescent operating point through **ideal, lossless passives** (`Lchoke`, `Cblock`, `Cin`). The `Band`, `Power gain` and `Stability, small-signal` rows of `spec/target-spec.md` are **RATIFIED** (DR 0001), while `Supply` remains **DRAFT** (the 0.8 V nominal for 0.72/0.8/0.88 V is DR 0003, PROPOSED). All threshold rungs below are provisional.
+**PROVISIONAL — NOT A SIGNOFF PASS CLAIM.** This table is generated offline from committed `klt sim` archives (`ngspice` simulations) at each cell's quiescent operating point. Each bench below identifies its passive models. The `Band`, `Power gain` and `Stability, small-signal` rows of `spec/target-spec.md` are **RATIFIED** (DR 0001), while `Supply` remains **DRAFT** (the 0.8 V nominal for 0.72/0.8/0.88 V is DR 0003, PROPOSED). All threshold rungs below are provisional.
 
 **Scope discipline:** Do not infer saturated output power (`Psat`) from small-signal gain (`S21`). Device-level gain (`sim/device-npn13g2/`) and full-amplifier performance (`sg13g2-pa`) have different scopes. T1 item 8 manifest citation (`manifests/sg13g2-pa.json`) and tier grading remain deferred to final characterization.
 
@@ -25,9 +25,10 @@ python3 -m pytest -q sim/lib/test_ac_band_extrema.py
 - Companion bench record: [`sim/ac-gain/records/20261124-112319-1e34f506.md`](ac-gain/records/20261124-112319-1e34f506.md)
 - Companion PDK provenance: `sim/ac-gain/records/20261124-112319-1e34f506.pdk-provenance.json` (present)
 - Design revision: `1e34f506` (clean) (run ID `20261124-112319-1e34f506`)
-- Bench and DUT identity: `sim/ac-gain/ac_gain.spice` (sha256 `6cff311128bd03fd661f9971f2c9e0d594e8910f9f3bace6ded8b2f4704a074e`, netlist identity `sha256:d61e9e3fcf75e3817c2969cd635fce118ef73e3c27a91b199fefb872d09b1ea7`), verified against checkout -> DUT `design/netlist/sg13g2-pa.spice` (sha256 `b10bc89410f84bd0051a7009fd1648c1d12a46bda2ffebfc54bd0e6e33f056c6`, `.subckt sg13g2-pa`)
+- Bench and DUT identity: `sim/ac-gain/ac_gain.spice` (sha256 `6cff311128bd03fd661f9971f2c9e0d594e8910f9f3bace6ded8b2f4704a074e`, netlist identity `sha256:d61e9e3fcf75e3817c2969cd635fce118ef73e3c27a91b199fefb872d09b1ea7`), verified at `sim/ac-gain/decks/6cff311128bd03fd661f9971f2c9e0d594e8910f9f3bace6ded8b2f4704a074e.spice` -> DUT `design/netlist/sg13g2-pa.spice` (sha256 `b10bc89410f84bd0051a7009fd1648c1d12a46bda2ffebfc54bd0e6e33f056c6`, `.subckt sg13g2-pa`)
 - PDK and model identity: variant `ihp-sg13g2`, release `v0.3.0`, verified; models: `cornerHBT.lib` `bae3d705445de8d6b8de4aa798a0e3e5e7cab617d6495d9c56473bc5377de462`, `sg13g2_hbt_mod.lib` `ae9288f885dd30fab24b07ed1e7e02e69eac9154022a0a6da576985183b0bd79`, `sg13g2_hbt_mod_mismatch.lib` `1e493f25150b25b64985acd3f1e7ed2eb2e6ca4b712adf45b2de2ce2ba1a0eb2`, `sg13g2_hbt_stat.lib` `80d1893eb06a3417d05400335d8e58c8309b9c80061ca96ceff8f8fd68c9a7db`
-- Simulator and runner recorded in report: `ngspice` 47, `klt` 0.9.0; quiescent mirror bias, ideal lossless passives (`Lchoke`/`Cblock`/`Cin`), 50 ohm source / 50 ohm load
+- The DUT uses ideal capacitor and resistor cards for `Cin`, `Cblock` and `Rb`. The report lists `cornerHBT.lib` as corner libraries.
+- Simulator and runner recorded in report: `ngspice` 47, `klt` 0.9.0; quiescent mirror bias, 50 ohm source / 50 ohm load
 
 ### `ac-stability` (min mu, dimensionless)
 
@@ -35,9 +36,10 @@ python3 -m pytest -q sim/lib/test_ac_band_extrema.py
 - Companion full-sweep record (10 MHz-30 GHz): [`sim/ac-stability/records/20261124-112453-1e34f506.md`](ac-stability/records/20261124-112453-1e34f506.md) (full-sweep stability results, k, |delta| and negative-resistance checks live here)
 - Companion PDK provenance: `sim/ac-stability/records/20261124-112453-1e34f506.pdk-provenance.json` (present)
 - Design revision: `1e34f506` (working tree dirty) (run ID `20261124-112453-1e34f506`)
-- Bench and DUT identity: `sim/ac-stability/ac_stability.spice` (sha256 `ca8eebb058c390fefe09d99840db01200e294680ca1ed00c1571844f5a8c0185`, netlist identity `sha256:d61e9e3fcf75e3817c2969cd635fce118ef73e3c27a91b199fefb872d09b1ea7`), verified against checkout -> DUT `design/netlist/sg13g2-pa.spice` (sha256 `b10bc89410f84bd0051a7009fd1648c1d12a46bda2ffebfc54bd0e6e33f056c6`, `.subckt sg13g2-pa`)
+- Bench and DUT identity: `sim/ac-stability/ac_stability.spice` (sha256 `ca8eebb058c390fefe09d99840db01200e294680ca1ed00c1571844f5a8c0185`, netlist identity `sha256:d61e9e3fcf75e3817c2969cd635fce118ef73e3c27a91b199fefb872d09b1ea7`), verified at `sim/ac-stability/decks/ca8eebb058c390fefe09d99840db01200e294680ca1ed00c1571844f5a8c0185.spice` -> DUT `design/netlist/sg13g2-pa.spice` (sha256 `b10bc89410f84bd0051a7009fd1648c1d12a46bda2ffebfc54bd0e6e33f056c6`, `.subckt sg13g2-pa`)
 - PDK and model identity: variant `ihp-sg13g2`, release `v0.3.0`, verified; models: `cornerHBT.lib` `bae3d705445de8d6b8de4aa798a0e3e5e7cab617d6495d9c56473bc5377de462`, `sg13g2_hbt_mod.lib` `ae9288f885dd30fab24b07ed1e7e02e69eac9154022a0a6da576985183b0bd79`, `sg13g2_hbt_mod_mismatch.lib` `1e493f25150b25b64985acd3f1e7ed2eb2e6ca4b712adf45b2de2ce2ba1a0eb2`, `sg13g2_hbt_stat.lib` `80d1893eb06a3417d05400335d8e58c8309b9c80061ca96ceff8f8fd68c9a7db`
-- Simulator and runner recorded in report: `ngspice` 47, `klt` 0.9.0; quiescent mirror bias, ideal lossless passives (`Lchoke`/`Cblock`/`Cin`), 50 ohm source / 50 ohm load
+- The DUT uses ideal capacitor and resistor cards for `Cin`, `Cblock` and `Rb`. The report lists `cornerHBT.lib` as corner libraries.
+- Simulator and runner recorded in report: `ngspice` 47, `klt` 0.9.0; quiescent mirror bias, 50 ohm source / 50 ohm load
 
 ## In-band gain extrema (`ac-gain`, 2400 MHz-2483.5 MHz)
 
@@ -127,10 +129,10 @@ Provisional rung against RATIFIED Stability small-signal threshold (mu > 1, dime
 
 ## Remaining T1 item 8 evidence gaps
 
-This offline table covers only quiescent, ideal-passive in-band `S21` and sampled in-band `mu` across the 27 declared PVT cells. The following gaps remain before characterization evidence can support a T1 item 8 citation in `manifests/sg13g2-pa.json`:
+This offline table covers only quiescent in-band `S21` and sampled in-band `mu` across the 27 declared PVT cells. The following gaps remain before characterization evidence can support a T1 item 8 citation in `manifests/sg13g2-pa.json`:
 
 1. **Small-signal stability in-band sampling and bias extremes:** The RATIFIED `Stability, small-signal` row (`spec/target-spec.md`) requires `mu > 1` across 10 MHz-30 GHz at every PVT cell, both at the quiescent point **and at the bias extremes the cell produces**. The archived `ac-stability` sweep evaluates only the quiescent mirror bias point (not bias extremes). In the current archive: 27/27 cells have incomplete in-band sampling (1 sample(s) inside 2400 MHz-2483.5 MHz; missing edges 2400 MHz, 2483.5 MHz; missing center (2441.75 MHz); fewer than 11 distinct in-band points); the run was recorded from a dirty working tree (`1e34f506`); 27/27 usable cells miss `mu > 1` in-band (worst usable in-band `min mu = 0.1354` and full-sweep `min mu = -0.1218` at `66.6895 MHz`; tracked by #172).
 2. **RATIFIED spec rows outside this AC table:** `Saturated output power (Psat)` (> +15 dBm target / > +10 dBm fallback), `Output P1dB` (> +12 dBm target / > +7 dBm fallback), `Peak PAE` (> 25 % target / > 15 % fallback), `Input match (S11)` (< -10 dB target / < -8 dB fallback, small-signal and large-signal at Psat; small-signal S11 currently misses fallback in all 27 cells, #172), `Output port / match` (50 ohm on-chip target vs stated off-chip fallback), `Device stress (breakdown / window)` (per-device peak `V_CE`/`V_CB` against BVCEO/BVCBO minima and the VBIC validity window; matched Psat cells currently flag breakdown and window violations), and `Signoff` (DRC + LVS clean + post-layout PEX re-verification of every ratified row).
-3. **DRAFT spec rows and provisional conditions:** `Supply` remains DRAFT (0.8 V nominal is PROPOSED DR 0003), so all matrix results are provisional. Also DRAFT/outside this table: `PAE at back-off`, `Inductor / passive models` (DR 0001 D-1 deferred; current benches use ideal passives), `Stability, large-signal`, `Device flavour and stacking`, `Thermal`, `Electromigration`, `Harmonics (2nd, 3rd)`, and `Area`.
+3. **DRAFT spec rows and provisional conditions:** `Supply` remains DRAFT (0.8 V nominal is PROPOSED DR 0003), so all matrix results are provisional. Also DRAFT/outside this table: `PAE at back-off`, `Inductor / passive models` (DR 0001 D-1 deferred), `Stability, large-signal`, `Device flavour and stacking`, `Thermal`, `Electromigration`, `Harmonics (2nd, 3rd)`, and `Area`.
 4. **Statistical / Monte Carlo characterization (T1 item 6):** Analog statistical rows (DR 0005 PROPOSED) and `klt yield` evidence are outside this deterministic corner table.
 5. **Manifest citation and tier decision deferred:** `manifests/sg13g2-pa.json` and `manifests/sg13g2-pa.signoff.json` are intentionally left untouched until final characterization closes the gaps above.

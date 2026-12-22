@@ -33,7 +33,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../env.sh
 source "${SCRIPT_DIR}/../env.sh"
-sim_require_pdk run_p1dbref_probe.sh
+sim_require_pdk run_p1dbref_probe.sh --dut-passives
 sim_require_numpy
 sim_resolve_klt
 

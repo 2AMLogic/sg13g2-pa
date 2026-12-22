@@ -16,12 +16,132 @@ def routed_layout():
     return layout, layout.top_cell()
 
 
+UNITS = range(1, 11)
+
+
 def test_two_names_on_one_device_cannot_supply_probes():
     layout, top = routed_layout()
     names = {s.text_string: s for s in top.shapes(layout.layer(63, 0)).each()}
     names["XQ14"].text_trans = names["XQ13"].text_trans
     with pytest.raises(SystemExit, match="same device"):
         route.probes(layout, top)
+
+
+def test_a_device_short_of_a_unit_cell_cannot_supply_probes():
+    layout, top = routed_layout()
+    texts = [s for s in top.shapes(layout.layer(63, 0)).each() if s.is_text() and s.text_string == "XQ7"]
+    assert len(texts) == 10
+    texts[0].delete()
+    with pytest.raises(SystemExit, match="unit cells each"):
+        route.probes(layout, top)
+
+
+def test_every_unit_cell_is_drawn_and_probed():
+    """DR 0003's sizing: 14 x Nx=10 on the array and Nx=10 on the bias branch, 150 cells."""
+    layout, top = routed_layout()
+    cells = [i for i in top.each_inst() if i.cell.name == "npn13G2"]
+    assert len(cells) == 150
+    probes = route.probes(layout, top)
+    names = {p["name"]: p for p in probes}
+    assert len(probes) == len(names) == 150 * 3 + 2 + 1 + 2 * 2 * 12 + 7
+    for n in range(1, 15):
+        for u in UNITS:
+            assert names[f"XQ{n}#{u}.C"]["net"] == "COLL"
+            assert names[f"XQ{n}#{u}.B"]["net"] == "VB"
+            assert names[f"XQ{n}#{u}.E"]["net"] == "GND"
+    for u in UNITS:
+        assert names[f"XQref#{u}.C"]["net"] == names[f"XQref#{u}.B"]["net"] == "VREF"
+        assert names[f"XQref#{u}.E"]["net"] == "GND"
+    # Each device is one column: its units share a collector x, south to north.
+    xs = {n: {names[f"XQ{n}#{u}.C"]["x"] for u in UNITS} for n in range(1, 15)}
+    assert all(len(x) == 1 for x in xs.values()) and len({x.pop() for x in xs.values()}) == 14
+    ys = [names[f"XQ1#{u}.C"]["y"] for u in UNITS]
+    assert ys == sorted(ys) and len(set(ys)) == 10
+
+
+def write_core_placement(path, columns):
+    """Keep the western columns of the committed HBT array, before routing."""
+    layout, top = routed_layout()
+    core = [i for i in top.each_inst() if i.cell.name == "npn13G2" and i.bbox().bottom >= 0]
+    xs = sorted({i.bbox().left for i in core})[:columns]
+    bare = layout.create_cell("bare")
+    for inst in core:
+        if inst.bbox().left in xs:
+            bare.insert(inst.cell_inst)
+    bare.write(str(path))
+
+
+def test_routing_refuses_a_column_with_the_wrong_unit_count(tmp_path):
+    placement = tmp_path / "placement.gds"
+    write_core_placement(placement, 14)
+    output = tmp_path / "routed.gds"
+    routing = tmp_path / "routing.json"
+    with pytest.raises(SystemExit, match=r"XQ1 has 10 unit cells, expected --units 1"):
+        route.main([str(placement), str(output), "--units", "1", "--routing", str(routing)])
+    assert not output.exists()
+    assert not routing.exists()
+
+
+def test_eleven_columns_keep_the_substrate_tap_on_ground_and_clear_of_vref(tmp_path):
+    placement, output = tmp_path / "placement.gds", tmp_path / "routed.gds"
+    write_core_placement(placement, 11)
+    assert route.main([str(placement), str(output), "--units", "10"]) == 0
+
+    layout = db.Layout()
+    layout.read(str(output))
+    top = layout.top_cell()
+    probes = {p["name"]: p for p in route.probes(layout, top)}
+    top.flatten(True)
+    extractor = db.LayoutToNetlist(db.RecursiveShapeIterator(layout, top, []))
+    layers = {}
+    for name in ("Metal1", "Via1", "Metal2", "Via2", "Metal3"):
+        region = extractor.make_layer(layout.layer(*route.LAYERS[name][:2]), name)
+        extractor.connect(region)
+        layers[name] = region
+    for via, lower, upper in (("Via1", "Metal1", "Metal2"), ("Via2", "Metal2", "Metal3")):
+        extractor.connect(layers[lower], layers[via])
+        extractor.connect(layers[via], layers[upper])
+    extractor.extract_netlist()
+
+    def cluster(probe_name, metal):
+        probe = probes[probe_name]
+        point = db.DPoint(probe["x"], probe["y"])
+        net = extractor.probe_net(layers[metal], point)
+        assert net is not None, probe_name
+        return net.cluster_id
+
+    tap = cluster("TAP.B", "Metal1")
+    assert tap == cluster("pin:GND", "Metal3")
+    assert tap != cluster("pin:VREF", "Metal3")
+
+
+@pytest.mark.parametrize("columns", [9, 10])
+def test_too_short_an_emitter_strap_is_refused_before_writing(tmp_path, columns):
+    placement = tmp_path / "placement.gds"
+    write_core_placement(placement, columns)
+    output, routing = tmp_path / "routed.gds", tmp_path / "routing.json"
+    output.write_bytes(b"previous stream")
+    routing.write_bytes(b"previous routing")
+    with pytest.raises(SystemExit, match="no room for the substrate tap"):
+        route.main([str(placement), str(output), "--units", "10", "--routing", str(routing)])
+    assert output.read_bytes() == b"previous stream"
+    assert routing.read_bytes() == b"previous routing"
+
+
+def test_capacitor_plates_follow_the_card_order():
+    """`XCblock COLL RFOUT`: node 1 is mim_top, so COLL is the top plate (decision record 0008)."""
+    assert route.CAP_PLATES["Cblock.1"] == ("COLL", "TopMetal1")
+    assert route.CAP_PLATES["Cblock.2"] == ("RFOUT", "Metal5")
+    assert route.CAP_PLATES["Cin.1"] == ("VB", "TopMetal1")
+    assert route.CAP_PLATES["Cin.2"] == ("RFIN", "Metal5")
+    layout, top = routed_layout()
+    top_plate = {p["layer"] for p in route.probes(layout, top) if p["name"].startswith("Cblock.1#")}
+    assert top_plate == {route.ROLE["TopMetal1"]}
+
+
+def test_committed_stream_passes_every_beol_rule():
+    layout, top = routed_layout()
+    assert {k: v for k, v in route.check_rules(layout, top).items() if v} == {}
 
 
 @pytest.mark.parametrize("layer", ["Metal1", "Via1", "Metal2", "Via2", "Metal3", "Metal3.pin"])
@@ -81,13 +201,19 @@ def test_collector_trunk_is_recorded_once_at_its_drawn_width():
     assert [(c["segment"], c["width_um"]) for c in coll] == [("collector trunk", 6.0)]
 
 
-def test_vb_strap_rows_serve_one_row_of_devices():
+def test_row_straps_serve_one_unit_row_and_the_trunks_serve_every_unit():
     import json
     prov = json.load(open(PA / "provenance.json"))
-    per_row = prov["devices_placed"] // 2
+    units, per_row = prov["params"]["units_per_device"], prov["netlist_devices"]
+    assert (units, per_row, prov["devices_placed"], prov["bias_unit_cells_placed"]) == (10, 14, 140, 10)
     strap = ("base strap, Metal1", "base strap, Metal2", "base strap-to-trunk via farm")
     vb = [c for c in prov["routing"]["conductors"] if c["net"] == "VB" and c["segment"] in strap]
-    assert len(vb) == 3 and all(c["devices_served"] == per_row and c["count"] == 2 for c in vb)
+    assert len(vb) == 3 and all(c["devices_served"] == per_row and c["count"] == units for c in vb)
+    trunks = [c for c in prov["routing"]["conductors"] if c["layer"] == "Metal3" and c["devices_served"]]
+    assert {c["segment"] for c in trunks} == {"base trunk and pad", "ground trunk", "collector trunk"}
+    assert all(c["devices_served"] == 140 and c["count"] == 1 for c in trunks)
+    posts = [c for c in prov["routing"]["conductors"] if c["segment"] == "collector post"]
+    assert posts[0]["devices_served"] == 1 and posts[0]["count"] == 140
 
 
 def test_rb_body_length_hits_one_kilohm_at_typical_sheet_resistance():
@@ -107,8 +233,10 @@ def test_rb_stretch_keeps_the_pdk_cell_at_its_own_length():
 
 def test_bias_branch_is_named_and_probed():
     layout, top = routed_layout()
-    names = {p["name"] for p in route.probes(layout, top)}
-    assert {"XQref.C", "XQref.B", "XQref.E", "Rb.1", "Rb.2", "TAP.B", "pin:VREF"} <= names
+    probes = {p["name"]: p for p in route.probes(layout, top)}
+    assert {f"XQref#{u}.{t}" for u in UNITS for t in "CBE"} | {"Rb.1", "Rb.2", "TAP.B", "pin:VREF"} <= set(probes)
+    assert (probes["Rb.1"]["net"], probes["Rb.2"]["net"], probes["TAP.B"]["net"]) == ("VB", "VREF", "GND")
+    assert probes["Rb.1"]["x"] < probes["Rb.2"]["x"] < probes["XQref#1.C"]["x"] < probes["TAP.B"]["x"]
 
 
 def test_capacitor_tiles_respect_the_mim_limits_and_hit_100_pf():

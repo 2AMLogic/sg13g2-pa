@@ -19,6 +19,8 @@ import nets  # noqa: E402
 
 NETLIST_REL = "design/netlist/sg13g2-pa.spice"
 
+# The committed netlist's shape: PDK passive cards (decision record 0008), a capacitor's
+# node 1 its top plate and node 2 its bottom plate.
 SMALL = """** sch_path: /tmp/dut.sch
 .subckt dut RFIN RFOUT VCC GND
 *.ipin RFIN
@@ -26,12 +28,13 @@ XQ1 COLL VB GND GND npn13G2 Nx=10
 XQ2 COLL VB GND GND npn13G2 Nx=10
 Iref VCC VREF 1m
 XQref VREF VREF GND GND npn13G2 Nx=10
-Rb VB VREF 1k m=1
+XRb VB VREF GND rppd w=0.5u l=1.675u m=1 b=0
 Lchoke VCC COLL 100n m=1
-Cblock RFOUT COLL 100p m=1
-Cin VB RFIN 100p m=1
+XCblock COLL RFOUT cap_cmim w=74.5u l=74.5u m=12
+XCin VB RFIN cap_cmim w=74.5u l=74.5u m=12
 .ends
 """
+UNITS = range(1, 11)
 
 
 def probe(name, cluster, net, found=True):
@@ -48,12 +51,12 @@ def test_expectation_follows_the_drawn_devices_and_the_ports():
     groups = nets.expected_groups(SMALL)
     assert set(groups) == {"COLL", "VB", "GND", "RFIN", "RFOUT", "VCC", "VREF"}
     tiles = range(1, nets.CAP_TILES + 1)
-    assert set(groups["COLL"]) == {"XQ1.C", "XQ2.C", "pin:COLL", *(f"Cblock.2#{k}" for k in tiles)}
-    assert set(groups["VB"]) == {"XQ1.B", "XQ2.B", "Rb.1", "pin:VB", *(f"Cin.1#{k}" for k in tiles)}
-    assert set(groups["GND"]) == {"XQ1.E", "XQ2.E", "XQref.E", "TAP.B", "pin:GND"}
-    assert set(groups["VREF"]) == {"XQref.C", "XQref.B", "Rb.2", "pin:VREF"}
+    assert set(groups["COLL"]) == {f"XQ{n}#{u}.C" for n in (1, 2) for u in UNITS} | {"pin:COLL", *(f"Cblock.1#{k}" for k in tiles)}
+    assert set(groups["VB"]) == {f"XQ{n}#{u}.B" for n in (1, 2) for u in UNITS} | {"Rb.1", "pin:VB", *(f"Cin.1#{k}" for k in tiles)}
+    assert set(groups["GND"]) == {f"XQ{n}#{u}.E" for n in (1, 2, "ref") for u in UNITS} | {"TAP.B", "pin:GND"}
+    assert set(groups["VREF"]) == {f"XQref#{u}.{t}" for u in UNITS for t in "CB"} | {"Rb.2", "pin:VREF"}
     assert set(groups["RFIN"]) == {"pin:RFIN", *(f"Cin.2#{k}" for k in tiles)}
-    assert set(groups["RFOUT"]) == {"pin:RFOUT", *(f"Cblock.1#{k}" for k in tiles)}
+    assert set(groups["RFOUT"]) == {"pin:RFOUT", *(f"Cblock.2#{k}" for k in tiles)}
     assert groups["VCC"] == ["pin:VCC"]
 
 
@@ -62,6 +65,38 @@ def test_undrawn_devices_add_no_probe():
     names = {n for members in groups.values() for n in members}
     assert not any(n.endswith(".S") for n in names)
     assert not any(n.startswith(("Lchoke", "Iref")) for n in names)
+
+
+def test_every_unit_cell_of_every_device_is_probed():
+    groups = nets.expected_groups(SMALL)
+    for net, term in (("COLL", "C"), ("VB", "B"), ("GND", "E")):
+        for n in (1, 2):
+            assert {f"XQ{n}#{u}.{term}" for u in UNITS} <= set(groups[net])
+    assert {f"XQref#{u}.C" for u in UNITS} | {f"XQref#{u}.B" for u in UNITS} <= set(groups["VREF"])
+    assert not any("#11." in n for members in groups.values() for n in members)
+
+
+def test_the_resistor_substrate_must_be_the_tap_net():
+    for sub in ("VCC", "VREF"):
+        with pytest.raises(ValueError, match="substrate node"):
+            nets.expected_groups(SMALL.replace("XRb VB VREF GND rppd", f"XRb VB VREF {sub} rppd"))
+
+
+def test_a_resistor_card_without_a_substrate_node_is_refused():
+    with pytest.raises(ValueError, match="two ends and a substrate node"):
+        nets.expected_groups(SMALL.replace("XRb VB VREF GND rppd", "XRb VB VREF rppd"))
+
+
+def test_an_hbt_card_without_a_positive_nx_is_refused():
+    for card in ("XQ2 COLL VB GND GND npn13G2", "XQ2 COLL VB GND GND npn13G2 Nx=0"):
+        with pytest.raises(ValueError, match="Nx"):
+            nets.expected_groups(SMALL.replace("XQ2 COLL VB GND GND npn13G2 Nx=10", card))
+
+
+def test_capacitor_plates_follow_the_card_order():
+    groups = nets.expected_groups(SMALL)
+    assert {"Cblock.1#1", "Cblock.1#12"} <= set(groups["COLL"]) and {"Cblock.2#1"} <= set(groups["RFOUT"])
+    assert {"Cin.1#1"} <= set(groups["VB"]) and {"Cin.2#12"} <= set(groups["RFIN"])
 
 
 def test_one_substrate_net_is_required_for_the_single_tap():
@@ -75,10 +110,12 @@ def test_parse_reads_cards_not_comments():
     assert doc["name"] == "dut"
     assert doc["ports"] == ["RFIN", "RFOUT", "VCC", "GND"]
     assert set(doc["devices"]) == {"XQ1", "XQ2", "XQref"}
-    assert doc["devices"]["XQ1"] == {"model": "npn13G2", "nodes": ["COLL", "VB", "GND", "GND"]}
+    assert doc["devices"]["XQ1"] == {"model": "npn13G2", "nodes": ["COLL", "VB", "GND", "GND"], "nx": 10}
     assert doc["cards"]["Iref"]["nodes"] == ["VCC", "VREF"]
     assert doc["cards"]["Iref"]["value"] == "1m"
-    assert doc["cards"]["Rb"]["params"] == ["m=1"]
+    assert doc["cards"]["XRb"] == {"nodes": ["VB", "VREF", "GND"], "value": "rppd",
+                                   "params": ["w=0.5u", "l=1.675u", "m=1", "b=0"]}
+    assert doc["cards"]["XCblock"]["nodes"] == ["COLL", "RFOUT"]
     assert doc["devices"]["XQref"]["nodes"] == ["VREF", "VREF", "GND", "GND"]
     assert "ends" not in doc["cards"] and "ipin" not in doc["cards"]
 
@@ -88,10 +125,13 @@ def test_expectation_on_the_committed_netlist():
     groups = nets.expected_groups(Path(path).read_text())
     assert set(groups) == {"COLL", "VB", "GND", "RFIN", "RFOUT", "VCC", "VREF"}
     for term, net in (("C", "COLL"), ("B", "VB"), ("E", "GND")):
-        assert {f"XQ{n}.{term}" for n in range(1, 15)} <= set(groups[net])
-    assert len(groups["COLL"]) == 15 + 12 and len(groups["VB"]) == 16 + 12 and len(groups["GND"]) == 17
+        assert {f"XQ{n}#{u}.{term}" for n in range(1, 15) for u in UNITS} <= set(groups[net])
+    # 150 unit cells x 3 terminals, Rb's two ends, the tap, 2 x 24 plate probes and 7 labels.
+    assert len(groups["COLL"]) == 140 + 12 + 1 and len(groups["VB"]) == 140 + 1 + 12 + 1
+    assert len(groups["GND"]) == 150 + 1 + 1
     assert len(groups["RFIN"]) == len(groups["RFOUT"]) == 1 + 12
-    assert set(groups["VREF"]) == {"XQref.C", "XQref.B", "Rb.2", "pin:VREF"}
+    assert set(groups["VREF"]) == {f"XQref#{u}.{t}" for u in UNITS for t in "CB"} | {"Rb.2", "pin:VREF"}
+    assert sum(len(m) for m in groups.values()) == 150 * 3 + 2 + 1 + 2 * 2 * 12 + 7
 
 
 def test_expectation_refuses_a_netlist_without_drawn_devices():
@@ -105,26 +145,27 @@ def test_verdict_match():
     assert out["status"] == "match"
     assert out["problems"] == []
     assert out["clusters"]["COLL"] == "COLL"
-    assert out["probe_count"] == out["found_count"] == 19 + 4 * 12
+    expected = {n for members in groups.values() for n in members}
+    assert out["probe_count"] == out["found_count"] == len(expected) == 148
 
 
 def test_verdict_short_between_two_nets():
     groups = nets.expected_groups(SMALL)
     table = probes_from(groups)
     for p in table:
-        if p["name"] == "XQ1.B":
+        if p["name"] == "XQ1#1.B":
             p["cluster_id"] = "COLL"
     out = nets.check(json.dumps(table), groups)
     assert out["status"] == "mismatch"
-    assert any("short" in p and "XQ1.B" in p for p in out["problems"])
+    assert any("short" in p and "XQ1#1.B" in p for p in out["problems"])
 
 
 def test_verdict_open_inside_one_net():
     groups = nets.expected_groups(SMALL)
     table = probes_from(groups)
     for p in table:
-        if p["name"] == "XQ2.C":
-            p["cluster_id"] = "COLL-row-2"
+        if p["name"] == "XQ2#10.C":  # the north unit of XQ2 falls off the collector net
+            p["cluster_id"] = "COLL-row-10"
     out = nets.check(json.dumps(table), groups)
     assert out["status"] == "mismatch"
     assert any("open" in p and "COLL" in p for p in out["problems"])
@@ -134,10 +175,10 @@ def test_verdict_open_inside_one_net():
 def test_verdict_unfound_probe():
     groups = nets.expected_groups(SMALL)
     table = probes_from(groups)
-    next(p for p in table if p["name"] == "XQ1.E").update(found=False, net=None, cluster_id=None)
+    next(p for p in table if p["name"] == "XQ1#1.E").update(found=False, net=None, cluster_id=None)
     out = nets.check(json.dumps(table), groups)
     assert out["status"] == "mismatch"
-    assert any("not found" in p and "XQ1.E" in p for p in out["problems"])
+    assert any("not found" in p and "XQ1#1.E" in p for p in out["problems"])
 
 
 def test_verdict_probe_never_asked_for():
@@ -151,10 +192,10 @@ def test_verdict_probe_never_asked_for():
 def test_verdict_wrong_net_name():
     groups = nets.expected_groups(SMALL)
     table = probes_from(groups)
-    next(p for p in table if p["name"] == "XQ1.C")["net"] = "VB"
+    next(p for p in table if p["name"] == "XQ1#10.C")["net"] = "VB"
     out = nets.check(json.dumps(table), groups)
     assert out["status"] == "mismatch"
-    assert any("name" in p and "XQ1.C" in p for p in out["problems"])
+    assert any("name" in p and "XQ1#10.C" in p for p in out["problems"])
 
 
 def test_verdict_unnamed_net():

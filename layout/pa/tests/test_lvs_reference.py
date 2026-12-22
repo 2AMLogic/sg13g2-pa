@@ -26,6 +26,7 @@ REFERENCE = REPO / "layout/pa/lvs-reference.spice"
 PROVENANCE = REPO / "layout/pa/lvs-reference.provenance.json"
 
 HEADER = ".subckt dut RFIN RFOUT VCC GND\n"
+# The committed netlist's shape: PDK passive cards (decision record 0008) beside the HBTs.
 SMALL = (
     "** sch_path: /tmp/dut.sch\n"
     + HEADER
@@ -34,10 +35,10 @@ SMALL = (
     + "XQ2 COLL VB GND GND npn13G2 Nx=10\n"
     + "Iref VCC VREF 1m\n"
     + "XQref VREF VREF GND GND npn13G2 Nx=10\n"
-    + "Rb VB VREF 1k m=1\n"
+    + "XRb VB VREF GND rppd w=0.5u l=1.675u m=1 b=0\n"
     + "Lchoke VCC COLL 100n m=1\n"
-    + "Cblock RFOUT COLL 100p m=1\n"
-    + "Cin VB RFIN 100p m=1\n"
+    + "XCblock COLL RFOUT cap_cmim w=74.5u l=74.5u m=12\n"
+    + "XCin VB RFIN cap_cmim w=74.5u l=74.5u m=12\n"
     + ".ends\n"
 )
 OFF_CHIP = ("Iref VCC VREF 1m", "Lchoke VCC COLL 100n m=1")

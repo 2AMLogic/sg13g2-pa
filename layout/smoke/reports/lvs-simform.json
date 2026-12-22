@@ -20,7 +20,7 @@
   "options": {
     "combine_devices": false,
     "combine_devices_per_circuit": null,
-    "combine_devices_max_attempts": 5,
+    "combine_devices_max_attempts": 25,
     "flatten_layout": false,
     "flatten_reference": false,
     "netgen_setup": null,
@@ -30,6 +30,7 @@
     "anchor_top_level_pins": null,
     "strict_top_level_pin_count": false,
     "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
     "supply_nets": [
       "GND",
       "VCC",
@@ -38,7 +39,8 @@
       "VPWR",
       "VSS"
     ],
-    "finfet_bulk": null
+    "finfet_bulk": null,
+    "normalize_stacks": false
   },
   "hints_applied": null,
   "constant_nets_applied": null,
@@ -52,6 +54,8 @@
     "expected_nets": null,
     "unchecked_expected_pins": [],
     "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
     "findings": [],
     "finding_count": 0
   },
@@ -60,10 +64,73 @@
     "reason": null,
     "device_classes": [],
     "device_count": 0,
+    "inspected_count": 2,
     "findings": [],
     "finding_count": 0
   },
-  "device_parameter_coverage": [],
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
+  },
+  "device_parameter_coverage": [
+    {
+      "class": "nfet",
+      "device_kind": "mos",
+      "layout_devices": 1,
+      "reference_devices": 1,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "pfet",
+      "device_kind": "mos",
+      "layout_devices": 1,
+      "reference_devices": 1,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    }
+  ],
+  "mismatches_omitted": false,
   "mismatch_count": 0,
   "error_count": 0,
   "category_counts": {},
@@ -85,6 +152,37 @@
       "matched": 4
     }
   },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [],
+    "layout_only_pins_count": 0,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [
+    {
+      "layer": 32,
+      "datatype": 0,
+      "shapes": 1
+    },
+    {
+      "layer": 60,
+      "datatype": 0,
+      "shapes": 1
+    },
+    {
+      "layer": 189,
+      "datatype": 4,
+      "shapes": 3
+    }
+  ],
+  "warnings": [],
+  "sg13g2_passive_pairing": {
+    "status": "all_devices_paired",
+    "findings": []
+  },
   "device_classes": [
     "nfet",
     "pfet",
@@ -94,7 +192,8 @@
     "cap_cmomf",
     "resistor",
     "dantenna",
-    "dpantenna"
+    "dpantenna",
+    "inductor"
   ],
   "environment": {
     "engine": "klayout",
@@ -102,45 +201,124 @@
     "netgen_binary": null,
     "layout_sha256": "02c9a6c1e57a6fafee8179a1d8e2fb4d5713b7179fdc6688d4de8ff6b8fbf2d8",
     "reference_sha256": "bf81cb47a151cfce696649a5b3e57c620f25d3c00f6030b3a858881f6bbf4191",
+    "reference_netlist_closure": [
+      {
+        "path": "layout/smoke/sg13g2_inv_1.sim.spice",
+        "scope": "repo",
+        "sha256": "bf81cb47a151cfce696649a5b3e57c620f25d3c00f6030b3a858881f6bbf4191"
+      }
+    ],
     "extracted_netlist": null
   },
   "provenance": {
-    "klt_version": "0.9.1",
-    "klt_git_commit": "4d0d29be4fd991f499d59e783a908082d5e24c56",
-    "klt_reinstall_spec": "klayout-tools==0.9.1",
+    "klt_version": "0.10.9",
+    "klt_git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+    "klt_reinstall_spec": "klayout-tools==0.10.9",
     "klayout_version": "0.30.14",
     "pdk": null,
     "deck": {
       "name": "sg13g2",
-      "content_hash": "sha256:1c95db40596afc5412e216009bcf0b775d1d74895b32738447eccbc76336dd15",
+      "content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
       "released": true
     },
     "input": {
       "content_hash": "sha256:02c9a6c1e57a6fafee8179a1d8e2fb4d5713b7179fdc6688d4de8ff6b8fbf2d8",
       "role": "layout"
     },
-    "klayout_version_mismatch": true
+    "klayout_version_mismatch": false
   },
   "mismatches": [],
   "net_correspondence": [
     {
       "layout": "A",
+      "layout_id": 0,
+      "layout_structural_id": "$1.g,$2.g",
+      "layout_circuit": "sg13g2_inv_1",
+      "layout_anchor": {
+        "cell": "sg13g2_inv_1",
+        "layer": 5,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.145,
+          "bottom": 0.41,
+          "right": 0.965,
+          "top": 1.85
+        }
+      },
       "reference": "A",
+      "reference_id": 0,
+      "reference_structural_id": "X0.g,X1.g",
+      "reference_circuit": "SG13G2_INV_1",
+      "reference_anchor": null,
       "pin": true
     },
     {
       "layout": "VDD",
+      "layout_id": 1,
+      "layout_structural_id": "$2.b,$2.s",
+      "layout_circuit": "sg13g2_inv_1",
+      "layout_anchor": {
+        "cell": "sg13g2_inv_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.16,
+          "bottom": 3.7,
+          "right": 0.32,
+          "top": 3.86
+        }
+      },
       "reference": "VDD",
+      "reference_id": 1,
+      "reference_structural_id": "X0.b,X0.s",
+      "reference_circuit": "SG13G2_INV_1",
+      "reference_anchor": null,
       "pin": true
     },
     {
       "layout": "VSS",
+      "layout_id": 3,
+      "layout_structural_id": "$1.b,$1.s",
+      "layout_circuit": "sg13g2_inv_1",
+      "layout_anchor": {
+        "cell": "sg13g2_inv_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.16,
+          "bottom": -0.08,
+          "right": 0.32,
+          "top": 0.08
+        }
+      },
       "reference": "VSS",
+      "reference_id": 2,
+      "reference_structural_id": "X1.b,X1.s",
+      "reference_circuit": "SG13G2_INV_1",
+      "reference_anchor": null,
       "pin": true
     },
     {
       "layout": "Y",
+      "layout_id": 2,
+      "layout_structural_id": "$1.d,$2.d",
+      "layout_circuit": "sg13g2_inv_1",
+      "layout_anchor": {
+        "cell": "sg13g2_inv_1",
+        "layer": 6,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 1.07,
+          "bottom": 0.67,
+          "right": 1.23,
+          "top": 0.83
+        }
+      },
       "reference": "Y",
+      "reference_id": 3,
+      "reference_structural_id": "X0.d,X1.d",
+      "reference_circuit": "SG13G2_INV_1",
+      "reference_anchor": null,
       "pin": true
     }
   ]

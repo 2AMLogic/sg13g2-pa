@@ -9,8 +9,7 @@ One record covers the pilot's runs: the DC operating-point bench and the AC
 gain bench, each against both statistical HBT sections of ``cornerHBT.lib``
 (``hbt_typ_stat``: process-only; ``hbt_typ_mismatch``: per-instance), plus the
 two negative-control probes. Every number is **simulated**, at the nominal
-cell, through ideal passives and an ideal bias source, on a design that does
-not yet meet its ratified rows: the record is a pilot's feasibility evidence
+cell, on a design that does not yet meet its ratified rows. The record is feasibility evidence
 for the PROPOSED decision record ``0005-statistical-rows.md``, never a yield
 claim and never a pass/fail claim.
 
@@ -37,6 +36,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import gen_dut_benches as gdb  # noqa: E402
 import sparams as sp  # noqa: E402
 from complex_vectors import load_complex_vectors  # noqa: E402
+from deck_provenance import measured_deck, model_summary, reported_digest  # noqa: E402
 from provenance import commit_line, sha  # noqa: E402
 
 RUNS = (
@@ -85,6 +85,19 @@ def load_run(path):
         return report
     except (OSError, ValueError) as exc:
         return {"__failed__": f"{type(exc).__name__}: {exc}"}
+
+
+def run_models(key, report, report_path):
+    pilot = Path(__file__).resolve().parent
+    if key.startswith("ac_"):
+        # The pilot's AC deck is byte-identical to the ac-gain bench.
+        path = pilot / "mc_ac_gain.spice"
+        archive = pilot.parent / "ac-gain" / "decks"
+    else:
+        path = pilot / "mc_op.spice"
+        archive = pilot / "decks"
+    deck = measured_deck(path, reported_digest(report), report_path.parent, archive_dir=archive)
+    return model_summary(report, deck)
 
 
 def stderr_tail(path, lines=8):
@@ -273,8 +286,7 @@ def main(argv):
     w("")
     w("**Simulated** (ngspice), a Monte Carlo **pilot** at the nominal cell "
       f"({gdb.PROCESS_NOM} statistical sections, {gdb.TEMP_NOM_C} C, Vcc {gdb.VCC_NOM_V:g} V), "
-      "**through ideal passives and an ideal bias source** (the DUT's `Lchoke`/`Cblock`/`Cin` "
-      "are lossless; `Iref`/`Rb` contribute no variation). Not a pass/fail claim and **not a "
+      "with an ideal choke, bias source and bench terminations. Not a pass/fail claim and **not a "
       "yield claim**: the design does not meet its ratified rows at the nominal cell "
       "(`README.md`, Simulation paragraph), so this record only establishes what variation "
       "the pinned HBT "
@@ -315,7 +327,7 @@ def main(argv):
             w(f"- Worker PDK root {', '.join(sorted(roots))}.")
         if features:
             w(f"- Runner request features {', '.join(sorted(features))}.")
-    w("- Model-file sha256 (submitting host's PDK install; the report's "
+    w("- HBT model-file sha256 (submitting host's PDK install; the report's "
       f"`models_lib_sha256_scope` is `{env.get('models_lib_sha256_scope', '?')}`):")
     for name, digest in model_hashes.items():
         w(f"  - `{name}` `{digest[:16]}`")
@@ -329,6 +341,12 @@ def main(argv):
         w(f"| {key} | `{request}` | {section_label(section_key)} ({what}) "
           f"| {line} | {job or '-'} |")
     w("")
+    models_by_run = {key: run_models(key, reports[key], report_paths[key])
+                     for key, *_ in RUNS if summaries[key][4] is not None}
+    for key, models in models_by_run.items():
+        w(f"- `{key}`: {models}")
+    if models_by_run:
+        w("")
     refused = [k for k, s in summaries.items() if s[4] is None]
     if refused:
         w("### Refusals / failures (committed as the record)")
@@ -518,9 +536,9 @@ def main(argv):
     w("")
     w("- Sample sigma requires at least two usable draws. Its approximate relative "
       "standard error under normal sampling is 1/sqrt(2(n-1)), about 7% for 100 draws.")
-    w("- The passives and the bias source are ideal: the resistor/capacitor statistical "
-      "sections of the PDK reach nothing in this netlist. Only the "
-      f"{N_OUTPUT_DEVICES + 1} HBTs are PDK devices.")
+    w("- The pilot measures HBT variation. Its current requests hold the PDK capacitor "
+      "and resistor models at the fixed typical sections `cap_typ` and `res_typ`. "
+      "The run descriptions above identify the passive cards in the measured decks.")
     w("- The AC deck carries a second DUT copy (X2, reverse excitation); its devices also "
       "draw mismatch, but S21/S11 above read the forward copy X1 only.")
     w("- Self-heating is on (card default); the operating point is the DUT's own mirror.")
@@ -535,6 +553,8 @@ def main(argv):
     out["runs"] = {key: {"status": summaries[key][0], "n_requested": summaries[key][1],
                          "n_completed": summaries[key][2], "remote": summaries[key][3]}
                    for key, *_ in RUNS}
+    for key, models in models_by_run.items():
+        out["runs"][key]["models"] = models
     for key, errors in run_errors.items():
         out["runs"][key]["errors"] = errors
     out["monte_carlo_environment"] = mc_env
