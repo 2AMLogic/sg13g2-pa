@@ -639,7 +639,7 @@ def test_a_round_that_lost_shards_to_a_capacity_refusal_still_renders(tmp_path):
     md, _doc = _findings_render(tmp_path, cells, remote=remote, report_dir=run)
     conditions = md.split("## Conditions\n", 1)[1].split("\n## ", 1)[0]
     assert "1 of 4 fleet shards in this report's final round (round-local)" in conditions
-    assert "klt reports 3 shards never launched in this round" in conditions
+    assert "klt's shard map counts 3 shards submitted but never launched" in conditions
     assert ("1 of 4 final-fleet entries carry `client_submitted_at`, "
             "3 of them null (no fleet block)") in conditions
     assert "`resumable`" in conditions           # the round-local caveat still reads

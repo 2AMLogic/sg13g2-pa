@@ -28,8 +28,12 @@ def remote_md(remote):
     klt writes ``null`` in place of a shard with no fleet block. That covers a
     shard never launched and also one that did launch (still running under
     ``--collect-partial``, or lost afterwards), so a ``null`` alone says nothing
-    about launch history: it is counted and skipped, and only klt's own
-    ``unlaunched_shards`` count is reported as never launched.
+    about launch history: it is counted and skipped.
+
+    ``unlaunched_shards`` is a count over klt's whole shard map, including
+    entries carried over from earlier rounds, so it is not this round's: a
+    completed resume can still carry it. It is stated only beside a ``null``
+    slot, and attributed to the shard map.
     """
     if not isinstance(remote, dict):
         return remote
@@ -62,10 +66,10 @@ def remote_md(remote):
     if missing:
         head = (f"{len(launched)} of {len(fleet)} fleet shards in this report's "
                 "final round (round-local) carry a fleet block")
-    never = remote.get("unlaunched_shards")
-    if never:
-        head += (f"; klt reports {plural(never, 'shard')} never launched in this "
-                 "round (`unlaunched_shards`)")
+        never = remote.get("unlaunched_shards")
+        if never:
+            head += (f"; klt's shard map counts {plural(never, 'shard')} submitted "
+                     "but never launched (`unlaunched_shards`)")
     return (f"{head}; "
             f"provider {uniq('provider')}; "
             f"region {uniq('region')}; instance_type {uniq('instance_type')}; "

@@ -74,7 +74,7 @@ def test_a_shard_with_no_fleet_block_is_counted_not_dereferenced():
     out = remote_md({"fleet": fleet, "unlaunched_shards": 3, "resumable": True})
     assert ("2 of 5 fleet shards in this report's final round (round-local) "
             "carry a fleet block") in out
-    assert "klt reports 3 shards never launched in this round" in out
+    assert "klt's shard map counts 3 shards submitted but never launched" in out
     assert "elapsed 42-46 s" in out                 # only the launched blocks
     assert "1290 s" in out                          # 22:11:38 -> 22:33:08
     assert "klt-sim-0000" in out and "klt-sim-0001" in out
@@ -85,7 +85,7 @@ def test_a_round_that_launched_nothing_still_summarizes():
     out = remote_md({"fleet": [None, None, None], "unlaunched_shards": 3,
                      "resumable": True})
     assert "0 of 3 fleet shards in this report's final round (round-local)" in out
-    assert "klt reports 3 shards never launched in this round" in out
+    assert "klt's shard map counts 3 shards submitted but never launched" in out
     assert "provider n/a" in out and "elapsed n/a" in out
 
 
@@ -220,5 +220,10 @@ def test_the_committed_matched_run_provenance_matches_its_artifacts():
     assert "38 of 39 final-fleet entries carry `client_submitted_at`" in out
     assert "launch-to-completion" in out
     loc = remote_md(remote)
-    assert "39 fleet shards in this report's final round (round-local)" in loc
+    # Every entry has a block, so the manifest-wide `unlaunched_shards` (65 here,
+    # on a completed run) must add nothing to the line.
+    assert remote["unlaunched_shards"] == 65
+    assert loc.startswith(
+        "39 fleet shards in this report's final round (round-local); provider ")
+    assert "never launched" not in loc
     assert "478 s" in loc
