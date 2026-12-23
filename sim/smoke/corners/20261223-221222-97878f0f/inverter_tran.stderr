@@ -1,0 +1,9 @@
+klt: batch job klt-sim-66f82c346700 submitting to s3://<bucket>/jobs/klt-sim-66f82c346700
+klt sim: batch job klt-sim-66f82c346700: submitted
+{
+  "schema_version": 1,
+  "error": {
+    "command": "sim",
+    "message": "batch backend failed: batch-fleet-provision.sh launch failed (exit 1): error: cannot confirm this launch's vCPU reservation under _records/_admission/inflight/ (s3 cp of the preflight hold failed (exit 255): aws: [ERROR]: Error when retrieving credentials from Ec2InstanceMetadata: No credentials found in credential_source referenced in profile batch-runner-submit) \u2014 refusing to launch under BATCH_MAX_VCPU=224 (batch-fleet.md \u00a7vCPU budget)"
+  }
+}
