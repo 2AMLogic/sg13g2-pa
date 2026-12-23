@@ -24,32 +24,44 @@ def remote_md(remote):
     The summary is **round-local**: after a `--resume` run this report's fleet is the
     LAST round's launched set, not the whole run's (issue #194) -- the whole-run
     picture is `sharded_run_md`'s to state, next to this line.
+
+    A shard this round never launched has no fleet block and klt writes ``null``
+    in its place: a capacity refusal leaves the shard submitted, not launched.
+    It is counted and skipped -- there is no worker environment to summarize --
+    so the record states the round's loss instead of crashing on it.
     """
     if not isinstance(remote, dict):
         return remote
     fleet = remote.get("fleet")
     if not isinstance(fleet, list) or not fleet:
         return remote
+    launched = [s for s in fleet if isinstance(s, dict)]
+    never = len(fleet) - len(launched)
     def uniq(key):
-        vals = sorted({str(s.get(key)) for s in fleet if s.get(key) is not None})
+        vals = sorted({str(s.get(key)) for s in launched if s.get(key) is not None})
         return ", ".join(vals) if vals else "n/a"
-    ids = ", ".join(str(s.get("job_id", "?")) for s in fleet)
-    if len(fleet) > 20:
-        ids = ", ".join(str(s.get("job_id", "?")) for s in fleet[:20]) \
-            + f", ... (+{len(fleet) - 20} more)"
-    elapsed = [s.get("elapsed_seconds") for s in fleet if s.get("elapsed_seconds") is not None]
+    ids = ", ".join(str(s.get("job_id", "?")) for s in launched)
+    if len(launched) > 20:
+        ids = ", ".join(str(s.get("job_id", "?")) for s in launched[:20]) \
+            + f", ... (+{len(launched) - 20} more)"
+    elapsed = [s.get("elapsed_seconds") for s in launched
+               if s.get("elapsed_seconds") is not None]
     elapsed_range = f"{min(elapsed)}-{max(elapsed)} s" if elapsed else "n/a"
     # Round-local wall clock from the fleet blocks' own client timestamps: first
     # submit (launch stamp where a block carries no submit stamp -- that happens
     # on resumed shards) to last terminal state, within THIS round only.
     wall = "n/a"
     starts = [_ts(s.get("client_submitted_at")) or _ts(s.get("client_launched_at"))
-              for s in fleet]
+              for s in launched]
     starts = [t for t in starts if t is not None]
-    ends = [t for s in fleet if (t := _ts(s.get("client_status_terminal_at"))) is not None]
+    ends = [t for s in launched if (t := _ts(s.get("client_status_terminal_at"))) is not None]
     if starts and ends:
         wall = f"{(max(ends) - min(starts)).total_seconds():.0f} s"
-    return (f"{len(fleet)} fleet shards in this report's final round (round-local); "
+    head = f"{len(launched)} fleet shards in this report's final round (round-local)"
+    if never:
+        head += (f"; {plural(never, 'shard')} never launched in this round "
+                 "(no fleet block)")
+    return (f"{head}; "
             f"provider {uniq('provider')}; "
             f"region {uniq('region')}; instance_type {uniq('instance_type')}; "
             f"lifecycle {uniq('lifecycle')}; runner klt {uniq('runner_klt_version')}; "
@@ -172,8 +184,10 @@ def sharded_run_md(rid, run_dir, bench, remote):
             if end:
                 completions[job] = max(end, completions.get(job, end))
 
-    fleet = remote.get("fleet", [])
-    fleet_ids = {s["job_id"] for s in fleet if s.get("job_id")}
+    # Null entries are the shards this round never launched (see remote_md): they
+    # are named in the stamp count and carry no job to evidence a launch.
+    blocks = [s for s in remote.get("fleet", []) if isinstance(s, dict)]
+    fleet_ids = {s["job_id"] for s in blocks if s.get("job_id")}
     distinct = logged_ids | receipts | fleet_ids
     o.append(f"{plural(len(distinct), 'distinct launched job ID')} evidenced across round logs, "
              f"timed receipts and final fleet ({len(logged_ids)} in launch messages, "
@@ -194,8 +208,13 @@ def sharded_run_md(rid, run_dir, bench, remote):
     incomplete = len(receipts - completions.keys())
     if incomplete:
         o.append(f"no completion timestamp for {plural(incomplete, 'receipt-backed job')}")
-    submitted = sum(_ts(s.get("client_submitted_at")) is not None for s in fleet)
-    o.append(f"{submitted} of {len(fleet)} final-fleet entries carry `client_submitted_at`; "
+    submitted = sum(_ts(s.get("client_submitted_at")) is not None for s in blocks)
+    nulls = len(remote.get("fleet", [])) - len(blocks)
+    stamps = (f"{submitted} of {len(remote.get('fleet', []))} final-fleet entries "
+              "carry `client_submitted_at`")
+    if nulls:
+        stamps += f", {nulls} of them null (shards this round never launched)"
+    o.append(stamps + "; "
              "final-round stamps alone cannot date the whole run's first submission")
     # -- the stale tail flags the final report can carry after a resume -------
     if remote.get("resumable") or remote.get("unlaunched_shards"):
