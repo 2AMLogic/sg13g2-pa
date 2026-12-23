@@ -25,10 +25,11 @@ def remote_md(remote):
     LAST round's launched set, not the whole run's (issue #194) -- the whole-run
     picture is `sharded_run_md`'s to state, next to this line.
 
-    A shard this round never launched has no fleet block and klt writes ``null``
-    in its place: a capacity refusal leaves the shard submitted, not launched.
-    It is counted and skipped -- there is no worker environment to summarize --
-    so the record states the round's loss instead of crashing on it.
+    klt writes ``null`` in place of a shard with no fleet block. That covers a
+    shard never launched and also one that did launch (still running under
+    ``--collect-partial``, or lost afterwards), so a ``null`` alone says nothing
+    about launch history: it is counted and skipped, and only klt's own
+    ``unlaunched_shards`` count is reported as never launched.
     """
     if not isinstance(remote, dict):
         return remote
@@ -36,7 +37,7 @@ def remote_md(remote):
     if not isinstance(fleet, list) or not fleet:
         return remote
     launched = [s for s in fleet if isinstance(s, dict)]
-    never = len(fleet) - len(launched)
+    missing = len(fleet) - len(launched)
     def uniq(key):
         vals = sorted({str(s.get(key)) for s in launched if s.get(key) is not None})
         return ", ".join(vals) if vals else "n/a"
@@ -58,9 +59,13 @@ def remote_md(remote):
     if starts and ends:
         wall = f"{(max(ends) - min(starts)).total_seconds():.0f} s"
     head = f"{len(launched)} fleet shards in this report's final round (round-local)"
+    if missing:
+        head = (f"{len(launched)} of {len(fleet)} fleet shards in this report's "
+                "final round (round-local) carry a fleet block")
+    never = remote.get("unlaunched_shards")
     if never:
-        head += (f"; {plural(never, 'shard')} never launched in this round "
-                 "(no fleet block)")
+        head += (f"; klt reports {plural(never, 'shard')} never launched in this "
+                 "round (`unlaunched_shards`)")
     return (f"{head}; "
             f"provider {uniq('provider')}; "
             f"region {uniq('region')}; instance_type {uniq('instance_type')}; "
@@ -184,8 +189,8 @@ def sharded_run_md(rid, run_dir, bench, remote):
             if end:
                 completions[job] = max(end, completions.get(job, end))
 
-    # Null entries are the shards this round never launched (see remote_md): they
-    # are named in the stamp count and carry no job to evidence a launch.
+    # Null entries are shards with no fleet block (see remote_md): they are named
+    # in the stamp count and add no job ID here, launched or not.
     blocks = [s for s in remote.get("fleet", []) if isinstance(s, dict)]
     fleet_ids = {s["job_id"] for s in blocks if s.get("job_id")}
     distinct = logged_ids | receipts | fleet_ids
@@ -213,7 +218,7 @@ def sharded_run_md(rid, run_dir, bench, remote):
     stamps = (f"{submitted} of {len(remote.get('fleet', []))} final-fleet entries "
               "carry `client_submitted_at`")
     if nulls:
-        stamps += f", {nulls} of them null (shards this round never launched)"
+        stamps += f", {nulls} of them null (no fleet block)"
     o.append(stamps + "; "
              "final-round stamps alone cannot date the whole run's first submission")
     # -- the stale tail flags the final report can carry after a resume -------

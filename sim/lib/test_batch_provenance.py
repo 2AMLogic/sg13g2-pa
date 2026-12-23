@@ -54,13 +54,13 @@ def test_the_round_local_wall_clock_uses_launch_stamps_when_submit_stamps_are_ab
 
 # --- shards a capacity refusal leaves submitted but not launched -------------
 #
-# klt writes null in a never-launched shard's place in `remote.fleet`. A matched
+# klt writes null in `remote.fleet` for a shard with no fleet block. A matched
 # run on the DR 0008 DUT (2026-12-23) lost 257 of its 261 shards to
 # `batch_no_capacity`, and the record renderer crashed on the first null instead
 # of writing the record.
 
 
-def test_a_shard_never_launched_is_counted_not_dereferenced():
+def test_a_shard_with_no_fleet_block_is_counted_not_dereferenced():
     shard = {"provider": "aws-batch-fleet", "job_id": "klt-sim-0000",
              "region": "us-east-1", "instance_type": "c7i.4xlarge",
              "lifecycle": "spot", "runner_klt_version": "0.10.0",
@@ -72,8 +72,9 @@ def test_a_shard_never_launched_is_counted_not_dereferenced():
                   client_status_terminal_at="2026-12-23T22:33:08Z"),
              None, None]
     out = remote_md({"fleet": fleet, "unlaunched_shards": 3, "resumable": True})
-    assert "2 fleet shards in this report's final round (round-local)" in out
-    assert "3 shards never launched in this round (no fleet block)" in out
+    assert ("2 of 5 fleet shards in this report's final round (round-local) "
+            "carry a fleet block") in out
+    assert "klt reports 3 shards never launched in this round" in out
     assert "elapsed 42-46 s" in out                 # only the launched blocks
     assert "1290 s" in out                          # 22:11:38 -> 22:33:08
     assert "klt-sim-0000" in out and "klt-sim-0001" in out
@@ -83,8 +84,8 @@ def test_a_shard_never_launched_is_counted_not_dereferenced():
 def test_a_round_that_launched_nothing_still_summarizes():
     out = remote_md({"fleet": [None, None, None], "unlaunched_shards": 3,
                      "resumable": True})
-    assert "0 fleet shards in this report's final round (round-local)" in out
-    assert "3 shards never launched in this round (no fleet block)" in out
+    assert "0 of 3 fleet shards in this report's final round (round-local)" in out
+    assert "klt reports 3 shards never launched in this round" in out
     assert "provider n/a" in out and "elapsed n/a" in out
 
 
@@ -153,7 +154,7 @@ def test_a_resumed_sharded_run_reports_whole_run_provenance(tmp_path):
 
 def test_whole_run_provenance_names_the_null_fleet_entries(tmp_path):
     """The submitted-stamp count keeps the fleet's size: a null entry is a shard
-    this round never launched, said so, not a crash."""
+    with no fleet block, said so, not a crash."""
     run = _run_dir(tmp_path, declared=4)
     _write_round_stderr(run / "psat_sweep_match.stderr",
                         ["klt-sim-0000", "klt-sim-0001"], launched=["klt-sim-0000"])
@@ -162,8 +163,23 @@ def test_whole_run_provenance_names_the_null_fleet_entries(tmp_path):
     out = sharded_run_md("rid", run, "psat_sweep_match",
                          {"fleet": fleet, "unlaunched_shards": 3, "resumable": True})
     assert ("1 of 4 final-fleet entries carry `client_submitted_at`, "
-            "3 of them null (shards this round never launched)") in out
+            "3 of them null (no fleet block)") in out
     assert "1 distinct launched job ID" in out
+
+
+def test_a_null_slot_of_a_launched_shard_is_not_called_never_launched(tmp_path):
+    """A shard still running under `--collect-partial` (or lost after launch) is
+    null in `fleet` too, and klt does not count it in `unlaunched_shards`."""
+    run = _run_dir(tmp_path, declared=2)
+    ids = ["klt-sim-0000", "klt-sim-0001"]
+    _write_round_stderr(run / "psat_sweep_match.stderr", ids, launched=ids)
+    remote = {"fleet": [{"job_id": "klt-sim-0000"}, None], "resumable": True}
+    fleet_line = remote_md(remote)
+    whole_run = sharded_run_md("rid", run, "psat_sweep_match", remote)
+    assert "1 of 2 fleet shards" in fleet_line
+    assert "2 distinct launched job IDs" in whole_run
+    assert "1 of them null (no fleet block)" in whole_run
+    assert "never launched" not in fleet_line + whole_run
 
 
 def test_missing_provenance_evidence_is_named_not_papered_over(tmp_path):

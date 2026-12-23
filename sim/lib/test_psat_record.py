@@ -623,7 +623,7 @@ def test_partial_run_evidence_preserves_cell_verdicts(
 
 
 def test_a_round_that_lost_shards_to_a_capacity_refusal_still_renders(tmp_path):
-    """klt pads a never-launched shard's place in `remote.fleet` with null. A
+    """klt pads a shard with no fleet block in `remote.fleet` with null. A
     shared-fleet `batch_no_capacity` refusal produces exactly that report (a
     matched run on the DR 0008 DUT, 2026-12-23, lost 257 of 261 shards), and the
     record must still be written -- it is the evidence a resume continues from."""
@@ -638,10 +638,10 @@ def test_a_round_that_lost_shards_to_a_capacity_refusal_still_renders(tmp_path):
     cells = [dict(ALL_MET), dict(ALL_MET, proc="hbt_wcs")]   # two cells: the matrix path
     md, _doc = _findings_render(tmp_path, cells, remote=remote, report_dir=run)
     conditions = md.split("## Conditions\n", 1)[1].split("\n## ", 1)[0]
-    assert "1 fleet shards in this report's final round (round-local)" in conditions
-    assert "3 shards never launched in this round (no fleet block)" in conditions
+    assert "1 of 4 fleet shards in this report's final round (round-local)" in conditions
+    assert "klt reports 3 shards never launched in this round" in conditions
     assert ("1 of 4 final-fleet entries carry `client_submitted_at`, "
-            "3 of them null (shards this round never launched)") in conditions
+            "3 of them null (no fleet block)") in conditions
     assert "`resumable`" in conditions           # the round-local caveat still reads
 
 
