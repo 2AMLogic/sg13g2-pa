@@ -51,10 +51,10 @@ path, the host's capacity wait, the request skeleton and the write/``--check`` d
 -- live once in ``sim/lib/bench_gen.py``, shared with
 ``sim/device-npn13g2/gen_bench.py``.
 
-Nothing here is a result; the decks are simulated benches. The output network
-of the DUT is ideal passives (see `design/README.md`), and every bench says so.
+Nothing here is a result; the decks are simulated benches. Of the DUT's output
+network only ``Lchoke`` is an ideal passive; ``Cblock``, ``Cin`` and ``Rb`` are
+PDK devices (decision record 0008), and every bench says so.
 """
-import cmath
 import hashlib
 import json
 import collections
@@ -275,10 +275,17 @@ def batch_hosts(unit_count, per_unit_timeout_s):
     Deriving it here rather than writing a number keeps `remote.hosts` tracking the grid
     length: adding drive points cannot quietly push a shard past the ceiling, where every
     unit of an over-running job is reported ``batch_job_timeout``.
+
+    A job's unit capacity is that bound solved for ``units``,
+    ``floor((ceiling - overhead) / timeout)``. A nonpositive timeout has no such
+    capacity, so it is refused rather than divided by.
     """
-    per_job = 0
-    while ((per_job + 1) * per_unit_timeout_s + BATCH_JOB_OVERHEAD_S) <= BATCH_MAX_JOB_S:
-        per_job += 1
+    if per_unit_timeout_s <= 0:
+        raise ValueError(
+            f"per_unit_timeout_s must be positive, got {per_unit_timeout_s:g}s: a zero or "
+            f"negative timeout gives a job no finite unit capacity against the fleet's "
+            f"{BATCH_MAX_JOB_S:g}s whole-job ceiling")
+    per_job = math.floor((BATCH_MAX_JOB_S - BATCH_JOB_OVERHEAD_S) / per_unit_timeout_s)
     if per_job < 1:
         raise ValueError(
             f"a single unit's bound ({per_unit_timeout_s:g}s + "
@@ -298,17 +305,19 @@ def pvt_cell_count():
     return len(PVT_PROCESS_SECTIONS) * len(PVT_TEMP_C) * len(PVT_VCC_V)
 
 
-def pvt_psat_supply_axis(variant="match"):
-    """The matched psat bench's `corners.supply_v`: the drive grid CROSSED with
+def drive_supply_axis(grid):
+    """A drive-sweep bench's `corners.supply_v`: the drive grid CROSSED with
     the supply points, as parallel per-index lists (klt sweeps multiple supply
     keys together by index, never as a cross product of their own).
 
     Supply-major, so the crossed expansion (process x supply x temperature)
     runs each cell's drive sweep as one contiguous run of units; `vcc` repeats
     the supply point across its whole sweep and `vamp` repeats the grid once
-    per supply point.
+    per supply point. The matched psat sweep and the P1dB reference probe
+    share this one crossing -- each passes its own grid, so each keeps its own
+    drive levels, rounding and ordering. The bare psat bench never comes here:
+    it stays nominal-only by design (see `psat_request`).
     """
-    grid = drive_grid_match_dbm() if variant == "match" else drive_grid_dbm()
     vamps, vccs = [], []
     for vcc in PVT_VCC_V:
         for p in grid:
@@ -317,17 +326,12 @@ def pvt_psat_supply_axis(variant="match"):
     return {"vamp": vamps, "vcc": vccs}
 
 
-def pvt_psat_units(variant="match"):
-    """Every (cell, drive) unit of the psat matrix request, as explicit
+def _crossed_units(axis):
+    """Every (cell, drive) unit of a crossed-axis request, as explicit
     `{process, temperature_c, supply_v}` records in klt's own odometer order
     (process, supply, temperature) -- the expansion `klt sim` performs on the
-    crossed axes above, enumerated here so the corner-id screen below sees
-    exactly the units a submit would dispatch."""
-    axis = pvt_psat_supply_axis(variant)
-    return _crossed_units(axis)
-
-
-def _crossed_units(axis):
+    axis, enumerated so the corner-id screen sees exactly the units a submit
+    would dispatch."""
     units = []
     for proc in PVT_PROCESS_SECTIONS:
         for vamp, vcc in zip(axis["vamp"], axis["vcc"]):
@@ -337,23 +341,19 @@ def _crossed_units(axis):
     return units
 
 
-def p1dbref_probe_axis():
-    """The probe request's `corners.supply_v`: the sparse low-drive grid crossed
-    with the supply points, supply-major exactly like `pvt_psat_supply_axis`
-    (vamp/vcc sweep together by index, one contiguous run of probe points per
-    cell)."""
-    vamps, vccs = [], []
-    for vcc in PVT_VCC_V:
-        for p in P1DBREF_PROBE_GRID_DBM:
-            vamps.append(round(amp_v(p), 9))
-            vccs.append(vcc)
-    return {"vamp": vamps, "vcc": vccs}
-
-
-def p1dbref_probe_units():
-    """Every (cell, probe drive) unit of the reference-probe request, for the
-    same pre-submit corner-id screen the matrix units get."""
-    return _crossed_units(p1dbref_probe_axis())
+def _psat_match_request(grid):
+    """Build the matched transient request for every PVT cell at each drive level."""
+    axis = drive_supply_axis(grid)
+    n_units = assert_pvt_corner_ids_distinct(_crossed_units(axis))
+    req = _matrix_request(
+        f"{PSAT_MATCH_NAME}.spice",
+        {"kind": "tran", "args": f"{TRAN_STEP_S * 1e12:.6g}p {TRAN_STOP_S * 1e9:.6g}n"},
+        {"timeout_s": PSAT_MATCH_TIMEOUT_S, "keep_artifacts": True, "waveforms": True,
+         "capture_only": True, "save_mode": "netlist"},
+        corners_extra={"supply_v": axis},
+    )
+    req["remote"] = {"hosts": batch_hosts(n_units, PSAT_MATCH_TIMEOUT_S)}
+    return req
 
 
 def p1dbref_probe_request():
@@ -364,17 +364,7 @@ def p1dbref_probe_request():
     (it is the same per-unit transient); it is NOT a declared-matrix bench, so
     it gets no `klt corner-matrix` gate -- its coverage is the probe grid, and
     its record states both."""
-    units = p1dbref_probe_units()
-    n_units = assert_pvt_corner_ids_distinct(units)
-    req = _matrix_request(
-        "psat_sweep_match.spice",
-        {"kind": "tran", "args": f"{TRAN_STEP_S * 1e12:.6g}p {TRAN_STOP_S * 1e9:.6g}n"},
-        {"timeout_s": PSAT_MATCH_TIMEOUT_S, "keep_artifacts": True, "waveforms": True,
-         "capture_only": True, "save_mode": "netlist"},
-        corners_extra={"supply_v": p1dbref_probe_axis()},
-    )
-    req["remote"] = {"hosts": batch_hosts(n_units, PSAT_MATCH_TIMEOUT_S)}
-    return req
+    return _psat_match_request(P1DBREF_PROBE_GRID_DBM)
 
 
 def klt_corner_id(process, supply_v, temperature_c):
@@ -431,8 +421,8 @@ def pvt_matrix():
     return {
         "description": (
             "sg13g2-pa PVT corner box (spec/target-spec.md), declared once by "
-            "sim/lib/gen_dut_benches.py: 3 cornerHBT.lib sections x -40/27/125 C "
-            "x supply nominal +/-10 % (nominal 0.8 V, DR 0003 PROPOSED -- Supply "
+            "sim/lib/gen_dut_benches.py across cornerHBT.lib process sections, "
+            "ambient temperatures and supply points (DR 0003 PROPOSED -- Supply "
             "row DRAFT, so results are provisional). Checked against the "
             "ac-gain / ac-stability requests and reports with "
             "`klt corner-matrix check`."),
@@ -448,10 +438,10 @@ def psat_match_pvt_matrix():
     matched psat request and report against. The cells are exactly
     `pvt_matrix()`'s; only the drive axis is added."""
     m = pvt_matrix()
-    m["supply_v"] = pvt_psat_supply_axis("match")
+    m["supply_v"] = drive_supply_axis(drive_grid_match_dbm())
     m["description"] = (
         "sg13g2-pa PVT corner box drive-crossed for sim/psat-sweep's matched "
-        "bench: the 27 cells of sim/pvt-matrix.json x the matched drive grid "
+        "bench: the cells of sim/pvt-matrix.json x the matched drive grid "
         "(one full sweep per cell; vamp/vcc pairs sweep together by index). "
         "Declared once by sim/lib/gen_dut_benches.py; Supply row DRAFT, so "
         "results are provisional. Checked with `klt corner-matrix check`.")
@@ -466,10 +456,44 @@ def netlist_sha256():
     return hashlib.sha256(NETLIST.read_bytes()).hexdigest()
 
 
-# One output-array device: an npn13G2 instance on the shared COLL/VB nodes. The bias
-# reference (XQref, on VREF) is deliberately not matched.
-_ARRAY_DEVICE_RE = re.compile(r"^X\S+\s+COLL\s+VB\s+GND\s+GND\s+npn13G2\s+Nx=(\d+)\s*$",
-                              re.IGNORECASE | re.MULTILINE)
+# One output-array device: an npn13G2 instance on the shared COLL/VB nodes, its size stated
+# as `Nx=<positive integer>` and nothing after it. The bias reference (XQref, on VREF) is
+# deliberately not matched.
+_ARRAY_DEVICE_RE = re.compile(r"^(X\S+)\s+COLL\s+VB\s+GND\s+GND\s+npn13G2\s+Nx=([1-9]\d*)\s*$",
+                              re.IGNORECASE)
+# Any card that calls the model on those two nodes, however the rest of it is spelled. A
+# card this matches and the pattern above does not is an array device that cannot be read.
+_ARRAY_CALL_RE = re.compile(r"^\s*X\S+\s+COLL\s+VB\s.*\bnpn13G2\b", re.IGNORECASE)
+
+
+def output_array_devices(text=None):
+    """Return the lowercase instance names in netlist order and their common Nx.
+
+    Every npn13G2 call on the shared COLL/VB nodes has to read as one array device. A card
+    that does not (`Nx=1.0`, no Nx, a second parameter, other emitter or substrate nodes)
+    raises ValueError by name: left out, it would shrink the device count the reducers
+    divide by and the total Nx the load line is sized for, and raise nothing.
+    """
+    devices, unread = [], []
+    for line in (netlist_text() if text is None else text).splitlines():
+        card = _ARRAY_DEVICE_RE.match(line)
+        if card:
+            devices.append(card.groups())
+        elif _ARRAY_CALL_RE.match(line):
+            unread.append(line.strip())
+    if unread:
+        raise ValueError(
+            f"cannot read the size of {len(unread)} output-array card(s) in {NETLIST}: "
+            + "; ".join(repr(card) for card in unread)
+            + ". Expected 'X<name> COLL VB GND GND npn13G2 Nx=<positive integer>'")
+    if not devices:
+        raise ValueError("no npn13G2 instance on the shared COLL/VB nodes "
+                         f"(expected the output array in {NETLIST})")
+    nxs = {int(nx) for _, nx in devices}
+    if len(nxs) != 1:
+        raise ValueError(f"output array mixes Nx values {sorted(nxs)} in {NETLIST}; "
+                         "per-device stress is not well defined")
+    return [name.lower() for name, _ in devices], nxs.pop()
 
 
 def output_array(text=None):
@@ -480,21 +504,35 @@ def output_array(text=None):
     ValueError when the netlist has no such array or mixes Nx values, so the record
     fails loudly instead of being graded against a stale divisor.
     """
-    nxs = [int(m) for m in _ARRAY_DEVICE_RE.findall(netlist_text() if text is None else text)]
-    if not nxs:
-        raise ValueError("no npn13G2 instance on the shared COLL/VB nodes "
-                         f"(expected the output array in {NETLIST})")
-    if len(set(nxs)) != 1:
-        raise ValueError(f"output array mixes Nx values {sorted(set(nxs))} in {NETLIST}; "
-                         "per-device stress is not well defined")
-    return len(nxs), nxs[0]
+    devices, nx = output_array_devices(text)
+    return len(devices), nx
 
 
-# The DUT's on-chip DC block, between RFOUT and the collector. The matched network
-# absorbs its reactance, so its value is read from the netlist for the same reason the
-# array size is: a hand-copied 100p would silently stop cancelling if the DUT changed,
-# leaving the collector reactively mismatched with no error raised.
-_CBLOCK_RE = re.compile(r"^Cblock\s+RFOUT\s+COLL\s+(\S+)", re.IGNORECASE | re.MULTILINE)
+def tj_rise_v(text=None):
+    """The trace carrying the representative device's temperature rise over ambient:
+    ``v(xdut.<first output-array device>.t)``.
+
+    The device is the FIRST one `output_array_devices()` returns, in netlist order:
+    every array device shares COLL/VB and the card, so one self-heating node stands
+    for all of them (the decks say so). Derived, never typed: both decks build their
+    `.save` line from this (through `psat_bench`) and `psat_record.stress()` reads
+    the same key, so a renamed first device moves the two together (issue #305)
+    instead of leaving the decks asking for a device the inlined DUT does not have.
+    """
+    first = output_array_devices(text)[0][0]
+    return f"v(xdut.{first}.t)"
+
+
+# The DUT's on-chip DC block, between the collector (top plate) and RFOUT (bottom plate),
+# a PDK cap_cmim card (decision record 0008). The matched network absorbs its reactance, so
+# its nominal value is derived from the card for the same reason the array size is: a
+# hand-copied 100p would silently stop cancelling if the DUT changed, leaving the collector
+# reactively mismatched with no error raised.
+_CBLOCK_RE = re.compile(r"^XCblock\s+COLL\s+RFOUT\s+cap_cmim\s+(.*)$", re.IGNORECASE | re.MULTILINE)
+# capacitors_mod.lib `cmim_core` at the typical section (cap_carea = 1.5e-15 F/um2, CJSW =
+# 40 aF/um): C = m x (CJ x w x l + CJSW x 2(w + l)). The corner sections move CJ, so the
+# figure is the design value, not a corner or bias-point capacitance.
+_CMIM_CJ_F_PER_M2, _CMIM_CJSW_F_PER_M = 1.5e-3, 40e-12
 
 _SI_SUFFIX = {"f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "m": 1e-3,
               "k": 1e3, "meg": 1e6, "g": 1e9, "t": 1e12}
@@ -518,13 +556,27 @@ def _spice_value(text):
 
 
 def cblock_farads(text=None):
-    """The DUT's ``Cblock`` (RFOUT-COLL) in farads, read from the netlist."""
+    """The DUT's ``Cblock`` (top plate COLL, bottom plate RFOUT) in farads: the nominal
+    capacitance of its ``cap_cmim`` card's geometry, from the PDK compact model's typical
+    parameters."""
+    # Archived benches before DR 0008 inlined a primitive capacitor.
+    if text is not None:
+        ideal = re.findall(r"^Cblock[ \t]+RFOUT[ \t]+COLL[ \t]+(\S+)[ \t]+m=1[ \t]*$",
+                           text, re.I | re.M)
+        if len(ideal) == 1 and not _CBLOCK_RE.search(text):
+            return _spice_value(ideal[0])
     hits = _CBLOCK_RE.findall(netlist_text() if text is None else text)
     if len(hits) != 1:
-        raise ValueError(f"expected exactly one `Cblock RFOUT COLL <value>` line in "
+        raise ValueError(f"expected exactly one `XCblock COLL RFOUT cap_cmim w= l= m=` line in "
                          f"{NETLIST}, found {len(hits)}; the matched output network "
                          "absorbs that element and cannot be derived without it")
-    return _spice_value(hits[0])
+    params = dict(t.lower().split("=", 1) for t in hits[0].split() if "=" in t)
+    try:
+        w, l, m = (_spice_value(params[k]) for k in ("w", "l", "m"))
+    except KeyError as exc:
+        raise ValueError(f"the Cblock cap_cmim card states no {exc.args[0]}= in {NETLIST}; "
+                         "its nominal capacitance is derived from w, l and m") from exc
+    return m * (_CMIM_CJ_F_PER_M2 * w * l + _CMIM_CJSW_F_PER_M * 2 * (w + l))
 
 
 # The DUT's bias-feed damping resistor, across Lchoke (VCC-COLL). Issue #172 added it
@@ -718,19 +770,33 @@ def match_impedances(net=None, freqs=None):
     return out
 
 
-def _header(title, lines):
-    out = [f"* {title}", "* GENERATED by sim/lib/gen_dut_benches.py -- do not edit; rerun it.",
+def dut_header(title, lines, generator="sim/lib/gen_dut_benches.py"):
+    """The comment header every DUT deck opens with.
+
+    `generator` names the file that writes the deck being built, so whoever
+    edits the DUT is sent to the script that really regenerates it; the
+    default is this module, and `sim/mc-pilot/gen_mc_pilot.py` passes its own
+    path for the one deck it writes out of these helpers.
+    """
+    out = [f"* {title}", f"* GENERATED by {generator} -- do not edit; rerun it.",
            f"* DUT: design/netlist/sg13g2-pa.spice, sha256 {netlist_sha256()}, inlined verbatim below."]
     out += [f"* {line}".rstrip() for line in lines]
     return "\n".join(out) + "\n"
 
 
-def _dut_block():
+def dut_block():
     return "\n* ---- DUT (verbatim copy of design/netlist/sg13g2-pa.spice) ----\n" \
         + netlist_text().rstrip("\n") + "\n* ---- end DUT ----\n\n"
 
 
 PSAT_VARIANTS = ("bare", "match")
+PSAT_MATCH_NAME = "psat_sweep_match"
+
+
+def psat_bench_name(variant):
+    if variant not in PSAT_VARIANTS:
+        raise ValueError(f"unknown psat variant {variant!r} (want one of {PSAT_VARIANTS})")
+    return PSAT_MATCH_NAME if variant == "match" else "psat_sweep"
 
 
 def _eng(x):
@@ -744,7 +810,7 @@ def _eng(x):
     return f"{x:.12e}"
 
 
-def psat_bench(variant="bare"):
+def psat_bench(variant="bare", text=None):
     """Every fact the deck and the record must agree on, for one psat variant.
 
     ``psat_record.py`` reads the bench name, the load and harmonic-termination prose
@@ -752,13 +818,15 @@ def psat_bench(variant="bare"):
     in both variants. The matched bench also needs `i(vbsense)` at the input
     of the L-section. Adding the current through the on-chip Rsho to either
     variant's boundary current gives the current through Cblock.
+    ``tj_rise_v`` is the same trace for both variants (one DUT, one representative
+    device): the one each `.save` line names and `stress()` looks up, derived by
+    `tj_rise_v()` from the netlist rather than typed here or in the reducer.
     """
-    if variant not in PSAT_VARIANTS:
-        raise ValueError(f"unknown psat variant {variant!r} (want one of {PSAT_VARIANTS})")
+    name = psat_bench_name(variant)
     if variant == "bare":
         return {
             "variant": "bare",
-            "name": "psat_sweep",
+            "name": name,
             "suffix": "",
             # The bare external load is directly at the chip boundary.
             "p_out_v": "v(out)", "p_out_i": "i(vlsense)",
@@ -767,6 +835,7 @@ def psat_bench(variant="bare"):
             "rdchoke_ohm": rdchoke_ohms(),
             "rsho_ohm": rsho_ohms(),
             "ic_formula_md": "(i(Lchoke) + (v(VCC)-v(COLL))/Rdchoke - i(load) - v(RFOUT)/Rsho)",
+            "tj_rise_v": tj_rise_v(text),
             "network": None,
             "load_md": f"Load: {RL_OHM:g} ohm resistive.",
             "terminations_md": (
@@ -774,10 +843,10 @@ def psat_bench(variant="bare"):
                 "(the default, labelled; a flat resistor).** Results under other "
                 "terminations are not comparable."),
         }
-    net = match_network()
+    net = match_network(text=text)
     return {
         "variant": "match",
-        "name": "psat_sweep_match",
+        "name": name,
         "suffix": "-match",
         # P_out and the harmonics come from the 50 ohm resistor's OWN V and I (the spec's
         # "DFT of the load voltage/current"); `I_C` comes from the chip boundary.
@@ -787,6 +856,7 @@ def psat_bench(variant="bare"):
         "rdchoke_ohm": rdchoke_ohms(),
         "rsho_ohm": rsho_ohms(),
         "ic_formula_md": "(i(Lchoke) + (v(VCC)-v(COLL))/Rdchoke - i(RFOUT boundary) - v(RFOUT)/Rsho)",
+        "tj_rise_v": tj_rise_v(text),
         "network": net,
         "load_md": (
             f"Load: {RL_OHM:g} ohm resistive **through an ideal, lossless off-chip "
@@ -797,14 +867,15 @@ def psat_bench(variant="bare"):
         "terminations_md": (
             "**Harmonic terminations are NOT the labelled ideal-50-ohm default: the "
             "output network sets them.** The load actually presented to the collector is "
-            f"{_z_md(net, '2 f0')} at 2 f0 and {_z_md(net, '3 f0')} at 3 f0. Per "
+            f"{z_md(net, '2 f0')} at 2 f0 and {z_md(net, '3 f0')} at 3 f0. Per "
             "`spec/target-spec.md` (\"Harmonic terminations\"), a bench that changes "
             "them says so and its P_out or PAE **is not compared** with a run under "
             "other terminations."),
     }
 
 
-def _z_md(net, label):
+def z_md(net, label):
+    """Format the collector impedance for a labelled frequency in the match network."""
     for row in match_impedances(net):
         if row.label == label:
             return f"{row.z_coll.real:.2f} {row.z_coll.imag:+.2f}j ohm"
@@ -814,16 +885,16 @@ def _z_md(net, label):
 def psat_deck(variant="bare"):
     b = psat_bench(variant)
     if variant == "bare":
-        h = _header(
+        h = dut_header(
             "Psat / P1dB / PAE drive sweep, transient (simulated bench, not a result)",
             [
                 f"Source: EMF behind Rs = {RS_OHM:g} ohm; amplitude = v(amp), set per drive point by",
                 "  klt sim corners.supply_v (`alter vamp=`), f0 = 2.44175 GHz (band centre).",
                 f"Load: {RL_OHM:g} ohm resistive at f0 and, being a flat resistor, at 2 f0 and 3 f0",
                 "  (the DEFAULT harmonic terminations: ideal 50 ohm, labelled so).",
-                "Output network: IDEAL passives (Lchoke, Cblock, Cin in the DUT; the",
-                "  stabilisation resistors Rin/Rshm/Rsho/Rdchoke are ideal and lossy by design) --",
-                "  no inductor model.",
+                "Output network: Lchoke IDEAL (no inductor model); Cblock and Cin are PDK cap_cmim",
+                "  and Rb a PDK rppd (decision record 0008), nominal figures at the cell's corner;",
+                "  the stabilisation resistors Rin/Rshm/Rsho/Rdchoke are ideal, lossy by design.",
                 "P_DC = full supply Vcc power, bias reference included (Iref is an ideal source from Vcc).",
                 "Per-device I_C closes KCL at COLL and RFOUT as (i(Lchoke) + (v(VCC)-v(COLL))/Rdchoke -",
                 "  i(Vlsense) - v(RFOUT)/Rsho) / N_UNITS: Rdchoke (issue #172) is the fourth branch on",
@@ -842,13 +913,13 @@ Rl outl 0 {RL_OHM:g}
 * Saved set: port/supply waveforms for rf_extract, plus the collector/base nodes and the
 * self-heating temperature node of the first array device (the 14 devices share COLL/VB and
 * are identical, so one is representative; the record says so).
-.save v(out) v(in) v(vcc) v(amp) i(vlsense) i(vcc) i(bs) i(l.xdut.lchoke) v(xdut.coll) v(xdut.vb) v(xdut.xq1.t)
+.save v(out) v(in) v(vcc) v(amp) i(vlsense) i(vcc) i(bs) i(l.xdut.lchoke) v(xdut.coll) v(xdut.vb) {b['tj_rise_v']}
 """
-        return h + _dut_block() + body
+        return h + dut_block() + body
 
     net = b["network"]
     zrows = match_impedances(net)
-    h = _header(
+    h = dut_header(
         "Psat / P1dB / PAE drive sweep through an IDEAL OFF-CHIP OUTPUT MATCH "
         "(simulated bench, not a result)",
         [
@@ -859,8 +930,9 @@ Rl outl 0 {RL_OHM:g}
             f"  `alter vcc=` per unit, the deck's own Vcc line is the {VCC_NOM_V:g} V nominal.",
             "",
             "CHIP BOUNDARY IS RFOUT (node `out`; design/README.md). On the chip side:",
-            "  the DUT only (Lchoke, Cblock, Cin, plus the ideal stabilisation resistors",
-            "  Rin/Rshm/Rsho/Rdchoke). Off chip: Vbsense, Lmatch, Cmatch,",
+            "  the DUT only (Lchoke ideal; Cblock, Cin PDK cap_cmim; Rb PDK rppd, DR 0008;",
+            "  plus the ideal stabilisation resistors Rin/Rshm/Rsho/Rdchoke).",
+            "  Off chip: Vbsense, Lmatch, Cmatch,",
             f"  Vlsense and the {RL_OHM:g} ohm load below -- all IDEAL and LOSSLESS (no Q, no",
             "  self-resonance, no inductor model). This bench evidences the spec's FALLBACK",
             "  Output-port cell (`50 ohm, off-chip output match (stated boundary)`) and its",
@@ -947,9 +1019,32 @@ Rl outl 0 {RL_OHM:g}
 * rf_extract, and the collector/base nodes plus the self-heating temperature node of the
 * first array device (the {net['n_units']} devices share COLL/VB and are identical, so one is
 * representative; the record says so).
-.save v(out) v(outl) v(in) v(vcc) v(amp) i(vbsense) i(vlsense) i(vcc) i(bs) i(l.xdut.lchoke) v(xdut.coll) v(xdut.vb) v(xdut.xq1.t)
+.save v(out) v(outl) v(in) v(vcc) v(amp) i(vbsense) i(vlsense) i(vcc) i(bs) i(l.xdut.lchoke) v(xdut.coll) v(xdut.vb) {b['tj_rise_v']}
 """
-    return h + _dut_block() + body
+    return h + dut_block() + body
+
+
+# --- The AC decks' DC-solve convergence aid (issue #188) -------------------
+#
+# ngspice's default minimum junction conductance (gmin 1e-12) lets the DC
+# operating-point solve of the two AC decks hit a singular matrix inside the
+# VBIC card's internal nodes at 125 C ambient on three PVT cells (hbt_bcs /
+# 0.80 V and hbt_wcs / 0.72 V and 0.88 V). ngspice's own stepping recovered
+# every time -- the completed sweeps' vectors matched a clean solve to
+# < 5e-4 dB on every S-parameter -- but klt 0.9.0 cannot recognize that
+# recovery for a capture-only AC request: its only independent completion
+# signal for a corner without measurements is tran-specific
+# (`_waveform_reached_tran_window`), so each corner graded `error` and the
+# records withheld the three cells' figures as "did not simulate"
+# (2AMLogic/klayout-tools#7120; the diagnosis and the OP/S-parameter
+# equivalence evidence are issue #188's). Raising gmin two decades keeps the
+# Jacobian regular through the stepping, so the same solve converges with no
+# singular-matrix warning and the corner grades `pass` with no diagnostics,
+# at a bias and S-parameter response indistinguishable from the default
+# (operating-point currents within 6e-5 relative, S-parameters within
+# 5e-4 dB). 1e-11 leaves the worst cell (hbt_wcs / 0.72 V / 125 C) singular,
+# so 1e-10 is the smallest decade that clears all three.
+AC_GMIN = 1e-10
 
 
 def _ac_deck(title, extra_header):
@@ -969,7 +1064,7 @@ def _ac_deck(title, extra_header):
             "decks' S21, transducer gain and S22 reference would not be what the "
             "record labels them. Teach sparams.s_from_nodes per-port reference "
             "impedances before diverging the two constants.")
-    h = _header(title, extra_header + [
+    h = dut_header(title, extra_header + [
         f"Two independent DUT copies so one analysis gives all four S-parameters (reference {RS_OHM:g} ohm):",
         f"  X1: AC source at port 1 (RFIN), {RL_OHM:g} ohm load at RFOUT      -> S11 = 2 v(in1)/vs - 1, S21 = 2 v(out1)/vs",
         f"  X2: AC source at port 2 (RFOUT), {RS_OHM:g} ohm termination at RFIN -> S22 = 2 v(out2)/vs - 1, S12 = 2 v(in2)/vs",
@@ -977,8 +1072,11 @@ def _ac_deck(title, extra_header):
         f"  matrix: {len(PVT_PROCESS_SECTIONS)} HBT sections x {len(PVT_TEMP_C)} temperatures x "
         f"{len(PVT_VCC_V)} supplies = {pvt_cell_count()} cells, klt `alter vcc=`; the deck's",
         f"  own Vcc line is the {VCC_NOM_V:g} V nominal). The bias is the DUT's own mirror.",
-        "Output network: IDEAL passives (Lchoke, Cblock, Cin in the DUT; the",
-        "stabilisation resistors Rin/Rshm/Rsho/Rdchoke are ideal, lossy by design).",
+        "Output network: Lchoke IDEAL (no inductor model); Cblock and Cin are PDK cap_cmim and",
+        "  Rb a PDK rppd (decision record 0008), nominal figures at the cell's corner; the",
+        "  stabilisation resistors Rin/Rshm/Rsho/Rdchoke are ideal, lossy by design.",
+        f"DC solve: `.options gmin={AC_GMIN:g}` -- convergence aid (issue #188): keeps the 125 C",
+        "  stepping singular matrix away without moving the OP or the sweep.",
     ])
     body = f"""Vcc vcc 0 dc {VCC_NOM_V}
 Vs1 s1 0 dc 0 ac 1
@@ -989,9 +1087,10 @@ Vs2 s2 0 dc 0 ac 1
 Rs2 s2 out2 {RL_OHM:g}
 X2 in2 out2 vcc 0 sg13g2-pa
 Rt2 in2 0 {RS_OHM:g}
+.options gmin={AC_GMIN:g}
 .save v(in1) v(out1) v(s1) v(in2) v(out2) v(s2)
 """
-    return h + _dut_block() + body
+    return h + dut_block() + body
 
 
 def ac_gain_deck():
@@ -1008,7 +1107,8 @@ def _request(netlist, analysis, options, corners_extra=None, batch=False):
     """The nominal cell of this DUT's benches, in bench_gen's request skeleton."""
     return bench_gen.request(netlist, analysis, options,
                              process=[PROCESS_NOM], temperature_c=[TEMP_NOM_C],
-                             corners_extra=corners_extra, batch=batch)
+                             corners_extra=corners_extra, batch=batch, passives="corner",
+                             osdi=[bench_gen.OSDI_R3_CMC])
 
 
 def _matrix_request(netlist, analysis, options, corners_extra=None):
@@ -1021,7 +1121,8 @@ def _matrix_request(netlist, analysis, options, corners_extra=None):
     return bench_gen.request(netlist, analysis, options,
                              process=list(PVT_PROCESS_SECTIONS),
                              temperature_c=list(PVT_TEMP_C),
-                             corners_extra=corners_extra, batch=True)
+                             corners_extra=corners_extra, batch=True, passives="corner",
+                             osdi=[bench_gen.OSDI_R3_CMC])
 
 
 def psat_request(variant="bare"):
@@ -1034,11 +1135,11 @@ def psat_request(variant="bare"):
         # spend 27 x 72 more fleet units evidencing no judged row. Its
         # nominal-cell run remains the item-9 cold start and the termination
         # the matched record's figures are explicitly NOT compared against.
-        grid, timeout_s, hosts = drive_grid_dbm(), 1800, None
-        req = _request(
+        grid = drive_grid_dbm()
+        return _request(
             f"{b['name']}.spice",
             {"kind": "tran", "args": f"{TRAN_STEP_S * 1e12:.6g}p {TRAN_STOP_S * 1e9:.6g}n"},
-            {"timeout_s": timeout_s, "keep_artifacts": True, "waveforms": True,
+            {"timeout_s": 1800, "keep_artifacts": True, "waveforms": True,
              "capture_only": True, "save_mode": "netlist"},
             corners_extra={"supply_v": {
                 "vamp": [round(amp_v(p), 9) for p in grid],
@@ -1046,32 +1147,7 @@ def psat_request(variant="bare"):
             }},
             batch=True,
         )
-    else:
-        # The matched bench carries the whole PVT matrix: the drive axis crossed
-        # with the supply points (pvt_psat_supply_axis), 27 cells x 106 drive
-        # points = 2862 units. Screen the per-unit corner ids BEFORE anything
-        # is built or submitted: klt names a unit by its corner id and rounds
-        # supply values to three decimals, so close values collapse
-        # (klayout-tools#5870) -- here that would silently merge two (cell,
-        # drive) pairs into one unit and one artifact directory.
-        units = pvt_psat_units("match")
-        n_units = assert_pvt_corner_ids_distinct(units)
-        grid = drive_grid_match_dbm()
-        timeout_s = PSAT_MATCH_TIMEOUT_S
-        # Every shard stays inside the fleet's whole-job ceiling
-        # (units/shard x timeout + overhead <= 3600 s), so the 2862-unit grid
-        # is 261 jobs, not one job the ceiling would kill.
-        hosts = batch_hosts(n_units, timeout_s)
-        req = _matrix_request(
-            f"{b['name']}.spice",
-            {"kind": "tran", "args": f"{TRAN_STEP_S * 1e12:.6g}p {TRAN_STOP_S * 1e9:.6g}n"},
-            {"timeout_s": timeout_s, "keep_artifacts": True, "waveforms": True,
-             "capture_only": True, "save_mode": "netlist"},
-            corners_extra={"supply_v": pvt_psat_supply_axis("match")},
-        )
-    if hosts is not None:
-        req["remote"] = {"hosts": hosts}
-    return req
+    return _psat_match_request(drive_grid_match_dbm())
 
 
 # The six port vectors `sparams.s_from_nodes` reads. Declared once, as both
@@ -1084,8 +1160,13 @@ AC_PORT_VECTORS = ["v(s1)", "v(in1)", "v(out1)", "v(in2)", "v(out2)", "v(s2)"]
 AC_TIMEOUT_S = 300
 
 
-def _ac_options():
-    return {"timeout_s": AC_TIMEOUT_S, "keep_artifacts": True, "waveforms": True,
+def ac_options(timeout_s=AC_TIMEOUT_S):
+    """The AC benches' options; the pilot passes its own per-unit `timeout_s`.
+
+    `timeout_s` leads the dict: the committed requests are serialised in this
+    key order, and the pilot's override must not move it.
+    """
+    return {"timeout_s": timeout_s, "keep_artifacts": True, "waveforms": True,
             "capture_only": True, "complex_vectors": list(AC_PORT_VECTORS),
             "save_vectors": list(AC_PORT_VECTORS)}
 
@@ -1095,7 +1176,7 @@ def _ac_request(name, analysis):
     req = _matrix_request(
         name,
         analysis,
-        _ac_options(),
+        ac_options(),
         corners_extra={"supply_v": {"vcc": list(PVT_VCC_V)}},
     )
     # 27 units x 300 s exceeds the fleet's whole-job ceiling in one job, so
@@ -1104,11 +1185,14 @@ def _ac_request(name, analysis):
     return req
 
 
+def ac_gain_analysis():
+    """The AC-gain sweep, once: `sim/mc-pilot/gen_mc_pilot.py` runs the same
+    `ac_gain_deck()` and so must ask for the same sweep."""
+    return {"kind": "ac", "args": f"lin 11 {BAND_LO_HZ:g} {BAND_HI_HZ:g}"}
+
+
 def ac_gain_request():
-    return _ac_request(
-        "ac_gain.spice",
-        {"kind": "ac", "args": f"lin 11 {BAND_LO_HZ:g} {BAND_HI_HZ:g}"},
-    )
+    return _ac_request("ac_gain.spice", ac_gain_analysis())
 
 
 def ac_stability_request():

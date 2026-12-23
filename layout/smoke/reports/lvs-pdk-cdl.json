@@ -1,15 +1,21 @@
 {
-  "schema_version": 1,
+  "schema_version": 3,
   "engine": "klayout",
-  "layout": "sg13g2_inv_1.gds",
-  "reference": "sg13g2_inv_1.cdl",
+  "layout": {
+    "path": "layout/smoke/sg13g2_inv_1.gds",
+    "scope": "repo"
+  },
+  "reference": {
+    "path": "layout/smoke/sg13g2_inv_1.cdl",
+    "scope": "repo"
+  },
   "top": "sg13g2_inv_1",
   "reference_top": "SG13G2_INV_1",
   "parameter_tolerance": null,
   "options": {
     "combine_devices": false,
     "combine_devices_per_circuit": null,
-    "combine_devices_max_attempts": 5,
+    "combine_devices_max_attempts": 25,
     "flatten_layout": false,
     "flatten_reference": false,
     "netgen_setup": null,
@@ -17,6 +23,9 @@
     "compare_parameters": null,
     "power_connectivity": null,
     "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
     "supply_nets": [
       "GND",
       "VCC",
@@ -24,9 +33,12 @@
       "VGND",
       "VPWR",
       "VSS"
-    ]
+    ],
+    "finfet_bulk": null,
+    "normalize_stacks": false
   },
   "hints_applied": null,
+  "constant_nets_applied": null,
   "status": "mismatch",
   "power_connectivity": {
     "status": "unchecked",
@@ -36,6 +48,9 @@
     "instance_count": 0,
     "expected_nets": null,
     "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
     "findings": [],
     "finding_count": 0
   },
@@ -44,10 +59,129 @@
     "reason": null,
     "device_classes": [],
     "device_count": 0,
+    "inspected_count": 2,
     "findings": [],
     "finding_count": 0
   },
-  "device_parameter_coverage": [],
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
+  },
+  "device_parameter_coverage": [
+    {
+      "class": "nfet",
+      "device_kind": "mos",
+      "layout_devices": 1,
+      "reference_devices": 0,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "pfet",
+      "device_kind": "mos",
+      "layout_devices": 1,
+      "reference_devices": 0,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "SG13_LV_NMOS",
+      "device_kind": "mos",
+      "layout_devices": 0,
+      "reference_devices": 1,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "SG13_LV_PMOS",
+      "device_kind": "mos",
+      "layout_devices": 0,
+      "reference_devices": 1,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    }
+  ],
+  "mismatches_omitted": false,
   "mismatch_count": 16,
   "error_count": 16,
   "category_counts": {
@@ -77,6 +211,37 @@
       "matched": 8
     }
   },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [],
+    "layout_only_pins_count": 0,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [
+    {
+      "layer": 32,
+      "datatype": 0,
+      "shapes": 1
+    },
+    {
+      "layer": 60,
+      "datatype": 0,
+      "shapes": 1
+    },
+    {
+      "layer": 189,
+      "datatype": 4,
+      "shapes": 3
+    }
+  ],
+  "warnings": [],
+  "sg13g2_passive_pairing": {
+    "status": "insufficient_evidence",
+    "findings": []
+  },
   "device_classes": [
     "nfet",
     "pfet",
@@ -86,23 +251,33 @@
     "cap_cmomf",
     "resistor",
     "dantenna",
-    "dpantenna"
+    "dpantenna",
+    "inductor"
   ],
   "environment": {
     "engine": "klayout",
-    "engine_version": "0.30.12",
+    "engine_version": "0.30.14",
     "netgen_binary": null,
     "layout_sha256": "02c9a6c1e57a6fafee8179a1d8e2fb4d5713b7179fdc6688d4de8ff6b8fbf2d8",
     "reference_sha256": "25e3fee469f713b2f02f82f0babf4c213c599b4e37431fe5a64768a93b4de6fb",
+    "reference_netlist_closure": [
+      {
+        "path": "layout/smoke/sg13g2_inv_1.cdl",
+        "scope": "repo",
+        "sha256": "25e3fee469f713b2f02f82f0babf4c213c599b4e37431fe5a64768a93b4de6fb"
+      }
+    ],
     "extracted_netlist": null
   },
   "provenance": {
-    "klt_version": "0.7.0",
-    "klayout_version": "0.30.12",
+    "klt_version": "0.10.9",
+    "klt_git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+    "klt_reinstall_spec": "klayout-tools==0.10.9",
+    "klayout_version": "0.30.14",
     "pdk": null,
     "deck": {
       "name": "sg13g2",
-      "content_hash": "sha256:bf483105cb17948270f0cad45d9418787654bfc0a5ffd04a2e2413d8c7d3b6e7",
+      "content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
       "released": true
     },
     "input": {
@@ -187,7 +362,25 @@
       "side": "layout",
       "net": {
         "layout": "A",
-        "reference": null
+        "layout_id": 0,
+        "layout_structural_id": "$1.g,$2.g",
+        "layout_circuit": "sg13g2_inv_1",
+        "layout_anchor": {
+          "cell": "sg13g2_inv_1",
+          "layer": 5,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 0.145,
+            "bottom": 0.41,
+            "right": 0.965,
+            "top": 1.85
+          }
+        },
+        "reference": null,
+        "reference_id": null,
+        "reference_structural_id": null,
+        "reference_circuit": null,
+        "reference_anchor": null
       },
       "device": null,
       "property": null,
@@ -203,7 +396,25 @@
       "side": "layout",
       "net": {
         "layout": "VDD",
-        "reference": null
+        "layout_id": 1,
+        "layout_structural_id": "$2.b,$2.s",
+        "layout_circuit": "sg13g2_inv_1",
+        "layout_anchor": {
+          "cell": "sg13g2_inv_1",
+          "layer": 6,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 0.16,
+            "bottom": 3.7,
+            "right": 0.32,
+            "top": 3.86
+          }
+        },
+        "reference": null,
+        "reference_id": null,
+        "reference_structural_id": null,
+        "reference_circuit": null,
+        "reference_anchor": null
       },
       "device": null,
       "property": null,
@@ -219,7 +430,25 @@
       "side": "layout",
       "net": {
         "layout": "VSS",
-        "reference": null
+        "layout_id": 3,
+        "layout_structural_id": "$1.b,$1.s",
+        "layout_circuit": "sg13g2_inv_1",
+        "layout_anchor": {
+          "cell": "sg13g2_inv_1",
+          "layer": 6,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 0.16,
+            "bottom": -0.08,
+            "right": 0.32,
+            "top": 0.08
+          }
+        },
+        "reference": null,
+        "reference_id": null,
+        "reference_structural_id": null,
+        "reference_circuit": null,
+        "reference_anchor": null
       },
       "device": null,
       "property": null,
@@ -235,7 +464,25 @@
       "side": "layout",
       "net": {
         "layout": "Y",
-        "reference": null
+        "layout_id": 2,
+        "layout_structural_id": "$1.d,$2.d",
+        "layout_circuit": "sg13g2_inv_1",
+        "layout_anchor": {
+          "cell": "sg13g2_inv_1",
+          "layer": 6,
+          "datatype": 0,
+          "bbox_um": {
+            "left": 1.07,
+            "bottom": 0.67,
+            "right": 1.23,
+            "top": 0.83
+          }
+        },
+        "reference": null,
+        "reference_id": null,
+        "reference_structural_id": null,
+        "reference_circuit": null,
+        "reference_anchor": null
       },
       "device": null,
       "property": null,
@@ -251,7 +498,15 @@
       "side": "reference",
       "net": {
         "layout": null,
-        "reference": "A"
+        "layout_id": null,
+        "layout_structural_id": null,
+        "layout_circuit": null,
+        "layout_anchor": null,
+        "reference": "A",
+        "reference_id": 0,
+        "reference_structural_id": "X0.g,X1.g",
+        "reference_circuit": "SG13G2_INV_1",
+        "reference_anchor": null
       },
       "device": null,
       "property": null,
@@ -267,7 +522,15 @@
       "side": "reference",
       "net": {
         "layout": null,
-        "reference": "VDD"
+        "layout_id": null,
+        "layout_structural_id": null,
+        "layout_circuit": null,
+        "layout_anchor": null,
+        "reference": "VDD",
+        "reference_id": 1,
+        "reference_structural_id": "X0.b,X0.s",
+        "reference_circuit": "SG13G2_INV_1",
+        "reference_anchor": null
       },
       "device": null,
       "property": null,
@@ -283,7 +546,15 @@
       "side": "reference",
       "net": {
         "layout": null,
-        "reference": "VSS"
+        "layout_id": null,
+        "layout_structural_id": null,
+        "layout_circuit": null,
+        "layout_anchor": null,
+        "reference": "VSS",
+        "reference_id": 2,
+        "reference_structural_id": "X1.b,X1.s",
+        "reference_circuit": "SG13G2_INV_1",
+        "reference_anchor": null
       },
       "device": null,
       "property": null,
@@ -299,7 +570,15 @@
       "side": "reference",
       "net": {
         "layout": null,
-        "reference": "Y"
+        "layout_id": null,
+        "layout_structural_id": null,
+        "layout_circuit": null,
+        "layout_anchor": null,
+        "reference": "Y",
+        "reference_id": 3,
+        "reference_structural_id": "X0.d,X1.d",
+        "reference_circuit": "SG13G2_INV_1",
+        "reference_anchor": null
       },
       "device": null,
       "property": null,
@@ -311,10 +590,14 @@
     {
       "category": "topology",
       "severity": "error",
-      "description": "device class could not be mapped to a counterpart",
+      "description": "device class could not be mapped to a counterpart: 'nfet'",
       "side": "layout",
       "net": null,
-      "device": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "nfet"
+      },
       "property": null,
       "details": null,
       "circuit": null,
@@ -324,10 +607,14 @@
     {
       "category": "topology",
       "severity": "error",
-      "description": "device class could not be mapped to a counterpart",
+      "description": "device class could not be mapped to a counterpart: 'pfet'",
       "side": "layout",
       "net": null,
-      "device": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "pfet"
+      },
       "property": null,
       "details": null,
       "circuit": null,
@@ -337,10 +624,14 @@
     {
       "category": "topology",
       "severity": "error",
-      "description": "device class could not be mapped to a counterpart",
+      "description": "device class could not be mapped to a counterpart: 'SG13_LV_NMOS'",
       "side": "reference",
       "net": null,
-      "device": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "SG13_LV_NMOS"
+      },
       "property": null,
       "details": null,
       "circuit": null,
@@ -350,10 +641,14 @@
     {
       "category": "topology",
       "severity": "error",
-      "description": "device class could not be mapped to a counterpart",
+      "description": "device class could not be mapped to a counterpart: 'SG13_LV_PMOS'",
       "side": "reference",
       "net": null,
-      "device": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "SG13_LV_PMOS"
+      },
       "property": null,
       "details": null,
       "circuit": null,

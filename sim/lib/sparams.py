@@ -4,6 +4,8 @@ Pure layer (numpy only): ``s_from_nodes`` turns the two-DUT-copy node voltages o
 ``sim/lib/gen_dut_benches.py`` into S11/S21/S12/S22, valid only when the source
 and load resistances are equal (``gen_dut_benches._ac_deck`` refuses to build a
 deck otherwise);
+``band_extrema`` reduces one cell or Monte Carlo draw to its in-band figures,
+the minimum S21 and the worst S11 in dB, unrounded;
 ``stability`` returns Edwards-Sinsky mu, mu', Rollett k, |delta| and the
 negative-resistance check (max |S11|, max |S22|).
 """
@@ -31,6 +33,16 @@ def s_from_nodes(d):
 
 def db20(x):
     return 20 * np.log10(np.maximum(np.abs(x), 1e-300))
+
+
+def band_extrema(s):
+    """(min in-band S21 dB, worst in-band S11 dB) of one cell or draw.
+
+    UNROUNDED: the gain record grades each cell and picks the worst cell over
+    its matrix on these values, so display rounding is the caller's, applied
+    after both.
+    """
+    return float(np.min(db20(s["s21"]))), float(np.max(db20(s["s11"])))
 
 
 def stability(s):

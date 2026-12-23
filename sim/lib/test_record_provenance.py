@@ -32,6 +32,10 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 SIM = os.path.join(REPO, "sim")
 sys.path.insert(0, HERE)
 import provenance  # noqa: E402
+from script_loader import sim_modules  # noqa: E402
+
+# The one module the sim/ walk leaves out: provenance.py owns the bullet.
+OWNER = os.path.join("sim", "lib", "provenance.py")
 
 # The literal forms a provenance bullet has ever taken in this repo: the shared one
 # provenance.commit_line emits, and the retyped one issue #119 removed.
@@ -46,25 +50,14 @@ RENDERERS = (
     "sim/known-answer-thermal/thermal_record.py",
     "sim/smoke/summarize.py",
     "sim/device-npn13g2/summarize.py",
+    "sim/mc-pilot/mc_pilot_record.py",
 )
-
-
-def _sim_modules():
-    """Every module under sim/, except provenance.py itself and the tests."""
-    for root, _dirs, files in os.walk(SIM):
-        for fn in sorted(files):
-            if not fn.endswith(".py") or fn.startswith("test_"):
-                continue
-            rel = os.path.relpath(os.path.join(root, fn), REPO)
-            if rel == os.path.join("sim", "lib", "provenance.py"):
-                continue
-            yield rel
 
 
 def test_the_provenance_bullet_literal_lives_only_in_provenance_py():
     """A renderer must call commit_line, never retype what it returns."""
     offenders = []
-    for rel in _sim_modules():
+    for rel in sim_modules(exclude=(OWNER,)):
         with open(os.path.join(REPO, rel)) as fh:
             src = fh.read()
         for i, line in enumerate(src.splitlines(), 1):
@@ -76,28 +69,38 @@ def test_the_provenance_bullet_literal_lives_only_in_provenance_py():
         + "\n  ".join(offenders))
 
 
-def test_every_record_renderer_imports_the_shared_commit_bullet():
-    """The positive half: each renderer actually reaches for the helper."""
-    missing = [rel for rel in RENDERERS
-               if "commit_line" not in open(os.path.join(REPO, rel)).read()]
-    assert not missing, f"renderers not using provenance.commit_line: {missing}"
+def _calls_commit_line(tree):
+    """Recognize direct and module-qualified calls to provenance.commit_line."""
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "provenance":
+            names.update(alias.asname or alias.name for alias in node.names
+                         if alias.name == "commit_line")
+        elif isinstance(node, ast.Import):
+            names.update(f"{alias.asname or alias.name}.commit_line" for alias in node.names
+                         if alias.name == "provenance")
+    return any(ast.unparse(node.func) in names for node in ast.walk(tree)
+               if isinstance(node, ast.Call))
 
 
-def test_the_renderer_roster_names_every_module_that_imports_provenance():
-    """A new renderer cannot join sim/ without joining RENDERERS (issue #133).
+def test_renderer_roster_matches_callers_of_the_shared_commit_bullet():
+    """Every listed renderer emits the shared bullet, and every caller is listed."""
+    callers = set()
+    for rel in sim_modules(exclude=(OWNER,)):
+        tree = ast.parse(_read_source(os.path.join(REPO, rel)), filename=rel)
+        if _calls_commit_line(tree):
+            callers.add(rel)
+    assert callers == set(RENDERERS)
 
-    A source-substring check, like the rest of this file -- not an import graph.
-    """
-    unlisted = []
-    for rel in _sim_modules():
-        with open(os.path.join(REPO, rel)) as fh:
-            src = fh.read()
-        if ("import provenance" in src or "from provenance import" in src) \
-                and rel not in RENDERERS:
-            unlisted.append(rel)
-    assert not unlisted, (
-        "these modules use sim/lib/provenance.py but are missing from RENDERERS; "
-        f"add them so the positive half covers them: {unlisted}")
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("from provenance import commit_line as bullet\nbullet(sha, dirty)", True),
+    ("import provenance as p\np.commit_line(sha, dirty)", True),
+    ("import provenance as p\np.sha(path)", False),
+    ("from provenance import commit_line, sha\nsha(path)", False),
+])
+def test_commit_bullet_caller_detection(source, expected):
+    assert _calls_commit_line(ast.parse(source)) == expected
 
 
 def test_commit_line_marks_a_dirty_tree_and_only_a_dirty_tree():
@@ -140,6 +143,10 @@ NO_INVENTORY_BY_DECISION = (
     ("sim/psat-sweep/psat_record.py",
      "renders no sha256 inventory section; recording the decision, not an "
      "accidental exemption (issue #144)"),
+    ("sim/mc-pilot/mc_pilot_record.py",
+     "renders the PDK model files' sha256 (the pilot's evidence is which model "
+     "sections ran), not a sim/lib inventory; the graded figures come from the "
+     "klt report's own measurements and sidecars (issue #174)"),
     ("sim/psat-sweep/p1dbref_record.py",
      "renders no sha256 inventory section; a verification probe of the committed "
      "matrix record, not a bench inventory (issue #192)"),

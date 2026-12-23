@@ -34,10 +34,6 @@ case "${1:-}" in
   *) echo "run.sh: unknown argument '$1'" >&2; exit 2 ;;
 esac
 
-for tool in ngspice python3; do
-  command -v "${tool}" >/dev/null 2>&1 || { echo "run.sh: PREFLIGHT: ${tool} not on PATH." >&2; exit 3; }
-done
-
 # shellcheck source=../env.sh
 source "${SCRIPT_DIR}/../env.sh"
 sim_require_pdk run.sh
@@ -46,8 +42,6 @@ sim_resolve_klt
 # The committed decks must match the generator (fails loudly on a stale copy).
 python3 -I "${SCRIPT_DIR}/gen_bench.py" --check
 
-# shellcheck disable=SC2034  # read by sim_begin_record
-SIM_SCRIPT_NAME=run.sh
 # Earlier records/corners of this directory are evidence, not inputs: ignore them.
 sim_begin_record --suffix "${suffix}" --pathspec sim \
   --pathspec ':!sim/known-answer-thermal/records' --pathspec ':!sim/known-answer-thermal/corners'
@@ -69,7 +63,7 @@ check=0
 python3 -I "${SCRIPT_DIR}/thermal_record.py" "${RECORD_ID}" "${REPO_GIT_SHA}" "${DIRTY}" \
   "${KLT_VERSION}" "${PROV}" "${OUT}" "${mode}" > "${REC}" || check=$?
 echo "run.sh: record ${REC}"
-# --neg lands here with failed=1 and check=1: that is its passing condition,
-# and its exit code is 1 by contract (see header).
+# A behaving --neg control reaches here with failed=1 from klt and check=0
+# from the recorder. The runner exits 1 by contract (see header).
 (( check == 0 && failed == 0 )) || exit 1
 exit 0

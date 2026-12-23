@@ -6,8 +6,14 @@ A SiGe HBT power amplifier on
 [klayout-tools](https://github.com/2AMLogic/klayout-tools) and the
 open-source xschem + ngspice flow.
 
-**Status: spec ratified; a first topology benched at one cell.** What exists
-today, and what it does not yet establish:
+**The core spec is ratified. The first topology has provisional results across a
+27-cell process, voltage and temperature (PVT) matrix.**
+
+**No bench row below is a pass claim against the ratified spec.** Every
+matched-Psat cell is flagged `BREAKDOWN VIOLATION; OUTSIDE MODEL WINDOW`
+(peak `V_CE` 3.781–5.375 V against the ~1.4 V minimum BVCEO documented
+below), so those figures are outside the VBIC model card's validity window and
+are not quoted as passes.
 
 - **Spec.** The core rows of [`spec/target-spec.md`](spec/target-spec.md) are
   ratified by
@@ -21,18 +27,34 @@ today, and what it does not yet establish:
   [DR 0003](spec/decision-records/0003-first-topology-single-npn13g2.md) —
   **PROPOSED, not ratified.** A schematic and its derived netlist are
   committed.
-- **Layout.** **Placement only**: 14 `npn13G2` cells in a 2 × 7 grid, nothing
-  wired, no pads, and `XQref`, `Rb`, `Cin`, `Cblock` and `Lchoke` not drawn
-  ([`layout/README.md`](layout/README.md)). DRC is clean on that stream;
-  **LVS has not been run.**
-- **Simulation.** The three DUT benches ([`sim/README.md`](sim/README.md)) have
-  run at the **nominal cell only** (`hbt_typ`, 27 °C, Vcc 0.8 V) and **through
-  ideal passives** — there is **no PVT matrix**. One psat variant transforms
-  the load through an **ideal, lossless off-chip L-section**, which benches the
-  boundary convention of the spec's *Fallback* output-port cell; the *Target*
-  on-chip match stays **unevidenced** while DR 0001 D-1 is open. No
-  output-power, PAE or efficiency figure in this repo is an on-chip result, and
-  no bench run so far is a pass claim against the ratified spec.
+- **Layout.** Every unit cell of DR 0003's sizing, **routed**: 140 `npn13G2`
+  unit cells on the array (14 devices × `Nx=10`, one column each) and 10 on
+  the bias branch, collectors to `COLL`, bases to `VB`, emitters to `GND`,
+  with labelled pin shapes and no pads for `RFIN`, `RFOUT`, `VCC`, `GND`,
+  `COLL` and `VREF`. Also drawn on chip: `Rb` as a PDK `rppd`, one substrate
+  tap, and `Cin` and `Cblock` as 12-tile PDK MIM arrays whose cards state the
+  drawn plate order ([DR 0008](spec/decision-records/0008-schematic-pdk-passive-models.md)).
+  `Lchoke` and `Iref` are off-chip
+  ([DR 0007](spec/decision-records/0007-lchoke-iref-off-chip.md);
+  [`layout/README.md`](layout/README.md)). DRC is clean on that stream, its
+  connectivity check matches the netlist, and **LVS matches the schematic on
+  the PDK's own runset** (`klt lvs`, `klayout-runset` engine, `status: match`,
+  150 unit HBTs paired as `m=140` and `m=10`; one warning, `VB` a
+  layout-only pin). The DRAFT EM row is not met at the worst-cell current.
+  ([`manifests/README.md`](manifests/README.md), "T1 item 4").
+- **Simulation.** Both AC benches now report figures for all 27 PVT cells,
+  including the three 125 °C cells recovered with `gmin=1e-10`. Every cell
+  misses the input-match Fallback and the small-signal stability requirement.
+  See the [gain and input-match record](sim/ac-gain/records/20261124-112319-1e34f506.md)
+  and [stability record](sim/ac-stability/records/20261124-112453-1e34f506.md).
+  The matched Psat bench simulated all 27 cells and extracted figures for 25.
+  At two cold cells the drive steps were too coarse to extract the figures.
+  All three benches ran on a DUT with ideal passives, and the Supply row is
+  still DRAFT; since DR 0008 the netlist states `Rb`, `Cin` and `Cblock` as
+  PDK devices, and the records will say so when the benches re-run.
+  The matched bench uses an ideal, lossless off-chip L-section at the spec's
+  *Fallback* output boundary. The *Target* on-chip match awaits the passive
+  model decision in DR 0001 D-1. See [bench conditions and records](sim/README.md).
 
 Per-item state is the signoff record's to report, not this file's — see **T1
 status** just below. The near-term plan is [`WORK_PLAN.md`](WORK_PLAN.md).
@@ -117,10 +139,10 @@ are *targets*, not results. The band follows the sibling LNA's ratified band
 Maturity ladder: spec ratified → device and passive characterization →
 schematic simulated across PVT → layout DRC/LVS-clean → post-layout
 re-verification → shuttle seat → measured silicon.
-**Current position: spec ratified; the `npn13g2` load line studied and passive
-characterization not started (inductor source deferred, DR 0001 D-1); schematic
-benched at the nominal cell only, not across PVT; layout placement-only and
-DRC-clean, LVS not run.**
+The `npn13g2` load-line study and provisional schematic PVT runs are recorded.
+Passive characterization awaits the inductor-source decision (DR 0001 D-1).
+The completed layout is DRC-clean, its connectivity check matches the
+netlist, and LVS matches the schematic on the PDK's own runset.
 
 ## Tool flow
 
@@ -142,25 +164,32 @@ through `klt sim` (the Spot batch fleet on dispatch workers via
 | Environment (PDK + OSDI) | `scripts/setup-env.sh` (`--check` verifies only, offline) | `~/.cache/sg13g2-pa` |
 | Toolchain smoke (inverter corners, one `npn13g2` operating point) | `sim/smoke/run_smoke.sh` | `sim/smoke/records/` |
 | Known-answer check of `sim/lib/rf_extract.py` | `sim/known-answer/run.sh` (`--wrong-load` is the negative control and is expected to exit 1) | `sim/known-answer/records/` |
+| DC thermal-node known-answer check | `sim/known-answer-thermal/run.sh` | `sim/known-answer-thermal/records/` |
 | `npn13g2` device load-line study | `sim/device-npn13g2/run_device.sh` | `sim/device-npn13g2/records/` |
-| Psat, P1dB, peak PAE, large-signal S11, device stress and harmonics (nominal cell, ideal passives) | `sim/psat-sweep/run_psat_sweep.sh` (add `--match` for the same sweep through an ideal, lossless off-chip L-section) | `sim/psat-sweep/records/` |
+| Monte Carlo pilot for HBT process variation and mismatch at the nominal cell | `sim/mc-pilot/run_mc_pilot.sh` | `sim/mc-pilot/records/` |
+| Psat, P1dB, peak PAE, large-signal S11, device stress and harmonics | `sim/psat-sweep/run_psat_sweep.sh` for the bare 50 Ω nominal cell, or `sim/psat-sweep/run_psat_sweep.sh --match` for the 27-cell off-chip match | `sim/psat-sweep/records/` |
 | Power gain and small-signal S11 over the band | `sim/ac-gain/run_ac_gain.sh` | `sim/ac-gain/records/` |
 | Small-signal stability (μ, μ', k, \|Δ\|, negative-resistance check, 10 MHz–30 GHz) | `sim/ac-stability/run_ac_stability.sh` | `sim/ac-stability/records/` |
 | PA layout reproduces from the committed netlist | `layout/pa/generate.sh --check` | pass/fail on stdout; binds `layout/pa/sg13g2_pa.gds` and `layout/pa/provenance.json` |
-| PA DRC report is fresh against the committed stream and deck | `uvx --from "klayout-tools==0.9.1" klt drc --check layout/reports/drc-klt-0.9.1.json` | `status: match` on stdout; the report is `layout/reports/drc-klt-0.9.1.json` |
+| PA DRC report is fresh against the committed stream and deck | `uvx --from "klayout-tools==0.10.9" klt drc --check layout/reports/drc-klt-0.10.9.json` | `status: match` on stdout; the report is `layout/reports/drc-klt-0.10.9.json` |
+| PA layout connectivity against the netlist | `layout/pa/check-connectivity.sh` (writes a dated, append-only report) | `match` and exit 0 on stdout; the report is `layout/reports/connectivity-klt-0.10.9-<date>.json` |
+| LVS reference reproduces from the committed netlist (decision record 0007) | `python3 -I layout/pa/lvs_reference.py --check` | `status: match` on stdout; the reference is `layout/pa/lvs-reference.spice` |
+| PA LVS report is fresh against the committed stream, reference and runset | `uvx --from "klayout-tools==0.10.9" klt lvs --check layout/reports/lvs-runset-klt-0.10.9.json` | `status: match` on stdout; the report is `layout/reports/lvs-runset-klt-0.10.9.json` (`status: match`, engine `klayout-runset`) |
 | Layout smoke DRC/LVS (reference cell, not the PA) | the `klt drc` / `klt lvs` commands in [`layout/smoke/README.md`](layout/smoke/README.md) | `layout/smoke/reports/` |
 | Tier verdict of record | the `klt signoff --manifest` command in [`manifests/README.md`](manifests/README.md) | `manifests/sg13g2-pa.signoff.json` |
-| Unit tests | `python3 -m pytest sim/lib` (needs only numpy and pytest) | stdout |
+| Unit tests | `python3 -m pytest sim/lib layout` (needs only numpy and pytest) | stdout |
 
-The environment, smoke, known-answer, device load-line, layout-smoke, tier
+The environment, smoke, known-answer, device load-line, Monte Carlo pilot, layout-smoke, tier
 verdict and unit-test rows are toolchain, characterization or hygiene checks,
 not PA design results. The five rows for the DUT benches, the layout generator
-and the PA DRC report **are** PA results — but at the nominal cell only,
-through ideal passives, under a PROPOSED topology, so none of them is a pass
-claim against the ratified spec. Each record says which corner and testbench it
-came from. The three bench scripts and `layout/pa/generate.sh --check` need the
-PDK (`scripts/setup-env.sh` first); `klt drc --check`, the tier verdict and the
-unit tests do not.
+and the PA DRC, connectivity and LVS rows cover the proposed PA, under a
+PROPOSED topology, so none of them is a pass claim against the ratified spec;
+the committed simulation records were made through ideal passives. Each
+simulation record states its corner, testbench and findings. The DRC and LVS
+reports cover the completed layout. The three bench scripts,
+`layout/pa/generate.sh --check` and `layout/pa/check-connectivity.sh` need the
+PDK (`scripts/setup-env.sh` first); `klt drc --check`, `klt lvs --check`,
+`lvs_reference.py --check`, the tier verdict and the unit tests do not.
 
 ## Repo layout
 

@@ -1,0 +1,9 @@
+* Extracted by KLayout with SG13G2 LVS runset on : 10/12/2026 22:13
+
+.SUBCKT sg13g2_pa COLL GND RFIN RFOUT VB VREF
+Q$1 VREF VREF GND GND npn13G2 we=70n le=900n Nx=1 m=1
+Q$2 COLL VB GND GND npn13G2 we=70n le=900n Nx=1 m=14
+R$16 VB VREF GND rppd w=0.5u l=1.675u ps=0u b=0 m=1
+C$17 COLL RFOUT cap_cmim w=74.5u l=74.5u A=5550.25p P=298u m=12
+C$19 VB RFIN cap_cmim w=74.5u l=74.5u A=5550.25p P=298u m=12
+.ENDS sg13g2_pa

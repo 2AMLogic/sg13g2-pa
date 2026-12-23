@@ -23,7 +23,7 @@ A path alone is never trusted: no route -> UNVERIFIABLE.
 Model-input boundary: the transitive closure of `.lib <file> [section]`,
 `.include`/`.inc` and `.osdi_preload`-free references starting from the
 corner library (cornerHBT.lib), found by textual scan, plus every extra
-file given (the OSDI binaries / cornerMOShv.lib closure). Each file is
+file given (other corner libraries and their includes, or OSDI binaries). Each file is
 SHA-256 hashed. Textual scan only: files loaded by other means (e.g. paths
 built inside a model) are not seen -- stated limit, not a signoff verdict.
 """

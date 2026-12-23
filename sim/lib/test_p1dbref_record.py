@@ -8,34 +8,22 @@ through the bracket arithmetic, not just by its own epsilon. The tests below pin
 that arithmetic on synthetic inputs; no simulator or PDK is needed.
 """
 import contextlib
-import importlib.util
 import io
 import json
-import math
 import os
 import sys
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import gen_dut_benches as gdb  # noqa: E402
-from provenance import sha  # noqa: E402
+from script_loader import load_script  # noqa: E402
+from test_psat_record import MATCH_DECK_HASH, _sweep_waveform  # noqa: E402
 
-MATCH_DECK_HASH = "sha256:" + sha(Path(REPO) / "sim/psat-sweep/psat_sweep_match.spice")
-
-spec = importlib.util.spec_from_file_location(
-    "_p1dbref_record", os.path.join(REPO, "sim", "psat-sweep", "p1dbref_record.py"))
-PR = importlib.util.module_from_spec(spec)
-sys.modules["_p1dbref_record"] = PR
-spec.loader.exec_module(PR)
-
-F0 = gdb.F0_HZ
-N_PER = 120
-PER_STEP = 400
+PR = load_script("_p1dbref_record", "sim/psat-sweep/p1dbref_record.py")
 
 # A synthetic second-order compressor: g(P_in) = G0 - C * P_in. The probe points
 # sit on this curve; the matrix record's reference sits 0.6 dB below G0.
@@ -47,33 +35,7 @@ PROBE_PIN_W = [5.0e-11, 3.16e-10, 2.0e-9, 1.26e-8, 7.9e-8, 5.0e-7]  # ~4 dB apar
 
 def _probe_waveform(path, p_in_w, gain_db):
     """A settled trace whose extracted P_in/P_out hit exact targets."""
-    n = N_PER * PER_STEP + 1
-    t = np.arange(n) / (F0 * PER_STEP)
-    s = np.sin(2 * math.pi * F0 * t)
-    p_out_w = p_in_w * 10 ** (gain_db / 10.0)
-    a_in = 2.0 * p_in_w / 1.0e-3          # i(bs) amplitude fixed at 1 mA
-    c_out = 2.0 * p_out_w / 0.03          # i(vlsense) amplitude fixed at 30 mA
-    traces = {
-        "v(out)": 1.0 * s,
-        "v(outl)": c_out * s,
-        "v(in)": a_in * s,
-        "v(vcc)": np.full(n, gdb.VCC_NOM_V),
-        "v(amp)": np.full(n, 1.0),
-        "i(vbsense)": 0.08 * s,
-        "i(vlsense)": 0.03 * s,
-        "i(vcc)": np.full(n, -0.210),
-        "i(bs)": -1.0e-3 * s,
-        "i(l.xdut.lchoke)": np.full(n, 0.200),
-        "v(xdut.coll)": gdb.VCC_NOM_V + 0.5 * s,
-        "v(xdut.vb)": np.full(n, 0.85),
-        "v(xdut.xq1.t)": np.full(n, 0.6),
-    }
-    names = ["time"] + list(traces)
-    cols = [t] + list(traces.values())
-    doc = {"variables": [{"name": nm} for nm in names],
-           "points": np.column_stack(cols).tolist()}
-    with open(path, "w") as fh:
-        json.dump(doc, fh)
+    _sweep_waveform(path, p_in_w, p_in_w * 10 ** (gain_db / 10.0))
 
 
 def _probe_report(tmp_path):
@@ -91,13 +53,13 @@ def _probe_report(tmp_path):
             "provenance": {"input": {"content_hash": MATCH_DECK_HASH}}}
 
 
-def _matrix_record(g_ref=G_REF_DB, refused=False, pin_dbm=None, gains=None, stored=None):
+def _matrix_record(g_ref=G_REF_DB, refused=False, stored=None):
     """A one-cell committed matrix record: three flat reference points, then a
     1 dB crossing pair with a 0.4 dB measured step and slope 0.5 dB/dB.
     ``stored`` overrides the reduction's ``gain_linear_db`` independently of the
     points, to test the cross-check that catches a disagreeing record."""
-    pin = pin_dbm or [-43.0, -42.9, -42.8, -32.2, -31.8, -31.4, -30.0]
-    gs = gains or [g_ref, g_ref, g_ref, 19.3, 19.1, 18.9, 18.5]
+    pin = [-43.0, -42.9, -42.8, -32.2, -31.8, -31.4, -30.0]
+    gs = [g_ref, g_ref, g_ref, 19.3, 19.1, 18.9, 18.5]
     def pt(p, g):
         return {"p_in_w": 1e-3 * 10 ** (p / 10.0),
                 "p_out_w": 1e-3 * 10 ** ((p + g) / 10.0),
@@ -175,6 +137,17 @@ def test_epsilon_slope_and_bias_come_out_of_the_record(tmp_path):
     assert "0.600" in md and "0.500" in md
 
 
+def test_a_non_pass_probe_corner_carries_its_cell_on_the_failure():
+    """`run_p1dbref_probe.sh` allows errored corners; their cell must not be dropped."""
+    rep = {"corners": [{"corner_id": "c0", "status": "error", "process": "hbt_wcs",
+                        "temperature_c": 125, "supply_v": {"vamp": 0.01, "vcc": 0.72}}]}
+    points, failures = PR.extract_corners(rep, gdb.psat_bench("match"))
+    assert points == []
+    assert failures == [{"corner_id": "c0", "code": "KLT_STATUS_error",
+                         "cell": {"process": "hbt_wcs", "temperature_c": 125.0,
+                                  "vcc": 0.72}}]
+
+
 def test_a_refused_matrix_cell_still_reports_probe_numbers(tmp_path):
     rc, md, doc = _render(str(tmp_path), _matrix_record(refused=True))
     assert rc == 0
@@ -182,6 +155,7 @@ def test_a_refused_matrix_cell_still_reports_probe_numbers(tmp_path):
     assert a["epsilon_db"] is None          # no committed reference to compare with
     assert a["p1db_out_bias_db"] is None
     assert a["fit"]["g0_db"] == pytest.approx(G0_DB, abs=1e-9)
+    assert "**Bracket**: no reduced cell to check." in md
     assert "| -- |" in md or "|  -- |" in md
 
 
@@ -194,14 +168,29 @@ def test_a_disagreeing_stored_reference_flags_the_cross_check(tmp_path):
     assert "cross-check FAILED" in md
 
 
-def test_a_coarse_bracket_step_is_flagged(tmp_path):
-    """Step above the row's 0.5 dB interpolation limit must not print as legal."""
-    pin = [-43.0, -42.9, -42.8, -32.2, -31.8, -31.0, -30.0]
-    gains = [G_REF_DB, G_REF_DB, G_REF_DB, 19.3, 19.1, 18.9, 18.5]
-    rc, md, doc = _render(str(tmp_path), _matrix_record(pin_dbm=pin, gains=gains))
+def test_probe_conditions_and_bracket_limit_follow_the_bench(tmp_path, monkeypatch):
+    monkeypatch.setattr(gdb, "RS_OHM", 75)
+    monkeypatch.setattr(gdb, "F0_HZ", 2.5e9)
+    monkeypatch.setattr(gdb, "drive_grid_match_dbm", lambda: [-38.5, -38.0])
+    monkeypatch.setattr(gdb, "P1DBREF_PROBE_REQUEST_REL", "sim/alternate/probe.request.json")
+    monkeypatch.setattr(PR, "P1DB_BRACKET_LIMIT_DB", 0.6)
+    rc, md, _doc = _render(tmp_path, _matrix_record())
+    assert rc == 0
+    assert "sine EMF behind 75 ohm at 2.5 GHz" in md
+    assert "the grid stops at -38.5 dBm available" in md
+    assert "Probe request `sim/alternate/probe.request.json`" in md
+    assert "within the 0.6 dB interpolation limit" in md
+
+
+def test_a_coarse_bracket_step_is_flagged(tmp_path, monkeypatch):
+    """A violation reports the same limit the bracket was checked against."""
+    monkeypatch.setattr(PR, "P1DB_BRACKET_LIMIT_DB", 0.35)
+    rc, md, doc = _render(tmp_path, _matrix_record())
+    assert rc == 0
     a = doc["cells"][0]["analysis"]
     assert a["bracket"]["step_ok"] is False
     assert "Bracket violations" in md
+    assert "above 0.35 dB" in md
 
 
 def test_the_quiescent_operating_point_is_reported(tmp_path):
@@ -257,3 +246,80 @@ def test_default_reference_skips_the_newer_refuted_candidate(tmp_path, capsys, m
     baseline.unlink()
     baseline.write_text(json.dumps({"bench": "psat_sweep_match", "pvt_matrix": True}))
     assert PR.main(["p1dbref_record.py", "--select-matrix", str(tmp_path)]) == 2
+
+
+# --- the cell label is the shared one (issue #221) ---------------------------
+
+
+def test_the_cell_label_is_the_shared_one(tmp_path):
+    """Not `psat_record._cell_md`: the probe record used to reach into another
+    module for a private name, which only existed because both reducers carried
+    a copy of the same formatter."""
+    import pvt_cells
+    assert PR.cell_md is pvt_cells.cell_md
+    rc, md, _doc = _render(str(tmp_path), _matrix_record())
+    assert rc == 0
+    cell = _matrix_record()["cells"][0]["cell"]
+    assert f"### {pvt_cells.cell_md(cell)}" in md
+
+
+def test_probe_preserves_first_seen_cell_order_and_reports_failure_only_cells_separately(tmp_path):
+    """Extracted cells stay in first-seen order; failure-only cells get no row and
+    are reported under failures."""
+    probe_cells = [
+        ("hbt_wcs", 125.0, 0.72, 19.4, 19.0),
+        ("hbt_typ", 27.0, 0.8, 20.6, 20.0),
+    ]
+    corners = [{
+        "corner_id": "hbt_bcs/fail0", "status": "error", "process": "hbt_bcs",
+        "temperature_c": 125.0, "supply_v": {"vamp": 0.01, "vcc": 0.72},
+    }]
+    for idx, (pav, pin) in enumerate(zip(gdb.P1DBREF_PROBE_GRID_DBM[:2], PROBE_PIN_W[:2])):
+        for ci, (proc, temp, vcc, g0, _gref) in enumerate(probe_cells):
+            wav = str(tmp_path / f"wav-{ci}-{idx}.json")
+            _probe_waveform(wav, pin, g0 - C_PER_W * pin)
+            corners.append({
+                "corner_id": f"{proc}/vamp={gdb.amp_v(pav):.3f}_vcc={vcc:.3f}V/{temp:g}C",
+                "status": "pass", "process": proc, "temperature_c": temp,
+                "supply_v": {"vamp": gdb.amp_v(pav), "vcc": vcc},
+                "artifacts": {"waveform": wav},
+            })
+    report = {"environment": {"backend": "test", "remote": "n/a"}, "corners": corners,
+              "provenance": {"input": {"content_hash": MATCH_DECK_HASH}}}
+    # Matrix cells in reverse order to verify key lookup, not positional zipping.
+    matrix = _matrix_record()
+    matrix["cells"] = []
+    for proc, temp, vcc, _g0, gref in reversed(probe_cells):
+        entry = _matrix_record(g_ref=gref)["cells"][0]
+        entry["cell"] = {"process": proc, "temperature_c": temp, "vcc": vcc}
+        matrix["cells"].append(entry)
+
+    rep_path = tmp_path / "probe-report.json"
+    matrix_path = tmp_path / "matrix.json"
+    out_json = tmp_path / "probe.json"
+    rep_path.write_text(json.dumps(report))
+    matrix_path.write_text(json.dumps(matrix))
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = PR.main(["p1dbref_record.py", "probe-order", "deadbee", "0",
+                      "klt 0.9.1", "ngspice-47", str(rep_path), str(matrix_path), str(out_json)])
+    assert rc == 0
+    md = buf.getvalue()
+    doc = json.loads(out_json.read_text())
+    assert [c["cell"] for c in doc["cells"]] == [
+        {"process": "hbt_wcs", "temperature_c": 125.0, "vcc": 0.72},
+        {"process": "hbt_typ", "temperature_c": 27.0, "vcc": 0.8},
+    ]
+    assert [pytest.approx(e, abs=1e-6) for e in (0.4, 0.6)] == [
+        c["analysis"]["epsilon_db"] for c in doc["cells"]
+    ]
+    assert [f["corner_id"] for f in doc["failures"]] == ["hbt_bcs/fail0"]
+    table_rows = [ln for ln in md.split("## Per-cell reference verification", 1)[1]
+                  .split("## Per-cell detail", 1)[0].splitlines()
+                  if ln.startswith("| `hbt_")]
+    assert [r.split("|")[1].strip() for r in table_rows] == [
+        "`hbt_wcs` / 125 C / 0.72 V",
+        "`hbt_typ` / 27 C / 0.8 V",
+    ]
+    assert "## Points that could not be extracted" in md
+    assert "- `hbt_bcs/fail0`: `KLT_STATUS_error`" in md
