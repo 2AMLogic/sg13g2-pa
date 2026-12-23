@@ -3,7 +3,7 @@
   "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). Every unit cell of DR 0003's sizing: klt gen bjt_array places Nx PDK npn13G2 unit cells per netlist device (14 x Nx=10, one unit row per Nx and one column per device) and layout/pa/route.py routes them: collectors to COLL, bases to VB, emitters to GND, pin shapes for RFIN, RFOUT, VCC, GND, COLL and VREF; the bias branch XQref (the same Nx unit cells in a row south of the array, collector and base on VREF), Rb (an rppd body stretched to 1 kohm, VB to VREF, substrate on GND) and one ptap substrate tap on GND; and Cin (top plate VB, bottom plate RFIN) and Cblock (top plate COLL, bottom plate RFOUT), each 12 MIM tiles (Metal5 bottom plate, TopMetal1 top plate) of 74.5 um, 100.05 pF nominal from the cmim model parameters, not extracted, the card order of decision record 0008. No Lchoke or Iref is drawn (off-chip, decision record 0007). See layout/README.md.",
   "netlist": {
     "path": "design/netlist/sg13g2-pa.spice",
-    "content_hash": "sha256:d4b19390ad5f314418081ee963283c6df6f3dc90b1062804518980f0cb5d096d"
+    "content_hash": "sha256:caadca5ed132228dcfcf34497d853fc99082d041720f3ae1be17d149c4a25a71"
   },
   "generator": {
     "script": "layout/pa/generate.sh",
