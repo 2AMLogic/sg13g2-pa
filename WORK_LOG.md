@@ -9,6 +9,12 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-24
+
+- **PR #378**: chore(loom): resync installed Loom to v0.20.176
+- **PR #377**: fix(sim): give unlaunched_shards and resumable their own scopes in the whole-run bullet
+- **Issue #375** (closed): Record prose contradicts itself on the scope of klt's `unlaunched_shards`
+
 ### 2026-12-23
 
 - **PR #374**: fix(sim): count never-launched fleet shards in record renderers
