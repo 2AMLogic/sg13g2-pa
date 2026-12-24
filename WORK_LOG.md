@@ -9,6 +9,10 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-23
+
+- **PR #374**: fix(sim): count never-launched fleet shards in record renderers
+
 ### 2026-12-22
 
 - **PR #370**: feat(layout): draw every DR 0003 unit cell and match LVS on the PDK runset
@@ -336,22 +340,4 @@ triage role. Newest first.
 - **PR #43**: ci: attest T1 item 10 repo hygiene with klt 0.8.0 and document reproduction
 - **Issue #44** (closed): Hoist duplicated record-id prelude from three sim drivers into sim/env.sh
 - **Issue #41** (closed): T1 item 10 (Repo hygiene): README reproduction section and klt signoff --attest 10
-
-### 2026-10-24
-
-- **PR #33**: refactor(sim): share klt resolution in known-answer driver, read pin from toolchain.json
-- **Issue #32** (closed): Dedupe klt pin and resolution: known-answer/run.sh and env.sh
-- **PR #30**: refactor(sim): share batch retry and klt resolution in sim/env.sh
-- **Issue #29** (closed): Dedupe run_one batch-capacity retry loop across sim drivers into env.sh
-
-### 2026-10-23
-
-- **PR #27**: refactor(sim): share npn13G2 window constants and rth between summarize and loadline
-- **PR #25**: chore(sim): remove duplicate tracked loadline.json
-- **PR #23**: feat(sim): transient large-signal extraction library with known-answer check
-- **PR #22**: sim: npn13G2 single-device load-line study with analytic breakdown/window verdicts
-- **Issue #26** (closed): Dedupe npn13G2 window constants and rth in device sim scripts
-- **Issue #24** (closed): Remove duplicate tracked sim/device-npn13g2/loadline.json (identical to its append-only record)
-- **Issue #21** (closed): sim: npn13G2 single-device load-line study (DC I-V, fT vs Ic, ideal-load swing vs BVCEO) as evidence for the DRAFT supply / flavour rows
-- **Issue #20** (closed): sim: large-signal transient extraction library (Pout, PDC, PAE, harmonics, P1dB) with the spec's known-answer check
 

@@ -2,6 +2,24 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-24
+
+- **PR #33**: refactor(sim): share klt resolution in known-answer driver, read pin from toolchain.json
+- **Issue #32** (closed): Dedupe klt pin and resolution: known-answer/run.sh and env.sh
+- **PR #30**: refactor(sim): share batch retry and klt resolution in sim/env.sh
+- **Issue #29** (closed): Dedupe run_one batch-capacity retry loop across sim drivers into env.sh
+
+### 2026-10-23
+
+- **PR #27**: refactor(sim): share npn13G2 window constants and rth between summarize and loadline
+- **PR #25**: chore(sim): remove duplicate tracked loadline.json
+- **PR #23**: feat(sim): transient large-signal extraction library with known-answer check
+- **PR #22**: sim: npn13G2 single-device load-line study with analytic breakdown/window verdicts
+- **Issue #26** (closed): Dedupe npn13G2 window constants and rth in device sim scripts
+- **Issue #24** (closed): Remove duplicate tracked sim/device-npn13g2/loadline.json (identical to its append-only record)
+- **Issue #21** (closed): sim: npn13G2 single-device load-line study (DC I-V, fT vs Ic, ideal-load swing vs BVCEO) as evidence for the DRAFT supply / flavour rows
+- **Issue #20** (closed): sim: large-signal transient extraction library (Pout, PDC, PAE, harmonics, P1dB) with the spec's known-answer check
+
 ### 2026-10-21
 
 - **PR #17**: Bump Repo Skills 0.24.3 -> 0.24.7

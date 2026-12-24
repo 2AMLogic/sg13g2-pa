@@ -24,32 +24,53 @@ def remote_md(remote):
     The summary is **round-local**: after a `--resume` run this report's fleet is the
     LAST round's launched set, not the whole run's (issue #194) -- the whole-run
     picture is `sharded_run_md`'s to state, next to this line.
+
+    klt writes ``null`` in place of a shard with no fleet block. That covers a
+    shard never launched and also one that did launch (still running under
+    ``--collect-partial``, or lost afterwards), so a ``null`` alone says nothing
+    about launch history: it is counted and skipped.
+
+    ``unlaunched_shards`` is a count over klt's whole shard map, including
+    entries carried over from earlier rounds, so it is not this round's: a
+    completed resume can still carry it. It is stated only beside a ``null``
+    slot, and attributed to the shard map.
     """
     if not isinstance(remote, dict):
         return remote
     fleet = remote.get("fleet")
     if not isinstance(fleet, list) or not fleet:
         return remote
+    launched = [s for s in fleet if isinstance(s, dict)]
+    missing = len(fleet) - len(launched)
     def uniq(key):
-        vals = sorted({str(s.get(key)) for s in fleet if s.get(key) is not None})
+        vals = sorted({str(s.get(key)) for s in launched if s.get(key) is not None})
         return ", ".join(vals) if vals else "n/a"
-    ids = ", ".join(str(s.get("job_id", "?")) for s in fleet)
-    if len(fleet) > 20:
-        ids = ", ".join(str(s.get("job_id", "?")) for s in fleet[:20]) \
-            + f", ... (+{len(fleet) - 20} more)"
-    elapsed = [s.get("elapsed_seconds") for s in fleet if s.get("elapsed_seconds") is not None]
+    ids = ", ".join(str(s.get("job_id", "?")) for s in launched)
+    if len(launched) > 20:
+        ids = ", ".join(str(s.get("job_id", "?")) for s in launched[:20]) \
+            + f", ... (+{len(launched) - 20} more)"
+    elapsed = [s.get("elapsed_seconds") for s in launched
+               if s.get("elapsed_seconds") is not None]
     elapsed_range = f"{min(elapsed)}-{max(elapsed)} s" if elapsed else "n/a"
     # Round-local wall clock from the fleet blocks' own client timestamps: first
     # submit (launch stamp where a block carries no submit stamp -- that happens
     # on resumed shards) to last terminal state, within THIS round only.
     wall = "n/a"
     starts = [_ts(s.get("client_submitted_at")) or _ts(s.get("client_launched_at"))
-              for s in fleet]
+              for s in launched]
     starts = [t for t in starts if t is not None]
-    ends = [t for s in fleet if (t := _ts(s.get("client_status_terminal_at"))) is not None]
+    ends = [t for s in launched if (t := _ts(s.get("client_status_terminal_at"))) is not None]
     if starts and ends:
         wall = f"{(max(ends) - min(starts)).total_seconds():.0f} s"
-    return (f"{len(fleet)} fleet shards in this report's final round (round-local); "
+    head = f"{len(launched)} fleet shards in this report's final round (round-local)"
+    if missing:
+        head = (f"{len(launched)} of {len(fleet)} fleet shards in this report's "
+                "final round (round-local) carry a fleet block")
+        never = remote.get("unlaunched_shards")
+        if never:
+            head += (f"; klt's shard map counts {plural(never, 'shard')} submitted "
+                     "but never launched (`unlaunched_shards`)")
+    return (f"{head}; "
             f"provider {uniq('provider')}; "
             f"region {uniq('region')}; instance_type {uniq('instance_type')}; "
             f"lifecycle {uniq('lifecycle')}; runner klt {uniq('runner_klt_version')}; "
@@ -172,8 +193,10 @@ def sharded_run_md(rid, run_dir, bench, remote):
             if end:
                 completions[job] = max(end, completions.get(job, end))
 
-    fleet = remote.get("fleet", [])
-    fleet_ids = {s["job_id"] for s in fleet if s.get("job_id")}
+    # Null entries are shards with no fleet block (see remote_md): they are named
+    # in the stamp count and add no job ID here, launched or not.
+    blocks = [s for s in remote.get("fleet", []) if isinstance(s, dict)]
+    fleet_ids = {s["job_id"] for s in blocks if s.get("job_id")}
     distinct = logged_ids | receipts | fleet_ids
     o.append(f"{plural(len(distinct), 'distinct launched job ID')} evidenced across round logs, "
              f"timed receipts and final fleet ({len(logged_ids)} in launch messages, "
@@ -194,14 +217,28 @@ def sharded_run_md(rid, run_dir, bench, remote):
     incomplete = len(receipts - completions.keys())
     if incomplete:
         o.append(f"no completion timestamp for {plural(incomplete, 'receipt-backed job')}")
-    submitted = sum(_ts(s.get("client_submitted_at")) is not None for s in fleet)
-    o.append(f"{submitted} of {len(fleet)} final-fleet entries carry `client_submitted_at`; "
+    submitted = sum(_ts(s.get("client_submitted_at")) is not None for s in blocks)
+    nulls = len(remote.get("fleet", [])) - len(blocks)
+    stamps = (f"{submitted} of {len(remote.get('fleet', []))} final-fleet entries "
+              "carry `client_submitted_at`")
+    if nulls:
+        stamps += f", {nulls} of them null (no fleet block)"
+    o.append(stamps + "; "
              "final-round stamps alone cannot date the whole run's first submission")
     # -- the stale tail flags the final report can carry after a resume -------
-    if remote.get("resumable") or remote.get("unlaunched_shards"):
+    tail = []
+    if remote.get("unlaunched_shards"):
+        tail.append("`unlaunched_shards` counts shards submitted but never launched "
+                    "over klt's whole shard map, which can carry entries from "
+                    "earlier rounds, so it need not be the final round's")
+    if remote.get("resumable"):
+        tail.append("`resumable` is klt's incomplete, resumable signal, set for a "
+                    "nonzero `unlaunched_shards`, for units left unrun or for "
+                    "shards left unfinished, so alone it says neither which "
+                    "applies nor whether the whole run completed")
+    if tail:
         o.append("the final report's fleet line above is round-local -- the LAST "
-                 "round's launched set -- and its `unlaunched_shards` / "
-                 "`resumable` fields describe that round's tail, not the whole "
-                 "run -- whole-run completion is the committed corner-matrix "
-                 "report verdict")
+                 "round's launched set")
+        o.extend(tail)
+        o.append("whole-run completion is the committed corner-matrix report verdict")
     return "Sharded run provenance (whole run): " + "; ".join(o) + "."

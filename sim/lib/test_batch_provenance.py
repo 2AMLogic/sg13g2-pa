@@ -52,6 +52,43 @@ def test_the_round_local_wall_clock_uses_launch_stamps_when_submit_stamps_are_ab
     assert "round-local" in out
 
 
+# --- shards a capacity refusal leaves submitted but not launched -------------
+#
+# klt writes null in `remote.fleet` for a shard with no fleet block. A matched
+# run on the DR 0008 DUT (2026-12-23) lost 257 of its 261 shards to
+# `batch_no_capacity`, and the record renderer crashed on the first null instead
+# of writing the record.
+
+
+def test_a_shard_with_no_fleet_block_is_counted_not_dereferenced():
+    shard = {"provider": "aws-batch-fleet", "job_id": "klt-sim-0000",
+             "region": "us-east-1", "instance_type": "c7i.4xlarge",
+             "lifecycle": "spot", "runner_klt_version": "0.10.0",
+             "elapsed_seconds": 42,
+             "client_submitted_at": "2026-12-23T22:11:38Z",
+             "client_status_terminal_at": "2026-12-23T22:27:17Z"}
+    fleet = [shard, None,
+             dict(shard, job_id="klt-sim-0001", elapsed_seconds=46,
+                  client_status_terminal_at="2026-12-23T22:33:08Z"),
+             None, None]
+    out = remote_md({"fleet": fleet, "unlaunched_shards": 3, "resumable": True})
+    assert ("2 of 5 fleet shards in this report's final round (round-local) "
+            "carry a fleet block") in out
+    assert "klt's shard map counts 3 shards submitted but never launched" in out
+    assert "elapsed 42-46 s" in out                 # only the launched blocks
+    assert "1290 s" in out                          # 22:11:38 -> 22:33:08
+    assert "klt-sim-0000" in out and "klt-sim-0001" in out
+    assert "None" not in out
+
+
+def test_a_round_that_launched_nothing_still_summarizes():
+    out = remote_md({"fleet": [None, None, None], "unlaunched_shards": 3,
+                     "resumable": True})
+    assert "0 of 3 fleet shards in this report's final round (round-local)" in out
+    assert "klt's shard map counts 3 shards submitted but never launched" in out
+    assert "provider n/a" in out and "elapsed n/a" in out
+
+
 def _write_round_stderr(path, submitted, launched=(), resumed=(), mentions=()):
     """A round's submit stderr: `submitting` lines name what the round sent;
     bare status mentions name nothing (a mention is not a launch)."""
@@ -112,7 +149,59 @@ def test_a_resumed_sharded_run_reports_whole_run_provenance(tmp_path):
     assert "7505 s" in out                      # 10:00:00 -> 12:05:05, gap included
     assert "launch-to-completion" in out        # not submit-to-terminal
     assert "no completion timestamp for 1 receipt-backed job" in out
-    assert "round-local" in out and "`unlaunched_shards`" in out and "`resumable`" in out
+    assert "round-local" in out and "`resumable`" in out
+    assert ("`unlaunched_shards` counts shards submitted but never launched over "
+            "klt's whole shard map") in out        # klt's shard map, never a round
+    assert "round's tail" not in out
+
+
+def test_both_helpers_scope_the_unlaunched_count_to_the_shard_map(tmp_path):
+    """One record, one scope for `unlaunched_shards`: beside a null slot
+    `remote_md` counts klt's shard map, and the stale-tail bullet says the same
+    (issue #375). Each field is described only when the report carries it."""
+    run = _run_dir(tmp_path, declared=2)
+    both = {"fleet": [{"job_id": "klt-sim-0000"}, None],
+            "unlaunched_shards": 3, "resumable": True}
+    line, whole = remote_md(both), sharded_run_md("rid", run, "psat_sweep_match", both)
+    assert "klt's shard map counts 3 shards submitted but never launched" in line
+    assert "over klt's whole shard map" in whole and "`resumable` is klt's" in whole
+    assert "round's tail" not in line + whole
+    only_flag = {"fleet": [{"job_id": "klt-sim-0000"}, None], "resumable": True}
+    whole = sharded_run_md("rid", run, "psat_sweep_match", only_flag)
+    assert "`resumable` is klt's" in whole and "never launched" not in whole
+    only_count = {"fleet": [{"job_id": "klt-sim-0000"}, None], "unlaunched_shards": 3}
+    whole = sharded_run_md("rid", run, "psat_sweep_match", only_count)
+    assert "over klt's whole shard map" in whole and "`resumable`" not in whole
+
+
+def test_whole_run_provenance_names_the_null_fleet_entries(tmp_path):
+    """The submitted-stamp count keeps the fleet's size: a null entry is a shard
+    with no fleet block, said so, not a crash."""
+    run = _run_dir(tmp_path, declared=4)
+    _write_round_stderr(run / "psat_sweep_match.stderr",
+                        ["klt-sim-0000", "klt-sim-0001"], launched=["klt-sim-0000"])
+    fleet = [{"job_id": "klt-sim-0000",
+              "client_submitted_at": "2026-12-23T22:11:38Z"}, None, None, None]
+    out = sharded_run_md("rid", run, "psat_sweep_match",
+                         {"fleet": fleet, "unlaunched_shards": 3, "resumable": True})
+    assert ("1 of 4 final-fleet entries carry `client_submitted_at`, "
+            "3 of them null (no fleet block)") in out
+    assert "1 distinct launched job ID" in out
+
+
+def test_a_null_slot_of_a_launched_shard_is_not_called_never_launched(tmp_path):
+    """A shard still running under `--collect-partial` (or lost after launch) is
+    null in `fleet` too, and klt does not count it in `unlaunched_shards`."""
+    run = _run_dir(tmp_path, declared=2)
+    ids = ["klt-sim-0000", "klt-sim-0001"]
+    _write_round_stderr(run / "psat_sweep_match.stderr", ids, launched=ids)
+    remote = {"fleet": [{"job_id": "klt-sim-0000"}, None], "resumable": True}
+    fleet_line = remote_md(remote)
+    whole_run = sharded_run_md("rid", run, "psat_sweep_match", remote)
+    assert "1 of 2 fleet shards" in fleet_line
+    assert "2 distinct launched job IDs" in whole_run
+    assert "1 of them null (no fleet block)" in whole_run
+    assert "never launched" not in fleet_line + whole_run
 
 
 def test_missing_provenance_evidence_is_named_not_papered_over(tmp_path):
@@ -153,5 +242,32 @@ def test_the_committed_matched_run_provenance_matches_its_artifacts():
     assert "38 of 39 final-fleet entries carry `client_submitted_at`" in out
     assert "launch-to-completion" in out
     loc = remote_md(remote)
-    assert "39 fleet shards in this report's final round (round-local)" in loc
+    # Every entry has a block, so the manifest-wide `unlaunched_shards` (65 here,
+    # on a completed run) must add nothing to the line.
+    assert remote["unlaunched_shards"] == 65
+    assert loc.startswith(
+        "39 fleet shards in this report's final round (round-local); provider ")
+    assert "never launched" not in loc
     assert "478 s" in loc
+
+
+def test_the_committed_matched_run_does_not_scope_the_unlaunched_count_to_the_final_round():
+    """The same completed resume: its final round launched 39/39 and no fleet slot
+    is null, yet the report carries `unlaunched_shards: 65`. That is klt's
+    shard-map count, not the final round's, and the stale-tail bullet must say so
+    (issue #375) -- neither field is attributed to the final round."""
+    run = Path(__file__).resolve().parents[1] / "psat-sweep/corners/20261121-003533-b2746d0-match"
+    remote = json.loads((run / "psat_sweep_match.report.json").read_text())["environment"]["remote"]
+    assert remote["unlaunched_shards"] == 65 and remote["resumable"] is True
+    assert len(remote["fleet"]) == 39 and None not in remote["fleet"]
+    out = sharded_run_md(run.name, run, "psat_sweep_match", remote)
+    tail = out.split("; the final report's fleet line", 1)[1]
+    assert "round's tail" not in tail and "that round" not in tail
+    assert ("; `unlaunched_shards` counts shards submitted but never launched over klt's "
+            "whole shard map, which can carry entries from earlier rounds, "
+            "so it need not be the final round's; ") in tail
+    assert ("; `resumable` is klt's incomplete, resumable signal, set for a nonzero "
+            "`unlaunched_shards`, for units left unrun or for shards left unfinished, "
+            "so alone it says neither which applies nor whether the whole run "
+            "completed; ") in tail
+    assert tail.endswith("whole-run completion is the committed corner-matrix report verdict.")
