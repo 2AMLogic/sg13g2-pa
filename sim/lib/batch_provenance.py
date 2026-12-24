@@ -226,10 +226,19 @@ def sharded_run_md(rid, run_dir, bench, remote):
     o.append(stamps + "; "
              "final-round stamps alone cannot date the whole run's first submission")
     # -- the stale tail flags the final report can carry after a resume -------
-    if remote.get("resumable") or remote.get("unlaunched_shards"):
+    tail = []
+    if remote.get("unlaunched_shards"):
+        tail.append("`unlaunched_shards` counts shards submitted but never launched "
+                    "over klt's whole shard map, which can carry entries from "
+                    "earlier rounds, so it need not be the final round's")
+    if remote.get("resumable"):
+        tail.append("`resumable` is klt's incomplete, resumable signal, set for a "
+                    "nonzero `unlaunched_shards`, for units left unrun or for "
+                    "shards left unfinished, so alone it says neither which "
+                    "applies nor whether the whole run completed")
+    if tail:
         o.append("the final report's fleet line above is round-local -- the LAST "
-                 "round's launched set -- and its `unlaunched_shards` / "
-                 "`resumable` fields describe that round's tail, not the whole "
-                 "run -- whole-run completion is the committed corner-matrix "
-                 "report verdict")
+                 "round's launched set")
+        o.extend(tail)
+        o.append("whole-run completion is the committed corner-matrix report verdict")
     return "Sharded run provenance (whole run): " + "; ".join(o) + "."
