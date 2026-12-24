@@ -832,3 +832,147 @@ def test_both_matrix_runners_issue_the_shared_gate_sequence_in_order():
         order = _klt_gate_order(argv)
         assert order == tuple(sorted(order)), (runner, order, argv)
         assert sum(1 for a in argv if a.endswith("/" + matrix)) == 2, (runner, argv)
+
+
+# --- run_psat_trial.sh --------------------------------------------------------
+#
+# The bare sweep's trial corner (operator ruling of 2026-12-24 on #202) is one
+# submit whose whole product is a verdict: did the unit finish inside the sweep's
+# per-unit timeout. The real script runs in a temporary tree whose sim/env.sh
+# sources the real one and replaces the PDK and klt preflights, so the real
+# sim_begin_record, sim_run_one and sim_gate_logs are exercised; the fake `klt`
+# prints the one-corner report the verdict is read from and leaves the artifacts
+# a real collect leaves.
+
+PSAT_TRIAL_SH = ENV_SH.parent / "psat-sweep" / "run_psat_trial.sh"
+
+TRIAL_KLT_STUB = """#!/usr/bin/env bash
+# Stands in for `klt sim`: records its argv, writes the corner artifacts under -o,
+# prints a one-corner report, exits TRIAL_KLT_RC.
+printf '%s\\n' "$@" >> "${ARGV_LOG}"
+out=""; prev=""
+for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
+corner_dir="${out}/hbt_typ_vamp0p796_vcc0p800V_27C"
+mkdir -p "${corner_dir}"
+printf 'Circuit: stub\\n' > "${corner_dir}/ngspice.log"
+printf 'raw' > "${corner_dir}/waveform.raw"
+[ -z "${TRIAL_NO_REPORT:-}" ] || exit "${TRIAL_KLT_RC:-0}"
+python3 - <<'PY'
+import json
+import os
+
+runtime = os.environ.get("TRIAL_RUNTIME")
+corner = {"corner_id": "hbt_typ/vamp=0.796214341_vcc=0.800V/27C",
+          "status": os.environ.get("TRIAL_STATUS", "pass"),
+          "runtime_s": float(runtime) if runtime else None,
+          "engine_exit_code": 0 if runtime else None}
+if not runtime:
+    corner["diagnostics"] = [{"code": "timeout"}]
+report = {"status": os.environ.get("TRIAL_REPORT_STATUS", "pass"), "corner_count": 1,
+          "corners": [corner],
+          "environment": {"remote": {
+              "job_id": "klt-sim-stub", "instance_type": "m6i.4xlarge", "lifecycle": "spot",
+              "state": "done", "exit_code": "0", "elapsed_seconds": 123,
+              "job_ceiling": {"image_profile": "simlong", "job_bound_s": 7200.0,
+                              "max_job_seconds": 7200.0,
+                              "max_job_seconds_source": "fleet_config"}}}}
+print(json.dumps(report))
+PY
+exit "${TRIAL_KLT_RC:-0}"
+"""
+
+
+def run_psat_trial(extra_env=None):
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        bench = tmp / "sim" / "psat-sweep"
+        (tmp / "sim" / "lib").mkdir(parents=True)
+        (tmp / "design" / "netlist").mkdir(parents=True)
+        bench.mkdir()
+        (tmp / "sim" / "lib" / "gen_dut_benches.py").write_text(GEN_DECK_STUB)
+        (tmp / "design" / "netlist" / "sg13g2-pa.spice").write_text("* dut\n")
+        (bench / "psat_sweep_trial.request.json").write_text('{"options": {"timeout_s": 7080}}\n')
+        shutil.copy(PSAT_TRIAL_SH, bench / "run_psat_trial.sh")
+        _write_stub(tmp / "klt-stub", TRIAL_KLT_STUB)
+        (tmp / "sim" / "env.sh").write_text(
+            f'''source "{ENV_SH}"
+SIM_DIR="{tmp}/sim"; REPO_ROOT="{tmp}"; SIM_PDK_PROVENANCE_JSON=""
+sim_require_pdk() {{ SIM_SCRIPT_NAME="$1"; NGSPICE_VERSION=stub; }}
+sim_resolve_klt() {{ KLT_CMD=("{tmp}/klt-stub"); KLT_VERSION=klt-stub; }}
+''')
+        argv_log = tmp / "argv.log"
+        argv_log.touch()
+        env = dict(os.environ, ARGV_LOG=str(argv_log))
+        env.update(extra_env or {})
+        proc = subprocess.run(["bash", str(bench / "run_psat_trial.sh")],
+                              capture_output=True, text=True, env=env, timeout=120)
+        argv = argv_log.read_text().splitlines()
+        corners = bench / "corners"
+        runs = sorted(p.name for p in corners.glob("*-trial")) if corners.exists() else []
+        kept = sorted(str(p.relative_to(corners)) for p in corners.glob("*-trial/**/*")
+                      if p.is_file()) if runs else []
+        return proc, argv, runs, kept
+
+
+def _trial_submits(argv):
+    return [i for i in range(len(argv) - 1) if argv[i] == "sim"]
+
+
+def test_a_trial_corner_inside_the_timeout_fits_and_is_submitted_once():
+    proc, argv, runs, kept = run_psat_trial({"TRIAL_RUNTIME": "1234.5"})
+    assert proc.returncode == 0, (proc.stdout, proc.stderr)
+    assert "runtime 1234.5 s of the 7080 s per-unit timeout -> FITS" in proc.stdout
+    assert "image profile simlong" in proc.stdout and "m6i.4xlarge" in proc.stdout
+    # One submit, and the request carries the backend and the capacity wait itself.
+    submits = _trial_submits(argv)
+    assert len(submits) == 1, argv
+    i = submits[0]
+    assert argv[i:] == ["sim", "--format", "json", "-o", argv[i + 4],
+                        "psat_sweep_trial.request.json"]
+    assert len(runs) == 1 and runs[0].endswith("-trial"), runs
+    # The report and the corner's log are kept; the waveform is not.
+    assert any(k.endswith("/psat_sweep_trial.report.json") for k in kept), kept
+    assert any(k.endswith("/ngspice.log") for k in kept), kept
+    assert not any("waveform.raw" in k for k in kept), kept
+
+
+def test_a_trial_corner_past_the_timeout_does_not_fit():
+    proc, argv, _, _ = run_psat_trial({"TRIAL_RUNTIME": "7081"})
+    assert proc.returncode == 1, (proc.stdout, proc.stderr)
+    assert "DOES NOT FIT" in proc.stdout
+    assert len(_trial_submits(argv)) == 1, argv
+
+
+def test_a_trial_corner_killed_by_the_timeout_is_reported_and_not_retried():
+    # klt exits nonzero and its report carries no runtime: the same verdict, and
+    # the runner neither resubmits nor falls back to a local run.
+    proc, argv, _, _ = run_psat_trial({"TRIAL_STATUS": "error", "TRIAL_REPORT_STATUS": "error",
+                                       "TRIAL_KLT_RC": "1"})
+    assert proc.returncode == 1, (proc.stdout, proc.stderr)
+    assert "DOES NOT FIT" in proc.stdout and "timeout" in proc.stdout
+    assert "klt sim exited 1" in proc.stderr
+    assert len(_trial_submits(argv)) == 1, argv
+
+
+def test_a_trial_submit_that_produced_no_report_fails_by_name():
+    # A refused launch: klt's error is on stderr and the report is empty.
+    proc, argv, _, _ = run_psat_trial({"TRIAL_KLT_RC": "1", "TRIAL_NO_REPORT": "1"})
+    assert proc.returncode == 1, (proc.stdout, proc.stderr)
+    assert "no readable report" in proc.stderr
+    assert len(_trial_submits(argv)) == 1, argv
+
+
+def test_a_stale_deck_stops_the_trial_before_it_submits():
+    proc, argv, runs, _ = run_psat_trial({"STUB_DECK_STALE": "1"})
+    assert proc.returncode != 0
+    assert argv == [] and runs == [], (argv, runs)
+    assert "stale" in proc.stderr
+
+
+def test_the_trial_verdict_is_inclusive_at_the_timeout():
+    # The per-unit timeout is a bound a unit may use in full: equal fits, and a
+    # fraction of a second more does not.
+    for runtime, verdict, rc in (("7080", "FITS", 0), ("7080.5", "DOES NOT FIT", 1)):
+        proc, _, _, _ = run_psat_trial({"TRIAL_RUNTIME": runtime})
+        assert proc.returncode == rc, (runtime, proc.stdout, proc.stderr)
+        assert f"-> {verdict}" in proc.stdout
