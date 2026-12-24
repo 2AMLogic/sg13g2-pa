@@ -66,6 +66,26 @@ def model_input_lines(env):
     return out
 
 
+def runner_compat_line(rem):
+    """The runner-vs-client `klt` bullet of a batch bench, from its own report.
+
+    A fleet runner refuses a client of a different `klt` version before any
+    simulation (issue #351), so the record states the two versions and the
+    runner's verdict on them. All three come from `environment.remote`; one the
+    report does not carry is said to be unreported, never filled in from the
+    client's own version -- which is the very thing the runner is comparing.
+    """
+    keys = ("runner_klt_version", "client_klt_version", "runner_compatibility")
+    if not any(rem.get(k) is not None for k in keys):
+        return None
+    vals = []
+    for k in keys:
+        v = rem.get(k)
+        vals.append(f"`{k}` `{v}`" if v is not None else f"`{k}` unreported")
+    return ("- `klt` runner vs. submitting client, from this report's `environment.remote`: "
+            + ", ".join(vals))
+
+
 def main(argv):
     rid, git_sha, dirty, klt_ver, ng_banner, prov_path, out_dir = argv[1:8]
     names = argv[8:]
@@ -131,6 +151,9 @@ def main(argv):
         if rem:
             lines.append(f"- batch job id: `{rem.get('job_id')}` (state `{rem.get('state')}`, "
                          f"`{rem.get('instance_type')}` {rem.get('lifecycle')})")
+            compat = runner_compat_line(rem)
+            if compat:
+                lines.append(compat)
         lines += model_input_lines(env)
         lines.append("")
         meas = [m["name"] for m in r["corners"][0]["measurements"]]
