@@ -533,8 +533,22 @@ def test_batch_hosts_keeps_every_shard_inside_the_fleet_ceiling():
         if hosts > 1:
             worse = _math.ceil(units / (hosts - 1)) * timeout + gdb.BATCH_JOB_OVERHEAD_S
             assert worse > gdb.BATCH_MAX_JOB_S
-    # The bare request's 1800 s is what forces one unit per job (recommended_hosts: 72).
-    assert gdb.batch_hosts(72, 1800) == 72
+    # The bare request's timeout is what forces one unit per job under its own profile.
+    assert gdb.batch_hosts(72, gdb.PSAT_BARE_TIMEOUT_S, gdb.BATCH_SIMLONG_MAX_JOB_S) == 72
+
+
+def test_batch_hosts_judges_a_request_against_its_own_profiles_ceiling():
+    """`ceiling_s` is the selected image profile's, never always the default's."""
+    timeout = gdb.BATCH_SIMLONG_MAX_JOB_S - gdb.BATCH_JOB_OVERHEAD_S
+    # One unit at the `simlong` limit fits `simlong` exactly (the ceiling is inclusive)
+    # and is refused under the default profile, where no sharding rescues it.
+    assert gdb.batch_hosts(72, timeout, gdb.BATCH_SIMLONG_MAX_JOB_S) == 72
+    with pytest.raises(ValueError, match="no remote.hosts value fits"):
+        gdb.batch_hosts(72, timeout)
+    # The longer ceiling is consulted, not merely permissive: eight units at 1740 s
+    # each are two per default-profile job and four per `simlong` job.
+    assert gdb.batch_hosts(8, 1740) == 4
+    assert gdb.batch_hosts(8, 1740, gdb.BATCH_SIMLONG_MAX_JOB_S) == 2
 
 
 def test_batch_hosts_refuses_a_timeout_no_sharding_can_rescue():
@@ -561,7 +575,7 @@ def test_the_matched_request_carries_the_matrix_and_the_bare_one_stays_nominal()
     figures are not comparable with it (its harmonic terminations differ), so it
     stays a one-cell request and evidences no judged row."""
     bare, match = gdb.psat_request("bare"), gdb.psat_request("match")
-    assert "remote" not in bare                   # unchanged; its run carries the warning
+    assert bare["remote"]["hosts"] == len(gdb.drive_grid_dbm())   # one drive point per job
     n_units = gdb.pvt_cell_count() * len(gdb.drive_grid_match_dbm())
     assert match["remote"]["hosts"] == gdb.batch_hosts(n_units, gdb.PSAT_MATCH_TIMEOUT_S)
     # Bare: one corner per drive point, at the one nominal cell.
@@ -587,6 +601,52 @@ def test_the_matched_request_carries_the_matrix_and_the_bare_one_stays_nominal()
         assert req["batch"]["capacity_wait_s"] == 600
     assert match["netlist"] == "psat_sweep_match.spice"
     assert match["options"]["timeout_s"] == gdb.PSAT_MATCH_TIMEOUT_S
+
+
+def test_the_bare_request_runs_on_simlong_at_the_most_a_one_unit_job_can_carry():
+    """The bare sweep's per-unit timeout is only fittable under `simlong`, so the
+    request must select that profile and shard one drive point per job (#202).
+
+    `klt` bounds a job at `timeout_s x units + overhead` against the selected
+    image profile's ceiling and kills it there; a request that raised the timeout
+    without the profile would be warned and then lose every unit of a killed job.
+    """
+    bare = gdb.psat_request("bare")
+    assert bare["options"]["timeout_s"] == gdb.PSAT_BARE_TIMEOUT_S
+    assert bare["batch"]["image_profile"] == "simlong" == gdb.PSAT_BARE_IMAGE_PROFILE
+    # The limit itself: a bound equal to the ceiling is inside it, one second more is not.
+    assert gdb.PSAT_BARE_TIMEOUT_S + gdb.BATCH_JOB_OVERHEAD_S == gdb.BATCH_SIMLONG_MAX_JOB_S
+    assert gdb.BATCH_SIMLONG_MAX_JOB_S > gdb.BATCH_MAX_JOB_S
+    # One unit per job, so the bound klt assesses is exactly that limit.
+    assert bare["remote"] == {"hosts": len(bare["corners"]["supply_v"]["vamp"])}
+    assert gdb.batch_hosts(1, gdb.PSAT_BARE_TIMEOUT_S, gdb.BATCH_SIMLONG_MAX_JOB_S) == 1
+    with pytest.raises(ValueError, match="no remote.hosts value fits"):
+        gdb.batch_hosts(1, gdb.PSAT_BARE_TIMEOUT_S + 1, gdb.BATCH_SIMLONG_MAX_JOB_S)
+    # The matched request, whose 300 s fits the default profile, is left on it.
+    assert "image_profile" not in gdb.psat_request("match")["batch"]
+
+
+def test_the_trial_is_the_bare_sweep_s_top_drive_point_alone_on_its_own_terms():
+    """The #202 trial unit is derived from the committed bare request, so what it
+    times is a sweep unit: the same deck, options and profile, one drive point."""
+    bare, trial = gdb.psat_request("bare"), gdb.psat_trial_request()
+    assert gdb.PSAT_TRIAL_REQUEST_REL in gdb.outputs()
+    assert trial["netlist"] == bare["netlist"]
+    assert trial["models"] == bare["models"]
+    assert trial["analysis"] == bare["analysis"]
+    assert trial["options"] == bare["options"]
+    assert trial["batch"] == bare["batch"]
+    for section in ("process", "temperature_c"):
+        assert trial["corners"][section] == bare["corners"][section]
+    for key, axis in bare["corners"]["supply_v"].items():
+        assert trial["corners"]["supply_v"][key] == [axis[-1]]
+    vamp = bare["corners"]["supply_v"]["vamp"]
+    assert vamp[-1] == max(vamp)   # the grid's top IS its last point, so the trial is the top
+    assert trial["remote"] == {"hosts": 1}
+    # One unit names the fleet itself (a `batch` host default would keep it on the host);
+    # the sweep, a grid, still leaves its backend to the host default as before.
+    assert trial["backend"] == "batch"
+    assert "backend" not in bare
 
 
 # --- The PVT corner matrix (issue #173) -----------------------------------

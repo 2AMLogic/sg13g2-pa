@@ -138,13 +138,28 @@ LOADLINE_SWING_MODE = "saturated"
 # copy here shows up as a warning on the run rather than as a silently oversized job.
 BATCH_MAX_JOB_S = 3600.0
 BATCH_JOB_OVERHEAD_S = 120.0
+# The `simlong` image profile's ceiling (`batch.image_profile: "simlong"`; the fleet's
+# `BATCH_SIMLONG_MAX_JOB_SECONDS`), the longest whole-job ceiling a `klt sim` job can
+# run under. A one-unit job's bound is `options.timeout_s + overhead` and a bound equal
+# to the ceiling is inside it, so the longest per-unit timeout it can carry is the
+# difference, 7080 s.
+BATCH_SIMLONG_MAX_JOB_S = 7200.0
+PSAT_SIMLONG_MAX_UNIT_TIMEOUT_S = 7080
 # Per-unit timeout for the matched sweep. The committed bare-deck run measured
 # 6.87-7.54 s per drive point (72 corners, `psat_sweep.report.json` `runtime_s`), and the
 # matched deck simulates the same transient with two extra ideal passives, so 300 s is
-# ~40x the worst measured unit. The bare deck's 1800 s is ~250x it, which is what forces
-# that request's one-unit-per-job sharding (`recommended_hosts: 72`); 300 s lets whole
-# shards fit the ceiling, so `remote.hosts` below is a handful rather than one per point.
+# ~40x the worst measured unit; 300 s lets whole shards fit the ceiling, so
+# `remote.hosts` below is a handful rather than one per point.
 PSAT_MATCH_TIMEOUT_S = 300
+# Per-unit timeout for the bare sweep. Through the PDK `rppd` bias resistor (decision
+# record 0008) one drive point's transient is minutes, not the ~7 s the ideal-resistor
+# deck ran, and 1800 s no longer covers it. The operator ruling of 2026-12-24 on #202
+# runs the bare sweep on `simlong` at the most a one-unit job can carry, so this is
+# that profile's limit and not a measured figure: one drive point per job, each with the
+# whole ceiling to itself. The trial corner of that ruling is what measures the unit.
+PSAT_BARE_TIMEOUT_S = PSAT_SIMLONG_MAX_UNIT_TIMEOUT_S
+# The fleet image profile the bare sweep runs under, as `batch.image_profile` names it.
+PSAT_BARE_IMAGE_PROFILE = "simlong"
 # Top of the matched drive grid, dBm available. The matched sweep EXTENDS the bare grid
 # upward; it does not shift it (see `drive_grid_match_dbm`). Both ends are set by the
 # first matched run, `sim/psat-sweep/records/20261114-032358-651c0cf-match.{md,json}`,
@@ -266,7 +281,7 @@ def drive_grid_match_dbm():
     pts += [round(coarse_top + fine * (k + 1), 1) for k in range(n_fine)]
     return pts
 
-def batch_hosts(unit_count, per_unit_timeout_s):
+def batch_hosts(unit_count, per_unit_timeout_s, ceiling_s=BATCH_MAX_JOB_S):
     """The smallest ``remote.hosts`` whose largest shard stays inside the fleet ceiling.
 
     Mirrors `klt`'s own pre-submit assessment (`sim_batch._assess_job_ceiling`): a job's
@@ -276,6 +291,9 @@ def batch_hosts(unit_count, per_unit_timeout_s):
     length: adding drive points cannot quietly push a shard past the ceiling, where every
     unit of an over-running job is reported ``batch_job_timeout``.
 
+    ``ceiling_s`` is the ceiling of the request's ``batch.image_profile``: the default
+    profile's ``BATCH_MAX_JOB_S``, or ``BATCH_SIMLONG_MAX_JOB_S`` under ``simlong``.
+
     A job's unit capacity is that bound solved for ``units``,
     ``floor((ceiling - overhead) / timeout)``. A nonpositive timeout has no such
     capacity, so it is refused rather than divided by.
@@ -284,13 +302,13 @@ def batch_hosts(unit_count, per_unit_timeout_s):
         raise ValueError(
             f"per_unit_timeout_s must be positive, got {per_unit_timeout_s:g}s: a zero or "
             f"negative timeout gives a job no finite unit capacity against the fleet's "
-            f"{BATCH_MAX_JOB_S:g}s whole-job ceiling")
-    per_job = math.floor((BATCH_MAX_JOB_S - BATCH_JOB_OVERHEAD_S) / per_unit_timeout_s)
+            f"{ceiling_s:g}s whole-job ceiling")
+    per_job = math.floor((ceiling_s - BATCH_JOB_OVERHEAD_S) / per_unit_timeout_s)
     if per_job < 1:
         raise ValueError(
             f"a single unit's bound ({per_unit_timeout_s:g}s + "
             f"{BATCH_JOB_OVERHEAD_S:g}s) already exceeds the fleet's whole-job ceiling "
-            f"({BATCH_MAX_JOB_S:g}s); no remote.hosts value fits -- lower the timeout")
+            f"({ceiling_s:g}s); no remote.hosts value fits -- lower the timeout")
     return math.ceil(unit_count / per_job)
 
 
@@ -1136,10 +1154,10 @@ def psat_request(variant="bare"):
         # nominal-cell run remains the item-9 cold start and the termination
         # the matched record's figures are explicitly NOT compared against.
         grid = drive_grid_dbm()
-        return _request(
+        req = _request(
             f"{b['name']}.spice",
             {"kind": "tran", "args": f"{TRAN_STEP_S * 1e12:.6g}p {TRAN_STOP_S * 1e9:.6g}n"},
-            {"timeout_s": 1800, "keep_artifacts": True, "waveforms": True,
+            {"timeout_s": PSAT_BARE_TIMEOUT_S, "keep_artifacts": True, "waveforms": True,
              "capture_only": True, "save_mode": "netlist"},
             corners_extra={"supply_v": {
                 "vamp": [round(amp_v(p), 9) for p in grid],
@@ -1147,7 +1165,33 @@ def psat_request(variant="bare"):
             }},
             batch=True,
         )
+        # One drive point per `simlong` job: that profile's ceiling is what makes the
+        # per-unit timeout above fittable at all, and one unit per job is the only
+        # sharding that holds a bound equal to it.
+        req["batch"]["image_profile"] = PSAT_BARE_IMAGE_PROFILE
+        req["remote"] = {"hosts": batch_hosts(len(grid), PSAT_BARE_TIMEOUT_S,
+                                              BATCH_SIMLONG_MAX_JOB_S)}
+        return req
     return _psat_match_request(drive_grid_match_dbm())
+
+
+# The bare sweep's trial unit (operator ruling of 2026-12-24 on #202: one corner first,
+# on `simlong`, before the 72-corner sweep): the committed bare request reduced to the
+# TOP of its drive grid, as one job. Same deck, options and profile as every sweep unit,
+# so a trial that fits its per-unit timeout is that request's most-driven point fitting.
+# It names the batch backend itself: under a `batch` host default klt keeps a one-unit
+# run on the submitting host, and the figure the ruling waits on is the fleet's.
+PSAT_TRIAL_REQUEST_REL = "sim/psat-sweep/psat_sweep_trial.request.json"
+
+
+def psat_trial_request():
+    """The bare sweep's top-drive corner alone, as one fleet job."""
+    req = psat_request("bare")
+    for key, axis in req["corners"]["supply_v"].items():
+        req["corners"]["supply_v"][key] = axis[-1:]
+    req["remote"] = {"hosts": 1}
+    req["backend"] = "batch"
+    return req
 
 
 # The six port vectors `sparams.s_from_nodes` reads. Declared once, as both
@@ -1225,6 +1269,9 @@ def outputs():
         # matched deck under a sparse low-drive axis. No deck of its own and no
         # declared-matrix file -- it is not a matrix bench.
         P1DBREF_PROBE_REQUEST_REL: j(p1dbref_probe_request()),
+        # The bare sweep's trial unit (the #202 ruling's one corner first): the
+        # committed bare request at its top drive point alone. No deck of its own.
+        PSAT_TRIAL_REQUEST_REL: j(psat_trial_request()),
     }
 
 
