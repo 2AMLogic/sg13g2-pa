@@ -1,0 +1,10 @@
+klt: batch job klt-sim-0abeb3c11027 submitting to s3://<bucket>/jobs/klt-sim-0abeb3c11027
+klt sim: batch job klt-sim-0abeb3c11027: submitted
+{
+  "schema_version": 1,
+  "error": {
+    "command": "sim",
+    "message": "batch backend failed: batch-fleet-provision.sh launch failed (exit 75): error: 32 vCPU already running + 384 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -192 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 600s exhausted after 6 launch attempt(s))",
+    "code": "batch_no_capacity"
+  }
+}

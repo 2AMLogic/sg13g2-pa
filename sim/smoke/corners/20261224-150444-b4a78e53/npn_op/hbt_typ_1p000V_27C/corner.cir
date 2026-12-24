@@ -1,0 +1,27 @@
+* klt sim -- generated corner deck, do not edit
+.lib /home/ubuntu/.cache/sg13g2-pa/pdk-root/ihp-sg13g2/libs.tech/ngspice/models/cornerHBT.lib hbt_typ
+.include /home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/smoke/npn_op.spice
+.temp 27
+.control
+save all
+alter vdd=1.0
+op 
+echo klt_expr_begin ic
+let ic = -i(vdd)
+print ic
+echo klt_expr_end
+echo klt_expr_begin ib
+let ib = -i(vb)
+print ib
+echo klt_expr_end
+echo klt_expr_begin vbe
+let vbe = v(b)
+print vbe
+echo klt_expr_end
+echo klt_expr_begin vce
+let vce = v(c)
+print vce
+echo klt_expr_end
+quit
+.endc
+.end
