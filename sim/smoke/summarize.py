@@ -42,10 +42,11 @@ def model_input_lines(env):
     - `staged_model_inputs[]`  files the client shipped with the request;
     - `corner_section_libs[]`  the corner `.lib` the deck sections into;
     - `osdi_preload_runner_resolved[]`  objects the runner resolved from its own
-      install. At the pinned klt these carry `entry` and `reason` only -- no
+      install. The klt 0.9.0 reports carry `entry` and `reason` only -- no
       digest is obtainable from the report (2AMLogic/klayout-tools#5562) -- so
       the record states the absence rather than printing a client-side hash
-      that did not describe the run.
+      that did not describe the run. A report that does carry a `sha256` (the
+      0.10.0 ones do) has it printed.
     """
     staged = env.get("staged_model_inputs") or []
     libs = [c for c in (env.get("corner_section_libs") or []) if c.get("sha256")]
