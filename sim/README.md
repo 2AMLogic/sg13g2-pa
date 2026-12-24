@@ -246,20 +246,24 @@ hierarchical path where the client requires a top-level instance.
 ### The P1dB linear-reference probe (`run_p1dbref_probe.sh`, issue #192)
 
 The spec's Output P1dB row requires the reference gain to come from "drive >= 20 dB below
-the compressing level". The committed matched grid **cannot** reach that region: klt
-names a unit by a corner id whose supply-axis values are formatted to three decimals
-(`vamp=0.010`), so below ~10 mV of source amplitude -- about -35.7 dBm available into
-50 ohm -- no <= 1 dB spaced drive grid keeps one bucket per point (the
-klayout-tools#5870 collision class; `assert_pvt_corner_ids_distinct` refuses it at
-generation time), and `reduce_sweep` forbids steps above 1 dB before Psat. The grid
-bottom of -36.0 dBm is therefore an **encoding floor**, and the matrix record's
-reference points sit only ~8-16 dB below each cell's compression. The encoding gap is
-filed with klayout-tools (friction protocol): klayout-tools#7132.
+the compressing level". The committed matched grid **does not** reach that region. Its
+bottom of -36.0 dBm available was an **encoding floor** under the klt client it was built
+on (0.9.0), which formatted each supply-axis value in a unit's corner id to three
+decimals (`vamp=0.010`), artifact directory included, so below ~10 mV of source amplitude
+-- about -35.7 dBm available into 50 ohm -- no <= 1 dB spaced drive grid kept one unit
+per point (the klayout-tools#5870 collision class), and `reduce_sweep` forbids steps
+above 1 dB before Psat. The pinned client (0.10.0) spells supply values losslessly and
+refuses a duplicated corner id itself at the runners' `klt sim --dry-run`, so the floor
+is gone and the repo keeps no corner-id screen of its own (issue #382). The committed
+grid, its records and the probe's records are unchanged: extending the grid down and
+retiring the probe would change a bench and need new fleet records, which is a separate
+decision. As committed, the matrix record's reference points sit only ~8-16 dB below
+each cell's compression.
 
-Until it closes, `run_p1dbref_probe.sh` measures what the grid cannot: the SAME
+Until that decision, `run_p1dbref_probe.sh` measures what the grid does not: the SAME
 committed matched deck (byte-identical, no bench fact changes) under a sparse low-drive
-axis -- `P1DBREF_PROBE_GRID_DBM`, -56..-36 dBm available at 4 dB steps, the finest tested
-spacing whose corner ids stay distinct down to the encoding's floor -- over every
+axis -- `P1DBREF_PROBE_GRID_DBM`, -56..-36 dBm available at 4 dB steps, the spacing the
+0.9.0 encoding allowed down to -56 dBm -- over every
 declared cell (one fleet submit, 162 units; request committed as
 `psat_sweep_match_p1dbref.request.json`). Its append-only record
 (`records/<id>-p1dbref.{md,json}`) compares each cell against the committed matrix

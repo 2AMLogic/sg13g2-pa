@@ -6,16 +6,17 @@
 
 The probe (issue #192, "check the compression measurement first") measures the
 gain-vs-drive curve of every declared PVT cell at drives the committed matched grid
-cannot reach. klt names a unit by a corner id whose supply-axis values are formatted to
-three decimals, so below ~10 mV of source amplitude no <= 1 dB spaced drive grid keeps
-one bucket per point (klayout-tools#5870's collision class; the gap is filed with
-klayout-tools under the friction protocol, klayout-tools#7132). The committed grid
-therefore stops at
+cannot reach. That grid's bottom was set under the klt 0.9.0 client, which formatted
+the supply-axis values of a unit's corner id to three decimals, so below ~10 mV of
+source amplitude no <= 1 dB spaced drive grid kept one unit per point
+(klayout-tools#5870's collision class; the pinned 0.10.0 spells supply values
+losslessly, and extending the committed grid is a separate decision). The committed
+grid therefore stops at
 -36.0 dBm available -- roughly 8-16 dB below each cell's compression, against the spec's
 "drive >= 20 dB below the compressing level" (Output P1dB row). The probe reuses the
 COMMITTED matched deck unchanged (same load, harmonic terminations, extraction nodes)
 and swaps only the drive axis for `gen_dut_benches.P1DBREF_PROBE_GRID_DBM`: 4 dB
-spacing, the finest tested that stays bucket-distinct down to -56 dBm available, whose
+spacing, what that 3-decimal encoding allowed down to -56 dBm available, whose
 lowest point is 28 dB under the earliest measured compression.
 
 Per cell, against the committed matrix record passed as <matrix-record.json>:
@@ -198,17 +199,21 @@ def render(rid, git_sha, dirty, klt_v, ng_v, rep, matrix, out_json, dut):
     w("")
     w("**What this probe is.** The spec's Output P1dB row takes its reference gain "
       "from the linear region of the sweep, at drive >= 20 dB below the compressing "
-      "level. The committed matched grid cannot reach that region: klt's corner-id "
-      "encoding rounds supply-axis values to three decimals, so below ~10 mV of "
-      "source amplitude no <= 1 dB spaced drive grid keeps one bucket per point "
-      "(klayout-tools#5870's collision class), and the grid stops at "
+      "level. The committed matched grid does not reach that region: its bottom "
+      "was set under the klt 0.9.0 client, whose corner-id encoding rounded "
+      "supply-axis values to three decimals, so below ~10 mV of source amplitude "
+      "no <= 1 dB spaced drive grid kept one unit per point "
+      "(klayout-tools#5870's collision class; the pinned 0.10.0 spells them "
+      "losslessly, and extending the grid is a separate decision), and the grid "
+      "stops at "
       f"{gdb.drive_grid_match_dbm()[0]:.1f} dBm available -- roughly 8-16 dB "
       "below each cell's compression. This probe runs "
       f"the committed matched deck (`{bench['name']}.spice`, klt input "
       f"`{dut['deck_content_hash']}`) under a sparse low-drive axis "
       f"({gdb.P1DBREF_PROBE_GRID_DBM[0]:g}..{gdb.P1DBREF_PROBE_GRID_DBM[-1]:g} dBm "
-      "available, 4 dB steps -- the finest tested spacing whose corner ids stay "
-      "distinct), over every declared cell. It is compared against the committed "
+      "available, 4 dB steps -- the spacing that encoding allowed down to "
+      f"{gdb.P1DBREF_PROBE_GRID_DBM[0]:g} dBm), over every declared cell. It is "
+      "compared against the committed "
       f"matrix record `{matrix.get('record_id')}`.")
     w("")
     w("**Simulated** (ngspice transient), same extractor and extraction nodes as the "
