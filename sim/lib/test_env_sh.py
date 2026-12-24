@@ -882,7 +882,7 @@ exit "${TRIAL_KLT_RC:-0}"
 """
 
 
-def run_psat_trial(extra_env=None):
+def run_psat_trial(extra_env=None, runner_args=()):
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         bench = tmp / "sim" / "psat-sweep"
@@ -904,7 +904,7 @@ sim_resolve_klt() {{ KLT_CMD=("{tmp}/klt-stub"); KLT_VERSION=klt-stub; }}
         argv_log.touch()
         env = dict(os.environ, ARGV_LOG=str(argv_log))
         env.update(extra_env or {})
-        proc = subprocess.run(["bash", str(bench / "run_psat_trial.sh")],
+        proc = subprocess.run(["bash", str(bench / "run_psat_trial.sh"), *runner_args],
                               capture_output=True, text=True, env=env, timeout=120)
         argv = argv_log.read_text().splitlines()
         corners = bench / "corners"
@@ -976,3 +976,38 @@ def test_the_trial_verdict_is_inclusive_at_the_timeout():
         proc, _, _, _ = run_psat_trial({"TRIAL_RUNTIME": runtime})
         assert proc.returncode == rc, (runtime, proc.stdout, proc.stderr)
         assert f"-> {verdict}" in proc.stdout
+
+
+def test_a_longer_capacity_wait_is_passed_to_the_one_submit():
+    # A fleet over its vCPU budget outlasts the request's 600 s; the operator's
+    # wait is klt's own --wait-for-capacity, which overrides the request's
+    # batch.capacity_wait_s inside the same single submit. The verdict, the kept
+    # artifacts and the submit count do not change with it.
+    proc, argv, runs, kept = run_psat_trial({"TRIAL_RUNTIME": "1234.5"},
+                                           runner_args=["--wait-for-capacity", "2400"])
+    assert proc.returncode == 0, (proc.stdout, proc.stderr)
+    assert "runtime 1234.5 s of the 7080 s per-unit timeout -> FITS" in proc.stdout
+    submits = _trial_submits(argv)
+    assert len(submits) == 1, argv
+    i = submits[0]
+    assert argv[i:] == ["sim", "--format", "json", "-o", argv[i + 4],
+                        "--wait-for-capacity", "2400", "psat_sweep_trial.request.json"]
+    assert len(runs) == 1 and runs[0].endswith("-trial"), runs
+    assert any(k.endswith("/psat_sweep_trial.report.json") for k in kept), kept
+    assert not any("waveform.raw" in k for k in kept), kept
+
+
+def test_a_bad_capacity_wait_or_an_unknown_argument_is_a_usage_error():
+    # Nothing is submitted on a malformed wait, and a value is never guessed.
+    for args in (["--wait-for-capacity"], ["--wait-for-capacity", "600s"],
+                 ["--wait-for-capacity", "-1"], ["--wait-for-capacity", "600", "extra"],
+                 ["--wait", "600"], ["600"]):
+        proc, argv, runs, _ = run_psat_trial({"TRIAL_RUNTIME": "1"}, runner_args=args)
+        assert proc.returncode == 2, (args, proc.stdout, proc.stderr)
+        assert argv == [] and runs == [], (args, argv, runs)
+        assert "run_psat_trial.sh:" in proc.stderr, (args, proc.stderr)
+    proc, argv, _, _ = run_psat_trial({"TRIAL_RUNTIME": "1"},
+                                      runner_args=["--wait-for-capacity", "0"])
+    # 0 is klt's own "one attempt": a valid budget, not a usage error.
+    assert proc.returncode == 0, (proc.stdout, proc.stderr)
+    assert "--wait-for-capacity" in argv and "0" in argv, argv

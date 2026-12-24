@@ -15,12 +15,26 @@
 # drive point is not a sweep. One `klt sim` request, submitted once -- the capacity
 # wait is the request's batch.capacity_wait_s, and a refusal that outlasts it is
 # reported, never rerun locally. Needs python3.
+#   run_psat_trial.sh --wait-for-capacity SECONDS
+# waits longer than the request's 600 s, for a fleet that is over its vCPU
+# budget: klt re-launches the same job with backoff inside the one submit, and a
+# refusal that outlasts the longer budget is reported the same way.
 # Exit codes: 0 the corner ran inside its timeout; 1 the run failed or the corner did
-# not finish inside it (the report says which); 3 preflight failed; 4 id collision.
+# not finish inside it (the report says which); 2 a bad argument; 3 preflight failed;
+# 4 id collision.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BENCH="psat_sweep_trial"
+WAIT_ARGS=()
+case "${1:-}" in
+  "") ;;
+  --wait-for-capacity)
+    [[ $# == 2 && "${2:-}" =~ ^[0-9]+$ ]] \
+      || { echo "run_psat_trial.sh: --wait-for-capacity requires a whole number of seconds" >&2; exit 2; }
+    WAIT_ARGS=(--wait-for-capacity "$2") ;;
+  *) echo "run_psat_trial.sh: unknown argument '$1' (want --wait-for-capacity SECONDS or nothing)" >&2; exit 2 ;;
+esac
 # shellcheck source=../env.sh
 source "${SCRIPT_DIR}/../env.sh"
 sim_require_pdk run_psat_trial.sh --dut-passives
@@ -32,7 +46,7 @@ python3 -I "${SCRIPT_DIR}/../lib/gen_dut_benches.py" --check
 sim_begin_record --suffix "-trial" --pathspec sim --pathspec design \
     --pathspec ':!sim/psat-sweep/records' --pathspec ':!sim/psat-sweep/corners'
 failed=0
-sim_run_one "${BENCH}"
+sim_run_one "${BENCH}" ${WAIT_ARGS[@]+"${WAIT_ARGS[@]}"}
 sim_gate_logs
 # The waveform is large and regenerable; the report, the stderr and the log are kept.
 find "${OUT}" -name 'waveform.raw' -delete -o -name 'waveform.raw.json' -delete
