@@ -654,6 +654,29 @@ def test_partial_run_evidence_preserves_cell_verdicts(
     assert "| -- | -- | -- | met |" in md and "| -- | -- | -- | missed |" in md
 
 
+def test_a_round_that_lost_shards_to_a_capacity_refusal_still_renders(tmp_path):
+    """klt pads a shard with no fleet block in `remote.fleet` with null. A
+    shared-fleet `batch_no_capacity` refusal produces exactly that report (a
+    matched run on the DR 0008 DUT, 2026-12-23, lost 257 of 261 shards), and the
+    record must still be written -- it is the evidence a resume continues from."""
+    run = tmp_path / "corners" / "rid"
+    run.mkdir(parents=True)
+    (run / "psat_sweep_match.stderr").write_text(
+        "klt: batch job klt-sim-0001 submitting\n")
+    remote = {"fleet": [None, {"job_id": "klt-sim-0001",
+                               "client_submitted_at": "2026-12-23T22:11:38Z"},
+                        None, None],
+              "unlaunched_shards": 3, "resumable": True}
+    cells = [dict(ALL_MET), dict(ALL_MET, proc="hbt_wcs")]   # two cells: the matrix path
+    md, _doc = _findings_render(tmp_path, cells, remote=remote, report_dir=run)
+    conditions = md.split("## Conditions\n", 1)[1].split("\n## ", 1)[0]
+    assert "1 of 4 fleet shards in this report's final round (round-local)" in conditions
+    assert "klt's shard map counts 3 shards submitted but never launched" in conditions
+    assert ("1 of 4 final-fleet entries carry `client_submitted_at`, "
+            "3 of them null (no fleet block)") in conditions
+    assert "`resumable`" in conditions           # the round-local caveat still reads
+
+
 def test_the_committed_matched_run_separates_fallback_from_missed():
     sidecar = Path(REPO, "sim/psat-sweep/records/20261121-003533-b2746d0-match.json")
     findings = PSAT._findings_md(json.loads(sidecar.read_text())["cells"])
