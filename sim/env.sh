@@ -360,16 +360,16 @@ sim_run_one() {
 sim_dry_run_corner_ids() {
   # sim_dry_run_corner_ids <name>
   #
-  # The pre-submit unit screen for a matrix bench (issue #173): run
-  # `klt sim --dry-run` on <name>.request.json (nothing is simulated or
-  # submitted), then fail unless every expanded unit has a DISTINCT
-  # corner_id. klt names a unit and its artifact directory by that id and
-  # formats supply axis values to three decimals, so two close values
-  # collapse onto one unit (2AMLogic/klayout-tools#5870) -- silently, unless
-  # something counts. This is the authoritative screen (the generator holds a
-  # mirror of the format that fails at generation time); both run before any
-  # fleet submit. Writes ${OUT}/<name>.dry-run.json (committed evidence of
-  # the check).
+  # The pre-submit dry run of a matrix bench (issue #173): `klt sim
+  # --dry-run` on <name>.request.json expands the corner grid (nothing is
+  # simulated or submitted) and exits non-zero on a request klt refuses --
+  # among others two declared points that resolve to one corner_id, which
+  # the pinned client (0.10.0) refuses itself during the expansion, since
+  # they would share one artifact directory. Nothing counts the ids a second
+  # time here: a non-zero exit stops the runner before any fleet submit.
+  # Writes ${OUT}/<name>.dry-run.json, the expanded unit list and shard
+  # count (committed evidence of the check; sim/lib/batch_provenance.py
+  # reads its `hosts`).
   #
   # Needs, from the caller: SCRIPT_DIR, OUT, KLT_CMD (sim_resolve_klt), SIM_SCRIPT_NAME.
   local name="$1" rc=0
@@ -379,22 +379,7 @@ sim_dry_run_corner_ids() {
     echo "${SIM_SCRIPT_NAME}: ${name}: klt sim --dry-run exited ${rc} (see ${OUT}/${name}.dry-run.stderr)" >&2
     return 1
   fi
-  python3 -I - "${OUT}/${name}.dry-run.json" "${SIM_SCRIPT_NAME}: ${name}" <<'PY' || return 1
-import collections
-import json
-import sys
-
-doc = json.load(open(sys.argv[1]))
-ids = [u.get("corner_id") for u in (doc.get("units") or [])]
-dups = sorted(i for i, n in collections.Counter(ids).items() if n > 1 or i is None)
-if not ids or dups:
-    print(f"{sys.argv[2]}: DRY_RUN_CORNER_ID_COLLISION: {dups[:5]}"
-          f" ({len(dups)} bad of {len(ids)} units) -- klt collapses close supply"
-          " axis values onto one corner id (klayout-tools#5870); not submitting.",
-          file=sys.stderr)
-    sys.exit(1)
-print(f"{sys.argv[2]}: dry run: {len(ids)} units, corner ids distinct")
-PY
+  echo "${SIM_SCRIPT_NAME}: ${name}: klt sim --dry-run: unit manifest ${OUT}/${name}.dry-run.json"
 }
 
 sim_corner_matrix_check() {
@@ -496,9 +481,9 @@ sim_run_matrix_bench() {
   # waveform cleanup and the bare variant's strict path.
   #
   # BEFORE the submit -- a failure exits 1 here, so the backend never sees a
-  # rejected request: screen the per-unit corner ids (klt collapses close
-  # supply values onto one corner id, 2AMLogic/klayout-tools#5870) and check
-  # the request against the declared matrix (`klt corner-matrix` conformance).
+  # rejected request: dry-run the request (klt expands the grid and refuses a
+  # duplicated corner id itself at the pinned 0.10.0) and check the request
+  # against the declared matrix (`klt corner-matrix` conformance).
   #
   # The backend is the host's (KLT_SIM_BACKEND=batch on the dispatch worker:
   # a 27-cell grid is fleet work); sim_run_one submits once -- the capacity

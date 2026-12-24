@@ -23,7 +23,8 @@
 #
 # NOT a matrix bench: no `klt corner-matrix` gate runs here (the probe's
 # coverage is its own low-drive axis, not the declared 27-cell box); the
-# pre-submit corner-id screen still runs, and the record says what ran. Like
+# pre-submit dry run still runs (klt refuses a duplicated corner id there),
+# and the record says what ran. Like
 # the matched deck, the probe is a study bench outside the item-9 inventory.
 #
 # Needs python3 + numpy. Exit codes: 0 ok; 1 the run, a gate or the record
