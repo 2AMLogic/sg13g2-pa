@@ -149,7 +149,29 @@ def test_a_resumed_sharded_run_reports_whole_run_provenance(tmp_path):
     assert "7505 s" in out                      # 10:00:00 -> 12:05:05, gap included
     assert "launch-to-completion" in out        # not submit-to-terminal
     assert "no completion timestamp for 1 receipt-backed job" in out
-    assert "round-local" in out and "`unlaunched_shards`" in out and "`resumable`" in out
+    assert "round-local" in out and "`resumable`" in out
+    assert ("`unlaunched_shards` counts shards submitted but never launched over "
+            "klt's whole shard map") in out        # klt's shard map, never a round
+    assert "round's tail" not in out
+
+
+def test_both_helpers_scope_the_unlaunched_count_to_the_shard_map(tmp_path):
+    """One record, one scope for `unlaunched_shards`: beside a null slot
+    `remote_md` counts klt's shard map, and the stale-tail bullet says the same
+    (issue #375). Each field is described only when the report carries it."""
+    run = _run_dir(tmp_path, declared=2)
+    both = {"fleet": [{"job_id": "klt-sim-0000"}, None],
+            "unlaunched_shards": 3, "resumable": True}
+    line, whole = remote_md(both), sharded_run_md("rid", run, "psat_sweep_match", both)
+    assert "klt's shard map counts 3 shards submitted but never launched" in line
+    assert "over klt's whole shard map" in whole and "`resumable` is klt's" in whole
+    assert "round's tail" not in line + whole
+    only_flag = {"fleet": [{"job_id": "klt-sim-0000"}, None], "resumable": True}
+    whole = sharded_run_md("rid", run, "psat_sweep_match", only_flag)
+    assert "`resumable` is klt's" in whole and "never launched" not in whole
+    only_count = {"fleet": [{"job_id": "klt-sim-0000"}, None], "unlaunched_shards": 3}
+    whole = sharded_run_md("rid", run, "psat_sweep_match", only_count)
+    assert "over klt's whole shard map" in whole and "`resumable`" not in whole
 
 
 def test_whole_run_provenance_names_the_null_fleet_entries(tmp_path):
@@ -227,3 +249,25 @@ def test_the_committed_matched_run_provenance_matches_its_artifacts():
         "39 fleet shards in this report's final round (round-local); provider ")
     assert "never launched" not in loc
     assert "478 s" in loc
+
+
+def test_the_committed_matched_run_does_not_scope_the_unlaunched_count_to_the_final_round():
+    """The same completed resume: its final round launched 39/39 and no fleet slot
+    is null, yet the report carries `unlaunched_shards: 65`. That is klt's
+    shard-map count, not the final round's, and the stale-tail bullet must say so
+    (issue #375) -- neither field is attributed to the final round."""
+    run = Path(__file__).resolve().parents[1] / "psat-sweep/corners/20261121-003533-b2746d0-match"
+    remote = json.loads((run / "psat_sweep_match.report.json").read_text())["environment"]["remote"]
+    assert remote["unlaunched_shards"] == 65 and remote["resumable"] is True
+    assert len(remote["fleet"]) == 39 and None not in remote["fleet"]
+    out = sharded_run_md(run.name, run, "psat_sweep_match", remote)
+    tail = out.split("; the final report's fleet line", 1)[1]
+    assert "round's tail" not in tail and "that round" not in tail
+    assert ("; `unlaunched_shards` counts shards submitted but never launched over klt's "
+            "whole shard map, which can carry entries from earlier rounds, "
+            "so it need not be the final round's; ") in tail
+    assert ("; `resumable` is klt's incomplete, resumable signal, set for a nonzero "
+            "`unlaunched_shards`, for units left unrun or for shards left unfinished, "
+            "so alone it says neither which applies nor whether the whole run "
+            "completed; ") in tail
+    assert tail.endswith("whole-run completion is the committed corner-matrix report verdict.")
