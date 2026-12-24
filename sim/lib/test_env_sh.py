@@ -811,6 +811,65 @@ def test_a_valid_psat_match_matrix_submits_exactly_once():
     assert _full_submits(argv) == 1, (argv, proc.stderr)
 
 
+def run_psat_bare(*runner_args, extra_env=None):
+    # The bare variant of the same runner, in the same temporary tree: strict
+    # sim_run_one path, no matrix screens.
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        bench = tmp / "sim" / "psat-sweep"
+        (tmp / "sim" / "lib").mkdir(parents=True)
+        (tmp / "design" / "netlist").mkdir(parents=True)
+        bench.mkdir()
+        (tmp / "sim" / "lib" / "gen_dut_benches.py").write_text(GEN_DECK_STUB)
+        (tmp / "design" / "netlist" / "sg13g2-pa.spice").write_text("* dut\n")
+        for name in ("psat_sweep.spice", "psat_sweep.request.json"):
+            (bench / name).write_text("{}\n")
+        shutil.copy(PSAT_SH, bench / "run_psat_sweep.sh")
+        _write_stub(tmp / "klt-stub", AC_KLT_STUB)
+        (tmp / "sim" / "env.sh").write_text(
+            f'''source "{ENV_SH}"
+SIM_DIR="{tmp}/sim"; REPO_ROOT="{tmp}"; SIM_PDK_PROVENANCE_JSON=""
+sim_require_pdk() {{ SIM_SCRIPT_NAME="$1"; NGSPICE_VERSION=stub; }}
+sim_require_numpy() {{ :; }}
+sim_resolve_klt() {{ KLT_CMD=("{tmp}/klt-stub"); KLT_VERSION=klt-stub; }}
+''')
+        argv_log = tmp / "argv.log"
+        argv_log.touch()
+        env = dict(os.environ, ARGV_LOG=str(argv_log), STUB_LOG=CLEAN_LOG,
+                   RECORD_ARGV_LOG=str(tmp / "rec.log"))
+        env.update(extra_env or {})
+        proc = subprocess.run(["bash", str(bench / "run_psat_sweep.sh"), *runner_args],
+                              capture_output=True, text=True, env=env, timeout=120)
+        return proc, argv_log.read_text().splitlines()
+
+
+def test_a_bare_psat_capacity_wait_reaches_the_one_submit():
+    proc, argv = run_psat_bare("--wait-for-capacity", "2100")
+    submits = [i for i in range(len(argv) - 1) if argv[i] == "sim"]
+    assert len(submits) == 1, argv
+    i = submits[0]
+    assert argv[i:] == ["sim", "--format", "json", "-o", argv[i + 4],
+                        "--wait-for-capacity", "2100", "psat_sweep.request.json"], argv
+
+
+def test_the_bare_psat_runner_without_a_wait_submits_as_before():
+    _, argv = run_psat_bare()
+    submits = [i for i in range(len(argv) - 1) if argv[i] == "sim"]
+    assert len(submits) == 1, argv
+    i = submits[0]
+    assert argv[i:] == ["sim", "--format", "json", "-o", argv[i + 4],
+                        "psat_sweep.request.json"], argv
+
+
+def test_a_bare_psat_runner_rejects_a_bad_wait_or_unknown_argument():
+    for args in (["--wait-for-capacity"], ["--wait-for-capacity", "600s"],
+                 ["--wait-for-capacity", "600", "--match"], ["--wait", "600"]):
+        proc, argv = run_psat_bare(*args)
+        assert proc.returncode == 2, (args, proc.stdout, proc.stderr)
+        assert argv == [], (args, argv)
+        assert "run_psat_sweep.sh:" in proc.stderr, (args, proc.stderr)
+
+
 def _klt_gate_order(argv):
     # Where each matrix-bench gate sits in the flat klt argv log: the dry-run
     # corner-id screen, the request check, the single full submit, the report
