@@ -71,3 +71,13 @@ def test_ft_missing_frequency_fails(tmp_path):
 def test_ft_missing_column_fails(tmp_path):
     with pytest.raises(ValueError, match="missing"):
         S.read_ft(_ft(tmp_path, drop="i(vb_n4_v82)"))
+
+
+def test_decks_carry_the_nodeset_initial_guess():
+    spec = importlib.util.spec_from_file_location(
+        "gen_bench_under_test",
+        os.path.join(os.path.dirname(__file__), "..", "device-npn13g2", "gen_bench.py"))
+    gb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gb)
+    for deck in (gb.dc_deck(), gb.ft_deck()):
+        assert ".nodeset all=0.0" in deck.splitlines()

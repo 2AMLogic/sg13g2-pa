@@ -4,6 +4,7 @@
 * h21 = |Ic_ac|/|Ib_ac|; fT ~ |h21|*f0 (see README). Bias Ic comes from the
 * dc family (same Nx, Vbe, corner, temperature, Vce).
 * Circuit body only (klt sim owns .control/.end).
+.nodeset all=0.0
 Vc c 0 dc 1.0
 Vb_n1_v70 b_n1_v70 0 dc 0.70 ac 1
 Vs_n1_v70 c c_n1_v70 0

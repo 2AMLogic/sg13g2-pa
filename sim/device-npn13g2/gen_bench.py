@@ -31,6 +31,12 @@ PROCESS = ("hbt_typ", "hbt_bcs", "hbt_wcs")
 TEMPS = (-40, 27, 125)
 
 
+# Initial Newton guess only; it does not change the converged solution. Without it some 125 C
+# operating points start from a singular matrix, which klt grades `error` on a capture-only
+# request even when gmin stepping then solves the point.
+NODESET = ".nodeset all=0.0"
+
+
 def tag(nx, vbe):
     return "n%d_v%d" % (nx, round(vbe * 100))
 
@@ -42,6 +48,7 @@ def dc_deck():
            "* 4-terminal subckt, card default selft=1 (self-heating on).",
            "* Process corner and temperature come from the klt sim request.",
            "* Circuit body only (klt sim owns .control/.end).",
+           NODESET,
            "Vc c 0 dc 1.0"]
     for nx in NX:
         for vbe in VBE:
@@ -68,6 +75,7 @@ def ft_deck():
            "* h21 = |Ic_ac|/|Ib_ac|; fT ~ |h21|*f0 (see README). Bias Ic comes from the",
            "* dc family (same Nx, Vbe, corner, temperature, Vce).",
            "* Circuit body only (klt sim owns .control/.end).",
+           NODESET,
            "Vc c 0 dc %.1f" % FT_VCE]
     for nx in NX:
         for vbe in VBE:

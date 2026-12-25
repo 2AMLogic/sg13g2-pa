@@ -208,8 +208,10 @@ def main(argv):
             for d in c.get("diagnostics", []):
                 diags.append(f"- {n} `{c['corner_id']}`: status {c['status']}, {d['severity']} `{d['code']}`")
     L += sorted(set(diags)) or ["- none"]
-    L += ["", "A `singular_matrix` warning here was recovered by ngspice's dynamic gmin stepping (the "
-          "corner still reports `pass`); the tables for those corners are monotone in Vbe and Vce.", ""]
+    if any("`singular_matrix`" in d for d in diags):
+        L += ["", "A `singular_matrix` warning on a `pass` corner was recovered by ngspice's dynamic gmin "
+              "stepping. A corner with any other status is unresolved."]
+    L += ["", "Both decks set `.nodeset all=0.0` (initial Newton guess only).", ""]
     L += ["## Capture method", "",
           "- Currents are read from the captured sweep (`options.waveforms`, `capture_only`): Ic = +i(Vs_*) "
           "from the dc waveform, and the magnitudes of Ic_ac and Ib_ac from the ac waveform.", ""]
