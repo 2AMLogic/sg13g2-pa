@@ -11,6 +11,12 @@ parallel (DR 0003: 14 x `Nx=10`, 140 Nx units), so every column is one device
 and `--units` is its `Nx`: the layout draws all of them. The bias device
 `XQref` is drawn the same way, `Nx` unit cells in a row south of the array.
 
+The array's collector and ground current is carried on the thick top metals
+(issue #385): a TopMetal1 finger of each net over every device column, tapped
+down to that net's Metal2 row strap in every row, joining a TopMetal1 +
+TopMetal2 bus north (COLL, pin at the east end) and south (GND, pin at the
+west end) of the circuit.
+
 Draws, over that placement, the wiring the netlist `design/netlist/
 sg13g2-pa.spice` asks of the drawn HBTs -- collectors to COLL, bases to VB,
 emitters to GND -- and the labelled pin shapes of the ports RFIN, RFOUT, VCC
@@ -50,14 +56,20 @@ LAYERS = {
     "instance name": (63, 0),
     "Via3": (49, 0, 190), "Metal4": (50, 0), "Via4": (66, 0, 190), "Metal5": (67, 0),
     "TopVia1": (125, 0, 420), "TopMetal1": (126, 0), "MIM": (36, 0), "Vmim": (129, 0, 420),
+    "TopVia2": (133, 0, 900), "TopMetal2": (134, 0), "TopMetal2.pin": (134, 2), "TopMetal2.text": (134, 25),
 }
 ROLE = {"Metal1": "metal0", "Metal2": "metal1", "Metal3": "metal2", "Metal4": "metal3",
-        "Metal5": "metal4", "TopMetal1": "metal5"}
+        "Metal5": "metal4", "TopMetal1": "metal5", "TopMetal2": "metal6"}
 TERMINALS = ("C", "B", "E")
 CARRIES = {"COLL": "collector", "GND": "emitter", "VB": "base", "RFIN": "none", "RFOUT": "none", "VCC": "none"}
 # COLL and VREF are pins so the off-chip Lchoke and Iref can attach (decision record 0007).
 PORTS = (("RFIN", True), ("RFOUT", True), ("VCC", True), ("GND", True), ("COLL", True), ("VB", False),
          ("VREF", True))
+TOP_PORTS = ("COLL", "GND")  # pins on TopMetal2; every other port is on Metal3
+# Sheet resistance, ohm/sq: the PDK LVS deck's RSH_RES_TOPMETAL1/2 (res_extraction.lvs). A stitched
+# TopMetal1 + TopMetal2 bus is assumed to split its current as the two sheet conductances.
+TM_RSH = {"TopMetal1": 0.018, "TopMetal2": 0.011}
+TM_SHARE = {k: round((1 / v) / sum(1 / x for x in TM_RSH.values()), 4) for k, v in TM_RSH.items()}
 INSTANCE_NAME = re.compile(r"^XQ([0-9]+|ref)$")
 PROBE_TEXT = re.compile(r"^(Rb\.[12]|TAP\.B|(Cin|Cblock)\.[12]#[0-9]+)$")
 # Capacitor terminal -> (net, plate). Netlist (DR 0008): `XCin VB RFIN`, `XCblock COLL RFOUT`. The
@@ -79,9 +91,19 @@ PARAMS_UM = {
     "base_depth": 1.20,
     "base_farm_half_width": 1.20,
     "pad_cover": 0.015,
-    "trunk_offset": 0.55,
-    "trunk_width": 6.00,
-    "trunk_sep": 0.50,
+    "trunk_offset": 0.75,
+    "finger_width": 2.71,
+    "finger_half_gap": 0.82,
+    "bus_width": 29.00,
+    "coll_bus_gap": 0.50,
+    "gnd_bus_top": -23.00,
+    "gnd_pin_x": -8.00,
+    "coll_pin_offset": 7.05,
+    "pin_length": 4.00,
+    "pin_stitch_length": 8.00,
+    "stitch_pitch": 2.00,
+    "ref_strap_overhang": 6.55,
+    "rfout_y": 82.00,
     "base_trunk_width": 4.50,
     "pad_height": 4.00,
     "pad_width": 4.50,
@@ -109,7 +131,6 @@ PARAMS_UM = {
     "cap_topvia_pitch": 0.90,
     "cap_strap_width": 6.00,
     "cin_top_y": 7.00,
-    "cblock_top_y": 12.00,
 }
 MIM_C_FF_PER_UM2, MIM_C_FF_PER_UM = 1.5, 0.04  # cap_mod cmim_core: CJ = 1.5 fF/um2, CJSW = 40 aF/um
 
@@ -164,18 +185,18 @@ class Drawing:
                                 "kind": kind, "carries": carries or CARRIES[net],
                                 "devices_served": devices, "count": count, **facts})
 
-    def wire(self, net, segment, origin, layer, width, devices, count=1, record=True):
+    def wire(self, net, segment, origin, layer, width, devices, count=1, record=True, **facts):
         if record:
             self.conductor(net, segment, origin, layer, "wire", devices=devices, count=count,
-                           width_um=um(width))
+                           width_um=um(width), **facts)
 
-    def farm(self, net, segment, origin, layer, centers, devices, count=1, record=True):
+    def farm(self, net, segment, origin, layer, centers, devices, count=1, record=True, **facts):
         half = LAYERS[layer][2] // 2
         for cx, cy in centers:
             self.box(layer, cx - half, cy - half, cx + half, cy + half)
         if record:
             self.conductor(net, segment, origin, layer, "via", devices=devices, count=count,
-                           via_count=len(centers))
+                           via_count=len(centers), **facts)
 
 
 def grid(x0, y0, x1, y1, pitch):
@@ -393,23 +414,59 @@ def mim_tile(layout, p):
     return cell, count
 
 
+def via_centres(x0, y0, x1, y1, via, p):
+    """The capacitor-exit via grid of one level over a rectangle."""
+    pitch = nm(p["cap_topvia_pitch"]) if via == "TopVia1" else nm(p["via_pitch"])
+    inset = (nm(0.42) if via == "TopVia1" else nm(p["via_enclosure"])) + LAYERS[via][2] // 2
+    return grid(x0 + inset, y0 + inset, x1 - inset, y1 - inset, pitch)
+
+
+def via_count(x0, y0, x1, y1, via, p):
+    return len(via_centres(x0, y0, x1, y1, via, p))
+
+
+def tap_stack(draw, net, segment, rect, p, devices, count, record, **facts):
+    """A Metal2 strap to TopMetal1 finger stack over `rect`: Via2, Metal3, Via3, Metal4, Via4,
+    Metal5, TopVia1. `p` is in database units."""
+    x0, y0, x1, y1 = rect
+    for via, pad in (("Via2", "Metal3"), ("Via3", "Metal4"), ("Via4", "Metal5"), ("TopVia1", None)):
+        if via == "TopVia1":
+            inset, pitch = nm(0.42) + LAYERS[via][2] // 2, p["cap_topvia_pitch"]
+        else:
+            inset, pitch = p["via_enclosure"] + LAYERS[via][2] // 2, p["via_pitch"]
+        draw.farm(net, f"{segment}, {via}", "routing", via,
+                  grid(x0 + inset, y0 + inset, x1 - inset, y1 - inset, pitch),
+                  devices, count, record=record, **facts)
+        if pad:
+            draw.box(pad, x0, y0, x1, y1)
+            draw.wire(net, f"{segment}, {pad} pad", "routing", pad, min(x1 - x0, y1 - y0),
+                      devices, count, record=record, **facts)
+
+
+def top_farm(draw, x0, y0, x1, y1, p):
+    """TopVia2 centres over a TopMetal1 + TopMetal2 overlap, enclosed 0.50 um by both."""
+    inset = nm(0.5) + LAYERS["TopVia2"][2] // 2
+    centres = grid(x0 + inset, y0 + inset, x1 - inset, y1 - inset, p["stitch_pitch"])
+    half = LAYERS["TopVia2"][2] // 2
+    for cx, cy in centres:
+        draw.box("TopVia2", cx - half, cy - half, cx + half, cy + half)
+    return len(centres)
+
+
 def via_stack(draw, rect, vias, p):
     """A farm of each via layer in `vias` over `rect`, each inset by its metal enclosure."""
     for via in vias:
-        pitch = nm(p["cap_topvia_pitch"]) if via == "TopVia1" else nm(p["via_pitch"])
-        inset = (nm(0.42) if via == "TopVia1" else nm(p["via_enclosure"])) + LAYERS[via][2] // 2
-        x0, y0, x1, y1 = rect
-        draw.farm("-", "cap", "routing", via, grid(x0 + inset, y0 + inset, x1 - inset, y1 - inset, pitch),
-                  0, record=False)
+        draw.farm("-", "cap", "routing", via, via_centres(*rect, via, p), 0, record=False)
 
 
-def draw_cap(draw, top, tile, p, name, x0, outward, bottom_y, bottom_end, top_y, top_end):
+def draw_cap(draw, top, tile, p, name, x0, outward, bottom_y, bottom_end, top_y=None, top_end=None):
     """One capacitor: CAP_COLS x CAP_ROWS tiles on a shared Metal5 sheet (the bottom plate) and one
     TopMetal1 network (the top plate; straps cross the gaps). Both plates leave the array on the
     side facing the circuit (`outward` is +1 or -1 in x) and drop to Metal3: the bottom plate by a
     Metal5 tab, the top plate by a TopMetal1 strap onto a separate Metal5 island (TopVia1), then
     Via4, Metal4 and Via3. Metal3 strips run to `bottom_end` (into the pad, over `bottom_y`, a
-    (y0, y1) pair) and `top_end` (into the trunk, centred on `top_y`)."""
+    (y0, y1) pair) and `top_end` (into the trunk, centred on `top_y`). With no `top_y` the top plate
+    is left to the caller: the COLL bus runs straight onto `Cblock`'s TopMetal1."""
     side, gap = nm(p["mim_side"]), nm(p["mim_gap"])
     pitch, ins, strap = side + gap, nm(p["mim_tm1_inset"]), nm(p["cap_strap_width"])
     land_w, land_h, off = nm(p["cap_land_width"]), nm(p["cap_land_height"]), nm(p["cap_land_offset"])
@@ -443,6 +500,22 @@ def draw_cap(draw, top, tile, p, name, x0, outward, bottom_y, bottom_end, top_y,
     s0, s1 = span(off, off + land_w, bottom_end)
     draw.box("Metal3", s0, by0, s1, by1)
 
+    facts = {"carries": "none"}
+    draw.wire(name, "capacitor top-plate mesh", "routing", "TopMetal1", strap, 0, **facts)
+    draw.wire(name, "capacitor bottom-plate tab", "routing", "Metal5", by1 - by0, 0, **facts)
+    for layer in ("Metal4", "Metal3"):
+        draw.wire(name, f"capacitor bottom-plate exit, {layer}", "routing", layer,
+                  min(lx1 - lx0, by1 - by0), 0, **facts)
+    for via in ("Via4", "Via3"):
+        draw.conductor(name, f"capacitor bottom-plate exit, {via}", "routing", via, "via",
+                       via_count=via_count(lx0, by0, lx1, by1, via, p), **facts)
+    result = {"tiles": CAP_COLS * CAP_ROWS, "tile_side_um": p["mim_side"],
+              "mim_area_um2": round(CAP_COLS * CAP_ROWS * p["mim_side"] ** 2, 2),
+              "nominal_ff": round(CAP_COLS * CAP_ROWS * nominal_cap_ff(p["mim_side"]), 1),
+              "array_um": [um(x0), um(y0), um(x0 + width), um(y0 + height)]}
+    if top_y is None:
+        return result
+
     ty0, ty1 = top_y - land_h // 2, top_y + land_h // 2
     ux0, ux1 = span(off, off + land_h)
     strap0, strap1 = span(-nm(5.0), off + land_h)
@@ -452,10 +525,15 @@ def draw_cap(draw, top, tile, p, name, x0, outward, bottom_y, bottom_end, top_y,
     m0, m1 = span(off, off + land_h, top_end)
     draw.box("Metal3", m0, top_y - nm(2.0), m1, top_y + nm(2.0))
     via_stack(draw, (ux0, ty0, ux1, ty1), ("TopVia1", "Via4", "Via3"), p)
-    return {"tiles": CAP_COLS * CAP_ROWS, "tile_side_um": p["mim_side"],
-            "mim_area_um2": round(CAP_COLS * CAP_ROWS * p["mim_side"] ** 2, 2),
-            "nominal_ff": round(CAP_COLS * CAP_ROWS * nominal_cap_ff(p["mim_side"]), 1),
-            "array_um": [um(x0), um(y0), um(x0 + width), um(y0 + height)]}
+    draw.wire(name, "capacitor top-plate strap", "routing", "TopMetal1", ty1 - ty0, 0, **facts)
+    for layer in ("Metal5", "Metal4"):
+        draw.wire(name, f"capacitor top-plate island, {layer}", "routing", layer,
+                  min(ux1 - ux0, ty1 - ty0), 0, **facts)
+    draw.wire(name, "capacitor top-plate strip", "routing", "Metal3", nm(4.0), 0, **facts)
+    for via in ("TopVia1", "Via4", "Via3"):
+        draw.conductor(name, f"capacitor top-plate exit, {via}", "routing", via, "via",
+                       via_count=via_count(ux0, ty0, ux1, ty1, via, p), **facts)
+    return result
 
 
 def route(layout, top, devices, groups, cell_name, units):
@@ -463,7 +541,7 @@ def route(layout, top, devices, groups, cell_name, units):
 
     A netlist device is one column of unit cells: every row of the placement
     holds one unit of each device, so a row's straps carry the same share of
-    every device and the Metal3 trunks join the rows.
+    every device; a column's two TopMetal1 fingers join the rows.
     """
     p = {k: nm(v) for k, v in PARAMS_UM.items()}
     draw = Drawing(layout, top)
@@ -543,8 +621,7 @@ def route(layout, top, devices, groups, cell_name, units):
     vb_x0 = left - p["trunk_offset"] - p["base_trunk_width"]
     south = bottom - p["south_margin"]
     pad_h = p["pad_height"]
-    gnd_x = (right + p["trunk_offset"], right + p["trunk_offset"] + p["trunk_width"])
-    coll_x = (gnd_x[1] + p["trunk_sep"], gnd_x[1] + p["trunk_sep"] + p["trunk_width"])
+    gnd_end = right + p["ref_strap_overhang"]  # the XQref emitter strap runs this far east
     vb_x = (vb_x0, left - p["trunk_offset"])
     y1 = devices[rows[-1][0]]["bbox"].bottom
     north = y1 + coll_top
@@ -552,17 +629,16 @@ def route(layout, top, devices, groups, cell_name, units):
         first, y = r == 0, devices[row[0]]["bbox"].bottom
         draw.box("Metal1", vb_x0, y + base_bot, strap_east, y + b_top)
         draw.box("Metal2", vb_x0, y + base_bot, strap_east, y + gnd_bot - p["gap"])
-        draw.box("Metal2", strap_west, y + gnd_bot, gnd_x[1], y + gnd_top)
-        draw.box("Metal2", strap_west, y + coll_bot, coll_x[1], y + coll_top)
+        draw.box("Metal2", strap_west, y + gnd_bot, strap_east, y + gnd_top)
+        draw.box("Metal2", strap_west, y + coll_bot, strap_east, y + coll_top)
         draw.wire("VB", "base strap, Metal1", "routing", "Metal1", b_top - base_bot, n_dev, len(rows), record=first)
         draw.wire("VB", "base strap, Metal2", "routing", "Metal2", (gnd_bot - p["gap"]) - base_bot,
                   n_dev, len(rows), record=first)
-        draw.wire("GND", "emitter strap", "routing", "Metal2", gnd_top - gnd_bot, n_dev, len(rows), record=first)
-        draw.wire("COLL", "collector strap", "routing", "Metal2", coll_top - coll_bot, n_dev, len(rows), record=first)
+        # A strap is tapped under every column, so a segment carries one unit's current.
+        draw.wire("GND", "emitter strap", "routing", "Metal2", gnd_top - gnd_bot, 1, len(rows), record=first)
+        draw.wire("COLL", "collector strap", "routing", "Metal2", coll_top - coll_bot, 1, len(rows), record=first)
         for net, segment, x_range, y_range in (
-                ("VB", "base strap-to-trunk via farm", vb_x, (y + base_bot, y + gnd_bot - p["gap"])),
-                ("GND", "emitter strap-to-trunk via farm", gnd_x, (y + gnd_bot, y + gnd_top)),
-                ("COLL", "collector strap-to-trunk via farm", coll_x, (y + coll_bot, y + coll_top))):
+                ("VB", "base strap-to-trunk via farm", vb_x, (y + base_bot, y + gnd_bot - p["gap"])),):
             x0f, x1f = x_range[0] + inset[via2], x_range[1] - inset[via2]
             y0f, y1f = y_range[0] + inset[via2], y_range[1] - inset[via2]
             if x1f < x0f or y1f < y0f:
@@ -574,17 +650,65 @@ def route(layout, top, devices, groups, cell_name, units):
 
     draw.box("Metal3", vb_x[0], south, vb_x[1], y1 + gnd_bot - p["gap"])
     draw.wire("VB", "base trunk and pad", "routing", "Metal3", vb_x[1] - vb_x[0], n_units)
-    draw.box("Metal3", gnd_x[0], south, gnd_x[1], y1 + gnd_top)
-    draw.wire("GND", "ground trunk", "routing", "Metal3", gnd_x[1] - gnd_x[0], n_units)
-    draw.box("Metal3", coll_x[0], y0 + coll_bot, coll_x[1], north + pad_h)
-    draw.wire("COLL", "collector trunk", "routing", "Metal3", coll_x[1] - coll_x[0], n_units)
+
+    # ---- collector and ground distribution (issue #385): per column, one TopMetal1 finger of each
+    # net over every row, tapped to the strap in every row; a stitched TopMetal1 + TopMetal2 bus per
+    # net, north (COLL, pin east) and south (GND, pin west). Opposite pin ends even out the paths.
+    fw, fg = p["finger_width"], p["finger_half_gap"]
+    centres = [centre(devices[k]["terms"]["C"]["rect"])[0] for k in rows[0]]
+    fingers = {"GND": [(cx - fg - fw, cx - fg) for cx in centres],
+               "COLL": [(cx + fg, cx + fg + fw) for cx in centres]}
+    bus_y = {"COLL": (north + p["coll_bus_gap"], north + p["coll_bus_gap"] + p["bus_width"]),
+             "GND": (p["gnd_bus_top"] - p["bus_width"], p["gnd_bus_top"])}
+    pin_x = {"COLL": (right + p["coll_pin_offset"], right + p["coll_pin_offset"] + p["pin_length"]),
+             "GND": (p["gnd_pin_x"], p["gnd_pin_x"] + p["pin_length"])}
+    names = {"COLL": "collector", "GND": "ground"}
+    taps = {"COLL": (coll_bot, coll_top), "GND": (gnd_bot, gnd_top)}
+    for r, row in enumerate(rows):
+        y = devices[row[0]]["bbox"].bottom
+        for net, (lo, hi) in taps.items():
+            for c, (fx0, fx1) in enumerate(fingers[net]):
+                tap_stack(draw, net, f"{names[net]} strap-to-finger tap", (fx0, y + lo, fx1, y + hi), p,
+                          1, n_units, record=r == 0 and c == 0)
+    # Finger ends: COLL runs from the south row's strap up onto its bus, GND from its bus up to the
+    # north row's strap.
+    finger_y = {"COLL": (y0 + coll_bot, bus_y["COLL"][1]), "GND": (bus_y["GND"][0], y1 + gnd_top)}
+    # TopMetal2 and TopMetal1 extents of each bus. COLL's runs on to Cblock: RF only past the pin.
+    bus_x = {"COLL": (fingers["GND"][0][0], p["cblock_x_west"] - nm(1.0)),
+             "GND": (pin_x["GND"][0], fingers["GND"][-1][1])}
+    tm1_x = {"COLL": (bus_x["COLL"][0], p["cblock_x_west"] + nm(2.0)), "GND": bus_x["GND"]}
+    for net, name in names.items():
+        by0, by1 = bus_y[net]
+        bias = {"plus_bias": True} if net == "GND" else {}
+        for fx0, fx1 in fingers[net]:
+            draw.box("TopMetal1", fx0, finger_y[net][0], fx1, finger_y[net][1])
+            stitches = top_farm(draw, fx0, by0, fx1, by1, p)
+        draw.wire(net, f"{name} column finger", "routing", "TopMetal1", fw, units, n_dev)
+        draw.conductor(net, f"{name} finger-to-bus stitch", "routing", "TopVia2", "via", devices=units,
+                       count=n_dev, via_count=stitches)
+        px0, px1 = pin_x[net]
+        half = p["pin_stitch_length"] // 2
+        sx0 = max(bus_x[net][0], (px0 + px1) // 2 - half)
+        if net == "COLL":  # keep clear of the last finger's own stitches
+            sx0 = max(sx0, fingers[net][-1][1] + nm(1.5))
+        pin_stitches = top_farm(draw, sx0, by0, sx0 + p["pin_stitch_length"], by1, p)
+        draw.conductor(net, f"{name} pin stitch", "routing", "TopVia2", "via", devices=n_units,
+                       via_count=pin_stitches, current_share=TM_SHARE["TopMetal1"], **bias)
+        for layer, (x0b, x1b) in (("TopMetal1", tm1_x[net]), ("TopMetal2", bus_x[net])):
+            draw.box(layer, x0b, by0, x1b, by1)
+            draw.wire(net, f"{name} bus, {layer}", "routing", layer, by1 - by0, n_units,
+                      current_share=TM_SHARE[layer], **bias)
+        draw.wire(net, f"{name} pin, TopMetal2 alone", "routing", "TopMetal2", by1 - by0, n_units, **bias)
+    for layer in ("TopMetal1", "TopMetal2"):
+        draw.wire("COLL", f"collector feed to Cblock, {layer}", "routing", layer,
+                  bus_y["COLL"][1] - bus_y["COLL"][0], 0, carries="none")
 
     # ---- bias branch (issue #344): XQref, Nx unit cells with C and B joined (VREF), Rb (VB - VREF),
     # substrate tap. The XQref row sits south of the array, one row of the array's own wiring in
     # which collector and base are one net: collector post and base strap on Metal1 per cell, a
     # Metal2 collector band and base band along the whole row (both VREF), joined by one Metal2
-    # jumper west of the first cell; the emitter band runs east on Metal2 to the GND trunk
-    # (extended south). VREF leaves on a Metal3 pad over the jumper.
+    # jumper west of the first cell; the emitter band runs east on Metal2 into the
+    # ground fingers, down to the south bus. VREF leaves on a Metal3 pad over the jumper.
     d1 = devices[rows[0][0]]
     if d1["trans"].rot != 0 or d1["trans"].is_mirror():
         raise SystemExit("route.py: the placed HBTs are rotated; XQref is placed unrotated")
@@ -618,19 +742,37 @@ def route(layout, top, devices, groups, cell_name, units):
     draw.box("Metal2", jx0, yr + base_bot, rx1, yr + gnd_bot - p["gap"])
     draw.box("Metal2", jx0, yr + coll_bot, rx1, yr + coll_top)
     draw.box("Metal2", jx0, yr + base_bot, jx0 + jw, yr + coll_top)
-    draw.box("Metal2", rx0, yr + gnd_bot, gnd_x[1], yr + gnd_top)
-    draw.box("Metal3", gnd_x[0], yr + gnd_bot, gnd_x[1], south)
-    x0f, x1f = gnd_x[0] + inset[via2], gnd_x[1] - inset[via2]
-    draw.farm("GND", "ref emitter strap-to-trunk via farm", "routing", "Via2",
-              grid(x0f, yr + gnd_bot + inset[via2], x1f, yr + gnd_top - inset[via2], pitch), 1, record=False)
+    draw.box("Metal2", rx0, yr + gnd_bot, gnd_end, yr + gnd_top)
+    draw.wire("GND", "ref emitter strap", "routing", "Metal2", gnd_top - gnd_bot, units,
+              carries="bias-emitter")
+    # The strap drops into every ground finger clear of the VREF pad. Each tap is priced at the
+    # whole reference current.
+    under = [f for f in fingers["GND"] if f[0] > max(rx0, p["vref_pad_x"] + p["pad_width"] + nm(0.5))]
+    for i, (fx0, fx1) in enumerate(under):
+        tap_stack(draw, "GND", "ref emitter strap-to-finger tap", (fx0, yr + gnd_bot, fx1, yr + gnd_top),
+                  p, units, len(under), record=i == 0, carries="bias-emitter")
     # VREF pad on Metal3 over the first jumper.
     vx0 = p["vref_pad_x"]
     vpad = (vx0, yr + nm(0.5), vx0 + p["pad_width"], yr + nm(0.5) + pad_h)
     draw.box("Metal3", *vpad)
-    draw.farm("VREF", "ref strap-to-pad via farm", "routing", "Via2",
-              grid(max(jx0, vpad[0]) + inset[via2], max(yr + base_bot, vpad[1]) + inset[via2],
-                   min(jx0 + jw, vpad[2]) - inset[via2], min(yr + coll_top, vpad[3]) - inset[via2], pitch),
-              1, record=False)
+    vref_centres = grid(max(jx0, vpad[0]) + inset[via2], max(yr + base_bot, vpad[1]) + inset[via2],
+                        min(jx0 + jw, vpad[2]) - inset[via2], min(yr + coll_top, vpad[3]) - inset[via2], pitch)
+    vref_vias = len(vref_centres)
+    draw.farm("VREF", "ref strap-to-pad via farm", "routing", "Via2", vref_centres, 1, record=False)
+    # The Iref path, VREF pad to the XQref collectors: each piece priced at the whole reference current.
+    bias = {"carries": "bias-collector"}
+    draw.wire("VREF", "ref pad", "routing", "Metal3", p["pad_height"], units, **bias)
+    draw.conductor("VREF", "ref strap-to-pad via farm", "routing", "Via2", "via", devices=units,
+                   via_count=vref_vias, **bias)
+    draw.wire("VREF", "ref jumper", "routing", "Metal2", jw, units, **bias)
+    draw.wire("VREF", "ref collector band", "routing", "Metal2", coll_top - coll_bot, units, **bias)
+    draw.wire("VREF", "ref collector post", "routing", "Metal1", 2 * post_half, 1, units, **bias)
+    draw.conductor("VREF", "ref collector post via farm", "routing", "Via1", "via", devices=1, count=units,
+                   via_count=farm_sizes["collector post via farm"], **bias)
+    draw.wire("VREF", "ref base band", "routing", "Metal2", (gnd_bot - p["gap"]) - base_bot, units,
+              carries="base")
+    draw.wire("VB", "Rb end stubs", "routing", "Metal2", 2 * half3, units, carries="base")
+    draw.conductor("GND", "substrate tap via", "routing", "Via1", "via", via_count=1, carries="none")
     # Rb: rppd, body along x, 1 kohm at the typical sheet resistance; VB side west, VREF side east.
     body = rb_length_nm()
     ext = body - 500
@@ -651,12 +793,12 @@ def route(layout, top, devices, groups, cell_name, units):
     # Place the ptap on the XQref emitter strap (Metal2, GND). The collector post
     # can overhang the last HBT. Keep the entire tap east of both with routing clearance.
     tap_min_x = max(ref_right, rx1) + p["gap"] - min(box[2] for box in PTAP_CELL)
-    tap_max_x = gnd_x[1] - max(box[4] for box in PTAP_CELL)
+    tap_max_x = gnd_end - max(box[4] for box in PTAP_CELL)
     if tap_min_x > tap_max_x:
         raise SystemExit("route.py: no room for the substrate tap east of XQref on the GND strap")
-    # Prefer the gap before the trunk. A narrow array can put the trunk under the bias
+    # Prefer the gap just east of the array. A narrow array can put that under the bias
     # row, leaving space for the tap farther east on the same strap.
-    tx = grid_midpoint(ref_right, gnd_x[0]) - 390
+    tx = grid_midpoint(ref_right, right + p["trunk_offset"]) - 390
     if not tap_min_x <= tx <= tap_max_x:
         tx = grid_midpoint(tap_min_x, tap_max_x)
     ty = yr + (gnd_bot + gnd_top) // 2 // GRID * GRID - 390
@@ -667,13 +809,16 @@ def route(layout, top, devices, groups, cell_name, units):
     draw.box("Via1", tc[0] - half1, tc[1] - half1, tc[0] + half1, tc[1] + half1)
 
     pad_w = p["pad_width"]
+    vcc_x = (pin_x["COLL"][0], pin_x["COLL"][0] + nm(6.0))
+    rfout_x = vcc_x[1] + p["pad_clearance"]
+    vcc_y = bus_y["COLL"][1] + p["pad_clearance"]
     pads = {
         "VB": (vb_x[0], south, vb_x[1], south + pad_h),
         "RFIN": (vb_x[0] - p["pad_clearance"] - pad_w, south, vb_x[0] - p["pad_clearance"], south + pad_h),
-        "GND": (gnd_x[0], south, gnd_x[1], south + pad_h),
-        "COLL": (coll_x[0], north, coll_x[1], north + pad_h),
-        "RFOUT": (coll_x[1] + p["pad_clearance"], north, coll_x[1] + p["pad_clearance"] + pad_w, north + pad_h),
-        "VCC": (coll_x[0], north + pad_h + p["pad_clearance"], coll_x[1], north + 2 * pad_h + p["pad_clearance"]),
+        "GND": (pin_x["GND"][0], bus_y["GND"][0], pin_x["GND"][1], bus_y["GND"][1]),
+        "COLL": (pin_x["COLL"][0], bus_y["COLL"][0], pin_x["COLL"][1], bus_y["COLL"][1]),
+        "RFOUT": (rfout_x, p["rfout_y"], rfout_x + pad_w, p["rfout_y"] + pad_h),
+        "VCC": (vcc_x[0], vcc_y, vcc_x[1], vcc_y + pad_h),
         "VREF": vpad,
     }
     # ---- Cin (VB to RFIN) and Cblock (RFOUT to COLL): the bottom plate takes the pad net, the top
@@ -685,8 +830,7 @@ def route(layout, top, devices, groups, cell_name, units):
                         (pads["RFIN"][1], pads["RFIN"][3]), pads["RFIN"][2] - nm(1.0),
                         p["cin_top_y"], vb_x[0] + nm(1.0)),
         "Cblock": draw_cap(draw, top, tile, PARAMS_UM, "Cblock", p["cblock_x_west"], -1,
-                           (pads["RFOUT"][1], pads["RFOUT"][3]), pads["RFOUT"][0] + nm(1.0),
-                           p["cblock_top_y"], coll_x[1] - nm(1.0)),
+                           (pads["RFOUT"][1], pads["RFOUT"][3]), pads["RFOUT"][0] + nm(1.0)),
     }
     for name, cap in caps.items():
         cap["vmim_per_tile"] = vmim_count * vmim_count
@@ -694,12 +838,13 @@ def route(layout, top, devices, groups, cell_name, units):
         x0p, y0p, x1p, y1p = pads[name]
         if name in ("RFIN", "RFOUT", "VCC"):  # VREF's pad is drawn with its via farm
             draw.box("Metal3", x0p, y0p, x1p, y1p)
+        metal = "TopMetal2" if name in TOP_PORTS else "Metal3"
         if is_port:
-            draw.box("Metal3.pin", x0p, y0p, x1p, y1p)
-        if name not in ("VB", "GND", "COLL", "VREF"):  # these nets' trunks run on to the label
+            draw.box(f"{metal}.pin", x0p, y0p, x1p, y1p)
+        if name not in ("VB", "GND", "COLL", "VREF"):  # these nets' conductors are recorded above
             draw.wire(name, "pad", "routing", "Metal3", min(x1p - x0p, y1p - y0p), 0)
         cx, cy = (x0p + x1p) // 2, (y0p + y1p) // 2
-        draw.text("Metal3.text", name, cx, cy)
+        draw.text(f"{metal}.text", name, cx, cy)
 
     # Every unit cell is the same unrotated PDK cell, so one terminal table, measured from a
     # cell's lower-left corner, applies to each origin listed under a device.
@@ -720,7 +865,7 @@ def route(layout, top, devices, groups, cell_name, units):
                     for name, ks in sorted(origins.items(), key=lambda kv: (kv[0] == "XQref", int(kv[0][2:]) if kv[0] != "XQref" else 0))},
         "levels_um": {k: ([um(v) for v in vs] if isinstance(vs, list) else um(vs)) for k, vs in levels.items()},
         "params_um": dict(PARAMS_UM),
-        "ports": [{"name": name, "pin": is_port, "layer": "Metal3", "rect_um": [um(v) for v in pads[name]],
+        "ports": [{"name": name, "pin": is_port, "layer": "TopMetal2" if name in TOP_PORTS else "Metal3", "rect_um": [um(v) for v in pads[name]],
                    "label_um": [um((pads[name][0] + pads[name][2]) // 2), um((pads[name][1] + pads[name][3]) // 2)]}
                   for name, is_port in PORTS],
         "conductors": draw.conductors,
@@ -730,28 +875,43 @@ def route(layout, top, devices, groups, cell_name, units):
     return routing
 
 
+def label_points(layout, top):
+    """Net label -> (metal, point) for every text on a port text layer."""
+    out = []
+    for metal in ("Metal3", "TopMetal2"):
+        for s in top.shapes(layout.layer(*LAYERS[f"{metal}.text"])).each():
+            if s.is_text():
+                string, point = text_at(s)
+                out.append((string, metal, point))
+    return out
+
+
 def check_pins(layout, top):
-    """Each external port (RFIN, RFOUT, VCC, GND) needs exactly one pin shape
-    (30/2) on Metal3 that contains its label; COLL and VB stay internal labels."""
+    """Each external port needs exactly one label on its metal (TopMetal2 for TOP_PORTS, else
+    Metal3) and exactly one pin shape on that metal containing it; VB stays an internal label."""
     labels = {}
-    for s in top.shapes(layout.layer(*LAYERS["Metal3.text"])).each():
-        if s.is_text():
-            labels.setdefault(s.text_string, []).append(text_at(s)[1])
-    pins = [s.polygon for s in top.shapes(layout.layer(*LAYERS["Metal3.pin"])).each() if not s.is_text()]
-    metal = db.Region(top.begin_shapes_rec(layout.layer(*LAYERS["Metal3"][:2])))
+    for string, metal, point in label_points(layout, top):
+        labels.setdefault(string, []).append((metal, point))
     expected = [name for name, is_port in PORTS if is_port]
     for name, _ in PORTS:
         if len(labels.get(name, [])) != 1:
             raise SystemExit(f"route.py: expected one {name} label, found {len(labels.get(name, []))}")
-    for name in expected:
-        point = labels[name][0]
-        hits = [pin for pin in pins if pin.bbox().contains(point)]
-        if len(hits) != 1:
-            raise SystemExit(f"route.py: the {name} label lies on {len(hits)} pin shapes, expected 1")
-        if not (db.Region(hits[0]) - metal).is_empty():
-            raise SystemExit(f"route.py: the {name} pin shape is not on Metal3")
-    if len(pins) != len(expected):
-        raise SystemExit(f"route.py: expected {len(expected)} pin shapes, found {len(pins)}")
+    total = 0
+    for metal in ("Metal3", "TopMetal2"):
+        pins = [s.polygon for s in top.shapes(layout.layer(*LAYERS[f"{metal}.pin"])).each() if not s.is_text()]
+        total += len(pins)
+        region = db.Region(top.begin_shapes_rec(layout.layer(*LAYERS[metal][:2])))
+        for name in expected:
+            if (name in TOP_PORTS) != (metal == "TopMetal2"):
+                continue
+            label_metal, point = labels[name][0]
+            hits = [pin for pin in pins if pin.bbox().contains(point)]
+            if label_metal != metal or len(hits) != 1:
+                raise SystemExit(f"route.py: the {name} label lies on {len(hits)} pin shapes, expected 1")
+            if not (db.Region(hits[0]) - region).is_empty():
+                raise SystemExit(f"route.py: the {name} pin shape is not on {metal}")
+    if total != len(expected):
+        raise SystemExit(f"route.py: expected {len(expected)} pin shapes, found {total}")
 
 
 def probes(layout, top):
@@ -778,10 +938,8 @@ def probes(layout, top):
         else:
             out.append({"name": string, "net": nets[string], "layer": ROLE["Metal1"],
                         "x": um(point.x), "y": um(point.y)})
-    labels = sorted((text_at(s) for s in top.shapes(layout.layer(*LAYERS["Metal3.text"])).each()
-                     if s.is_text()), key=lambda t: t[0])
-    for string, point in labels:
-        out.append({"name": f"pin:{string}", "net": string, "layer": ROLE["Metal3"],
+    for string, metal, point in sorted(label_points(layout, top), key=lambda t: t[0]):
+        out.append({"name": f"pin:{string}", "net": string, "layer": ROLE[metal],
                     "x": um(point.x), "y": um(point.y)})
     return out
 
@@ -827,7 +985,22 @@ def check_rules(layout, top):
         out[f"{v}.c1"] = (vias.sized(50) - metal[below]).count()
         out[f"{over}.c"] = (vias.sized(5) - metal[upper]).count()
         out[f"{over}.c1"] = (vias.sized(50) - metal[upper]).count()
-    for name in (*metal, "Via1", "Via2", "Via3", "Via4", "TopVia1", "TopMetal1", "MIM", "Vmim", "Metal3.pin"):
+    # The thick levels: TopVia1 0.42 um (TV1.b/c/d), TopVia2 0.90 um (TV2.b/c/d), TopMetal1 and
+    # TopMetal2 width and space (TM1.a/b, TM2.a/b) and the wide TopMetal2 space TM2.bR.
+    tm1, tm2 = region("TopMetal1"), region("TopMetal2")
+    for via, v, lower, below, above, space, enc_lo, enc_hi in (
+            ("TopVia1", "TV1", region("Metal5"), "Metal5", tm1, 420, 100, 420),
+            ("TopVia2", "TV2", tm1, "TopMetal1", tm2, 1060, 500, 500)):
+        vias = region(via, True)
+        out[f"{v}.b"] = vias.space_check(space, euclidian).count()
+        out[f"{v}.c"] = (vias.sized(enc_lo) - lower).count()
+        out[f"{v}.d"] = (vias.sized(enc_hi) - above).count()
+    for n, r, width, space in (("TM1", tm1, 1640, 1640), ("TM2", tm2, 2000, 2000)):
+        out[f"{n}.a"] = r.merged().width_check(width).count()
+        out[f"{n}.b"] = r.merged().space_check(space).count()
+    out["TM2.bR"] = spacing(tm2, wide(tm2, 5000), 5000, 50000)
+    for name in (*metal, "Via1", "Via2", "Via3", "Via4", "TopVia1", "TopMetal1", "TopVia2", "TopMetal2",
+                 "MIM", "Vmim", "Metal3.pin", "TopMetal2.pin"):
         shapes = region(name)
         shapes.merged_semantics = False  # Also check vertices hidden by overlapping shapes.
         out[f"{name}.offgrid"] = shapes.grid_check(GRID, GRID).count()

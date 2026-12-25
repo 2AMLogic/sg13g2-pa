@@ -59,7 +59,9 @@
       "66/0",
       "67/0",
       "125/0",
-      "126/0"
+      "126/0",
+      "133/0",
+      "134/0"
     ],
     "layers_in_stream_without_rules": [
       "8/2",
@@ -73,7 +75,9 @@
       "52/0",
       "111/0",
       "128/0",
-      "129/0"
+      "129/0",
+      "134/2",
+      "134/25"
     ],
     "rules_checked": [
       "activ.enclosing.cont.1",
@@ -112,10 +116,16 @@
       "psd.space.1",
       "psd.width.1",
       "topmetal1.enclosing.topvia1.1",
+      "topmetal1.enclosing.topvia2.1",
       "topmetal1.space.1",
       "topmetal1.width.1",
+      "topmetal2.enclosing.topvia2.1",
+      "topmetal2.space.1",
+      "topmetal2.width.1",
       "topvia1.space.1",
       "topvia1.width.1",
+      "topvia2.space.1",
+      "topvia2.width.1",
       "via1.space.1",
       "via1.width.1",
       "via2.space.1",
@@ -139,13 +149,7 @@
       "nwell.space.pactiv.1",
       "nwell.space.pactiv.dig.1",
       "nwell.space.pactiv.hv.1",
-      "nwell.width.1",
-      "topmetal1.enclosing.topvia2.1",
-      "topmetal2.enclosing.topvia2.1",
-      "topmetal2.space.1",
-      "topmetal2.width.1",
-      "topvia2.space.1",
-      "topvia2.width.1"
+      "nwell.width.1"
     ],
     "voltage_domain_warnings": [],
     "unchecked_rules": [
@@ -479,10 +483,16 @@
       "psd.space.1",
       "psd.width.1",
       "topmetal1.enclosing.topvia1.1",
+      "topmetal1.enclosing.topvia2.1",
       "topmetal1.space.1",
       "topmetal1.width.1",
+      "topmetal2.enclosing.topvia2.1",
+      "topmetal2.space.1",
+      "topmetal2.width.1",
       "topvia1.space.1",
       "topvia1.width.1",
+      "topvia2.space.1",
+      "topvia2.width.1",
       "via1.space.1",
       "via1.width.1",
       "via2.space.1",
@@ -549,30 +559,6 @@
       {
         "id": "nwell.width.1",
         "reason": "no_applicable_geometry"
-      },
-      {
-        "id": "topmetal1.enclosing.topvia2.1",
-        "reason": "no_applicable_geometry"
-      },
-      {
-        "id": "topmetal2.enclosing.topvia2.1",
-        "reason": "no_applicable_geometry"
-      },
-      {
-        "id": "topmetal2.space.1",
-        "reason": "no_applicable_geometry"
-      },
-      {
-        "id": "topmetal2.width.1",
-        "reason": "no_applicable_geometry"
-      },
-      {
-        "id": "topvia2.space.1",
-        "reason": "no_applicable_geometry"
-      },
-      {
-        "id": "topvia2.width.1",
-        "reason": "no_applicable_geometry"
       }
     ],
     "unknown": [],
@@ -589,7 +575,12 @@
       "name": "ihp-sg13g2",
       "source": "--pdk-root flag",
       "version": "fetched:0.3.0",
-      "install": null,
+      "install": {
+        "sha256": "b3943b5757f106b62bf54d3477f76e4ea6deed9ff3e9772dab598e03b9f4b863",
+        "version": "0.3.0",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T07:18:05Z"
+      },
       "store_layout": "flat"
     },
     "deck": {
@@ -598,7 +589,7 @@
       "released": true
     },
     "input": {
-      "content_hash": "sha256:b0837500482c7bb1d0d6bdbfe5c28b0b8afa03d59c39111afba7a62acab709ed",
+      "content_hash": "sha256:69cc51cc116ce8d88b7bf3c4d25ebde25e7aeb4dcd3c9a7224c2cf66749b43f8",
       "role": "layout"
     },
     "klayout_version_mismatch": false

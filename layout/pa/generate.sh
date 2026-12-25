@@ -16,7 +16,8 @@
 # is `Nx` PDK `npn13G2` unit cells in parallel, so `klt gen bjt_array` places
 # Nx unit rows by one column per device (14 x Nx=10: 140 cells), and the
 # routing `layout/pa/route.py` draws over that placement: collectors to COLL,
-# bases to VB, emitters to GND, and the labelled pin shapes of RFIN, RFOUT, VCC
+# bases to VB, emitters to GND (collector and ground on the thick top metals,
+# issue #385), and the labelled pin shapes of RFIN, RFOUT, VCC
 # and GND (COLL and VREF are pins too). It also draws the bias branch (issue
 # #344): XQref as the same Nx unit cells in a row south of the array, Rb and a
 # substrate tap, and the two capacitors Cin (VB to RFIN) and Cblock (RFOUT to
@@ -157,7 +158,7 @@ r = json.load(open(report))
 routing = json.load(open(routing_path))
 rec = {
     "schema_version": 2,
-    "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). Every unit cell of DR 0003's sizing: klt gen bjt_array places Nx PDK npn13G2 unit cells per netlist device (14 x Nx=10, one unit row per Nx and one column per device) and layout/pa/route.py routes them: collectors to COLL, bases to VB, emitters to GND, pin shapes for RFIN, RFOUT, VCC, GND, COLL and VREF; the bias branch XQref (the same Nx unit cells in a row south of the array, collector and base on VREF), Rb (an rppd body stretched to 1 kohm, VB to VREF, substrate on GND) and one ptap substrate tap on GND; and Cin (top plate VB, bottom plate RFIN) and Cblock (top plate COLL, bottom plate RFOUT), each 12 MIM tiles (Metal5 bottom plate, TopMetal1 top plate) of 74.5 um, 100.05 pF nominal from the cmim model parameters, not extracted, the card order of decision record 0008. No Lchoke or Iref is drawn (off-chip, decision record 0007). See layout/README.md.",
+    "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). Every unit cell of DR 0003's sizing: klt gen bjt_array places Nx PDK npn13G2 unit cells per netlist device (14 x Nx=10, one unit row per Nx and one column per device) and layout/pa/route.py routes them: collectors to COLL, bases to VB, emitters to GND, collector and ground current on TopMetal1 fingers and stacked TopMetal1 + TopMetal2 buses, pin shapes for RFIN, RFOUT, VCC, GND, COLL (GND and COLL on TopMetal2) and VREF; the bias branch XQref (the same Nx unit cells in a row south of the array, collector and base on VREF), Rb (an rppd body stretched to 1 kohm, VB to VREF, substrate on GND) and one ptap substrate tap on GND; and Cin (top plate VB, bottom plate RFIN) and Cblock (top plate COLL, bottom plate RFOUT), each 12 MIM tiles (Metal5 bottom plate, TopMetal1 top plate) of 74.5 um, 100.05 pF nominal from the cmim model parameters, not extracted, the card order of decision record 0008. No Lchoke or Iref is drawn (off-chip, decision record 0007). See layout/README.md.",
     "netlist": {"path": netlist, "content_hash": sha(netlist)},
     "generator": {
         "script": script,

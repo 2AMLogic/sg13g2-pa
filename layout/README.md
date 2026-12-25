@@ -47,9 +47,12 @@ beyond them on each side). A netlist device `XQ<n>` is `Nx=10` unit cells in par
 decision record 0008), so every **column** is one device and `route.py` draws
 all ten of its units: this is the layout the PDK's own LVS runset compares
 against the schematic's `Nx=10` calls, `m=140` for the array and `m=10` for
-`XQref`. The routed array with its trunks and pads spans x -11.55 to 139.35 and
-y -20.0 to 101.67 (the bias branch included); with the two capacitors the
-stream is 672.2 x 302.2 um (x -286.1 to 386.1, y -110.6 to 191.6). Each unit
+`XQref`. The routed array with its buses and pads spans x -11.75 to 139.35 and
+y -52.0 to 127.17 (the bias branch included; the `Cblock` feed runs on east to
+x 162): 151.1 x 179.17 um, against 150.9 x 121.67 um with the Metal3 trunks.
+With the two capacitors the stream is 672.2 x 302.2 um (x -286.1 to 386.1,
+y -110.6 to 191.6), **unchanged**: the new buses lie inside the capacitors'
+extent. Each unit
 cell carries its device's netlist name as a text on 63/0: `XQ1` to `XQ14`,
 west to east, on every unit of the column; the connectivity check numbers a
 column's units south to north (`XQ<n>#1` to `XQ<n>#10`). The 14 devices are
@@ -63,23 +66,54 @@ the metal under each, and draws:
 
 | Level | COLL | VB | GND |
 |---|---|---|---|
-| Metal1 | a collector post over every collector bar, 7.6 x 5.34 um | a base strap under the base bars of each row, 125.3 x 1.44 um | the cells' own emitter strips |
+| Metal1 | a collector post over every collector bar, 7.6 x 5.34 um | a base strap under the base bars of each row | the cells' own emitter strips |
 | Via1 | 105 per post (15 x 7 on a 0.50 um pitch) | 10 per unit cell | the cells' 8 per emitter |
 | Metal2 | a collector strap per row, 3.415 um high | a base strap per row, 1.36 um high | an emitter strap per row, 3.435 um high, over the emitter pads |
-| Via2 | 84 per row into the collector trunk | 18 per row into the base trunk | 84 per row into the ground trunk |
-| Metal3 | the collector trunk, 6 um wide, up to the COLL label | the base trunk, 4.5 um wide, down to the VB label | the ground trunk, 6 um wide, down to the GND pin |
+| Via2 to TopVia1 | a tap stack under every column in every row: 35 Via2, 35 Via3, 35 Via4, 6 TopVia1, with 2.71 um Metal3/4/5 landing pads | 18 Via2 per row into the base trunk | the same tap stack as COLL |
+| Metal3 | none | the base trunk, 4.5 um wide, down to the VB label | none |
+| TopMetal1 | one 2.71 um finger per device column, up to the north bus | none | one 2.71 um finger per device column, down to the south bus |
+| TopVia2 | 14 per finger end, 56 at the pin end | none | the same |
+| TopMetal1 + TopMetal2 | a stitched 29 um bus north of the array (y 92.17 to 121.17), pin at its east end, running on to `Cblock` | none | a stitched 29 um bus south of the `XQref` row (y -52 to -23), pin at its west end |
 
-The ten rows' straps are joined only through the Metal3 trunks, so each net is
-one connected component. The rows repeat the two-row design's corridor
-unchanged: the same 9.11 um row pitch, the same 0.30 um between the Metal2
-bands, and the trunks run from the south row's straps to the north row's. The router keeps 0.30 um between the different nets
-it draws on Metal1 and Metal2 and 0.50 um on Metal3, puts every via on a
-0.50 um pitch (0.31 um between cuts: above the foundry's 0.29 um for via
-arrays larger than 3 x 3 and the deck's 0.22 um) with 0.10 um of metal around
-it on both levels (the foundry's endcap minimum is 0.05 um), and draws no via
-over a cell's contact bars. The parameters are in `pa/provenance.json` under
-`params.routing`; the levels it derived from the cells are under
-`routing.levels_um`.
+#### Collector and ground distribution (issue #385)
+
+Each net is carried up and out on the thick metals. In every row, each
+column's unit current leaves its Metal2 strap through the tap stack in the
+same column, so a strap segment carries one unit's current and not the row's.
+A column's finger collects its ten units, and the fingers join the bus. The
+two pins sit at opposite ends (COLL east, GND west), so the sum of the two
+bus lengths is about the same for every column. The buses are TopMetal1 and
+TopMetal2 drawn on top of each other and stitched with TopVia2 at every finger
+end and at the pin.
+
+**Splits assumed by the EM record.** None is simulated or extracted.
+
+- *Columns:* every unit cell carries an equal current, and each column's two
+  fingers take that column's ten. Bus and finger resistance drop will move
+  some current along the straps between columns; that is not modelled. The
+  margins at DC are 2.3x on a finger and 3.9x on a strap.
+- *Row straps:* `devices_served = 1` per segment follows from a tap under
+  every column.
+- *Stacked bus:* TopMetal1 and TopMetal2 carry current in proportion to their
+  sheet conductance, 37.93% and 62.07%, from the sheet resistances in the
+  PDK's LVS deck (`res_extraction.lvs`: 0.018 and 0.011 Ohm/sq, typical). Each
+  finger-end TopVia2 farm is priced at the finger's whole current, and each
+  pin-end farm at TopMetal1's whole share.
+- *Pins:* the pin shapes are TopMetal2 only, so each pin cross-section is
+  priced at the full array current on TopMetal2 alone.
+- *Bias branch:* every piece of the `Iref` path, and every `XQref` ground tap,
+  is priced at the whole 1 mA reference current (per unit for the ten
+  collector posts).
+
+The routed array spans 14 columns; the row straps still join the columns.
+The router keeps at least 0.30 um between the different nets it draws on
+Metal1 and Metal2, 0.50 um on Metal3 and 1.64 um between TopMetal1 fingers,
+puts every Via1 to Via4 on a 0.50 um pitch (0.31 um between cuts: above the
+foundry's 0.29 um for via arrays larger than 3 x 3 and the deck's 0.22 um)
+with 0.10 um of metal around it (the foundry's endcap minimum is 0.05 um),
+and draws no via over a cell's contact bars. The parameters are in
+`pa/provenance.json` under `params.routing`; the levels it derived from the
+cells are under `routing.levels_um`.
 
 ### Bias branch drawn by `pa/route.py` (issue #344)
 
@@ -87,7 +121,7 @@ Drawn below the array (y -20.0 to -10.3). Coordinates are um.
 
 | Device | What is drawn | Where |
 |---|---|---|
-| `XQref` | ten PDK `npn13G2` unit cells (`Nx=10`; the same fixed cell as the array's), each named by an `XQref` text on 63/0. Wired like one array row in which collector and base are one net: a collector post and a base strap on Metal1 per cell; a Metal2 collector band and a Metal2 base band along the whole row, both `VREF`, joined by one Metal2 jumper 1.36 um wide west of the first cell; the emitter band runs east on Metal2 to the GND trunk, which is extended south to meet it | first cell lower-left (12.45, -20.0), the row ending at x 97.45; jumper x 10.34 to 11.70 |
+| `XQref` | ten PDK `npn13G2` unit cells (`Nx=10`; the same fixed cell as the array's), each named by an `XQref` text on 63/0. Wired like one array row in which collector and base are one net: a collector post and a base strap on Metal1 per cell; a Metal2 collector band and a Metal2 base band along the whole row, both `VREF`, joined by one Metal2 jumper 1.36 um wide west of the first cell; the emitter band runs east on Metal2 and drops into each ground finger clear of the `VREF` pad | first cell lower-left (12.45, -20.0), the row ending at x 97.45; jumper x 10.34 to 11.70 |
 | `Rb` | an `rppd` poly resistor: the PDK `rppd` cell's own shapes (`sg13g2_pr.gds`, w = 0.5 um) with the body stretched to l = 1.675 um, rotated to run along x. The west end (`Rb.1`, VB) goes up Via1 and Via2 to a Metal3 stub on the VB trunk, which is extended south; the east end (`Rb.2`, VREF) goes by Metal2 to the jumper | end pads at (4.765, -15.0) and (7.0, -15.0) |
 | substrate tap | the PDK `ptap` cell's shapes (one tap, 0.78 um square) under the XQref row's emitter strap, east of the row, joined to it by one Via1 | pad centre (108.9, -15.755) |
 | `VREF` pad | Metal3 over the jumper through a Via2 farm, with a label and a pin shape | see the port table |
@@ -117,7 +151,7 @@ below). Coordinates are um.
 | bottom plate, Metal5 | `RFIN` | `RFOUT` |
 | top plate, TopMetal1 | `VB` | `COLL` |
 | bottom plate leaves | Metal5 tab, then Via4, Metal4, Via3, a 4 um Metal3 strip into the `RFIN` pad | the same, into the `RFOUT` pad |
-| top plate leaves | TopMetal1 strap, TopVia1 onto a separate Metal5 island, Via4, Metal4, Via3, a 4 um Metal3 strip at y = 7 into the `VB` trunk | the same at y = 12, into the `COLL` trunk |
+| top plate leaves | TopMetal1 strap, TopVia1 onto a separate Metal5 island, Via4, Metal4, Via3, a 4 um Metal3 strip at y = 7 into the `VB` trunk | the 29 um `COLL` bus: its TopMetal1 runs onto the top plate (to x = 162), its TopMetal2 stops at x = 159 |
 
 A tile is the PDK `cmim` cell's own construction at a larger side: the MIM
 (36/0) 74.5 um square, Metal5 0.60 um outside it (the bottom plate; the 1.00 um
@@ -153,19 +187,20 @@ still use ideal 100 pF capacitors.
 #### Where the ports terminate (pin shapes and labels, no pads)
 
 Coordinates are um in the top cell's frame, `[x0, y0, x1, y1]`. Every name is
-a text on Metal3's text layer (30/25) lying on that net's Metal3; the four
-subcircuit ports also carry a pin shape on 30/2, the PDK's `Metal3.pin`
-purpose. There are no bond pads.
+a text on its metal's text layer (30/25 for Metal3, 134/25 for TopMetal2), and
+every port also carries a pin shape on that metal's pin purpose (30/2 or
+134/2). The `COLL` and `GND` pins are on TopMetal2; the others are on Metal3.
+There are no bond pads.
 
-| Net | Metal3 shape | Label at | Pin | What it reaches |
+| Net | Shape | Label at | Pin | What it reaches |
 |---|---|---|---|---|
-| `RFIN` | `[-11.55, -3.0, -7.05, 1.0]` | `(-9.3, -1.0)` | yes | `Cin`'s bottom plate, by a Metal3 strip from the west. The shape sits 2 um west of the VB trunk |
-| `VB` | trunk `[-5.05, -15.5, -0.55, 84.22]` | `(-2.8, -1.0)` | no (internal net) | the 140 bases, `Rb`'s west end and `Cin`'s top plate (Metal3 strip at y = 7 from the west) |
-| `GND` | trunk `[120.35, -17.47, 126.35, 87.955]` | `(123.35, -1.0)` | yes, `[120.35, -3.0, 126.35, 1.0]` | the 150 emitters and the substrate tap |
-| `COLL` | trunk `[126.85, 6.265, 132.85, 95.67]` | `(129.85, 93.67)` | yes, `[126.85, 91.67, 132.85, 95.67]` | the 140 collectors and `Cblock`'s top plate (Metal3 strip at y = 12 to the east); the off-chip `Lchoke` attaches here |
-| `RFOUT` | `[134.85, 91.67, 139.35, 95.67]` | `(137.1, 93.67)` | yes | `Cblock`'s bottom plate, by a Metal3 strip to the east. 2 um east of the COLL trunk |
-| `VCC` | `[126.85, 97.67, 132.85, 101.67]` | `(129.85, 99.67)` | yes | nothing on chip: `Lchoke` and `Iref` are off-chip. 2 um north of the COLL trunk |
-| `VREF` | `[8.9, -19.5, 13.4, -15.5]` | `(11.15, -17.5)` | yes | `XQref`'s collector and base, and `Rb`'s east end |
+| `RFIN` | Metal3 `[-11.75, -3.0, -7.25, 1.0]` | `(-9.5, -1.0)` | yes | `Cin`'s bottom plate, by a Metal3 strip from the west. The shape sits 2 um west of the VB trunk |
+| `VB` | Metal3 trunk `[-5.25, -15.5, -0.75, 84.22]` | `(-3.0, -1.0)` | no (internal net) | the 140 bases, `Rb`'s west end and `Cin`'s top plate (Metal3 strip at y = 7 from the west) |
+| `GND` | TopMetal2 `[-8.0, -52.0, -4.0, -23.0]` | `(-6.0, -37.5)` | yes | the 150 emitters and the substrate tap, through the south bus |
+| `COLL` | TopMetal2 `[126.85, 92.17, 130.85, 121.17]` | `(128.85, 106.67)` | yes | the 140 collectors and `Cblock`'s top plate, through the north bus; the off-chip `Lchoke` attaches here |
+| `RFOUT` | Metal3 `[134.85, 82.0, 139.35, 86.0]` | `(137.1, 84.0)` | yes | `Cblock`'s bottom plate, by a Metal3 strip to the east. South of the COLL bus |
+| `VCC` | Metal3 `[126.85, 123.17, 132.85, 127.17]` | `(129.85, 125.17)` | yes | nothing on chip: `Lchoke` and `Iref` are off-chip. 2 um north of the COLL bus |
+| `VREF` | Metal3 `[8.9, -19.5, 13.4, -15.5]` | `(11.15, -17.5)` | yes | `XQref`'s collector and base, and `Rb`'s east end |
 
 ### Checks (local; each needs the pinned PDK)
 
@@ -198,8 +233,9 @@ root so its paths resolve there, and `klt lvs --check
 layout/reports/lvs-runset-klt-0.10.9.json` re-hashes its inputs.
 `check-connectivity.sh` writes a dated, append-only
 report under `reports/` and exits non-zero on any mismatch; its probe step first
-requires one pin shape (30/2) on Metal3 under each of the RFIN, RFOUT, VCC,
-GND, COLL and VREF labels (VB stays an internal label). The foundry's main
+requires one pin shape on the right metal under each of the RFIN, RFOUT, VCC,
+GND, COLL and VREF labels (TopMetal2 for GND and COLL, Metal3 for the rest;
+VB stays an internal label). The foundry's main
 runset has no `MIM.a/b/e/f/g` or slit rules (it runs `MIM.c`, `MIM.d` and
 `MIM.gR`); the second `klayout` command above, the foundry's `sg13g2_maximal.drc`,
 does, and flags `MIM.g`, `MIM.h`, `MIM.b` and `MIM.e` on altered copies of the
@@ -211,8 +247,8 @@ it also refuses to overwrite.
 
 ### What this layout is, and is not
 
-Stated for the committed stream, GDS sha256 `b0837500...` (2026-12-22, `klt`
-0.10.9). The earlier streams' records follow, dated.
+Stated for the committed stream, GDS sha256 `69cc51cc...` (2026-12-25, `klt`
+0.10.9). The earlier streams' records are dated and kept.
 
 - **Every unit cell of DR 0003's sizing, routed.** 140 PDK `npn13G2` unit
   cells on the array (14 devices x `Nx=10`, one column each) and 10 on the
@@ -220,10 +256,10 @@ Stated for the committed stream, GDS sha256 `b0837500...` (2026-12-22, `klt`
   bases to `VB`, emitters to `GND`; `XQref`'s collectors and bases to `VREF`
   and its emitters to `GND`; `Rb` (`VB` to `VREF`) and a substrate tap
   (`GND`). The ports `RFIN`, `RFOUT`, `VCC`, `GND`, `COLL` and `VREF`
-  terminate at the labelled Metal3 shapes above. The unit cells are unchanged
-  PDK `npn13G2`; the routing adds metal and vias only, on Metal1 to Metal3 for
-  the array and the bias branch, and on Metal3 to TopMetal1 for the
-  capacitors. `Rb` and the tap are the PDK cells' shapes (see "Bias branch").
+  terminate at the labelled shapes above. The unit cells are unchanged
+  PDK `npn13G2`; the routing adds metal and vias only, on Metal1 to TopMetal2
+  for the array, Metal1 to Metal3 for the bias branch, and Metal3 to TopMetal1
+  for the capacitors. `Rb` and the tap are the PDK cells' shapes (see "Bias branch").
 - **The netlist correspondence holds (decision record 0008).** The PDK's own
   xschem symbol (`npn13G2.sym`) writes a schematic call for LVS as
   `le=900e-9 we=70.0n m=@Nx`, so the netlist's 14 array calls of `Nx=10` are
@@ -252,7 +288,7 @@ Stated for the committed stream, GDS sha256 `b0837500...` (2026-12-22, `klt`
   net; `pa/nets.py` derives the expectation from the netlist (`Nx` units per
   device, the cards' plate order, the resistor's substrate node) and compares
   the probes' `cluster_id`s with it. Record:
-  `reports/connectivity-klt-0.10.9-20261222.json`, **508 of 508 probes
+  `reports/connectivity-klt-0.10.9-20261225.json`, **508 of 508 probes
   found, 0 problems**: `COLL` in exactly one cluster holding its 140
   collectors, `Cblock`'s 12 top-plate probes and its label; `VB` its 140
   bases, `Rb.1`, `Cin`'s 12 top-plate probes and its label; `RFIN` `Cin`'s 12
@@ -260,7 +296,7 @@ Stated for the committed stream, GDS sha256 `b0837500...` (2026-12-22, `klt`
   and its label; `GND` its 150 emitters, `TAP.B` and its label; `VREF`
   `XQref`'s 20 collector and base probes, `Rb.2` and its label; `VCC` a
   cluster of its own; no probe of one net in another net's cluster. A `klt
-  components` pass over Metal1 to TopMetal1 and their vias is the cross-check:
+  components` pass over Metal1 to TopMetal2 and their vias is the cross-check:
   exactly seven components, one label each, and `dead_metal` is empty. HBT
   recognition is not needed for this check: the curated deck still recognises
   no `npn13G2` (its first warning names 150 `dantenna` candidates, the HBTs;
@@ -277,7 +313,8 @@ Stated for the committed stream, GDS sha256 `b0837500...` (2026-12-22, `klt`
   0.10.9, so no substitute checker was needed and no tool gap was filed.
 - **DRC is `clean` on the curated deck (item 3).** `klt drc` at `klt` 0.10.9
   on this stream is `reports/drc-klt-0.10.9.json`: `status: clean`, 0
-  violations, 48 rules checked on 19 layers and 20 inapplicable. The 0.10.9
+  violations, 54 rules checked on 21 layers and 14 inapplicable (the six
+  TopVia2 and TopMetal2 rules now have geometry). The 0.10.9
   deck is larger than 0.9.1's: it now runs the Metal4, Metal5, TopMetal1,
   MIM, Via3, Via4 and TopVia1 rules the capacitors need
   (`metal5.enclosing.mim.1`, `mim.enclosing.topvia1.1`,
@@ -298,13 +335,14 @@ Stated for the committed stream, GDS sha256 `b0837500...` (2026-12-22, `klt`
   evaluates with KLayout's edge-pair checks, the values of (R), the PDK's
   layout-rules document; `generate.sh` runs it on every stream it writes, and
   on this stream every count is 0, as is the 5 nm grid check on every routed
-  metal, via and pin layer. `cont.width.1` (#58) is not waived and is not
+  metal, via and pin layer. It now also measures TopVia1 and TopVia2 spacing
+  and enclosure, TopMetal1 and TopMetal2 width and spacing, and `TM2.bR`. `cont.width.1` (#58) is not waived and is not
   re-opened here. The foundry's own decks on this stream, IHP-Open-PDK
   v0.3.0 and KLayout 0.30.12: `ihp-sg13g2.drc` (`tables=main`) returned zero
-  markers (`reports/drc-foundry-ihp-sg13g2-20261222.lyrdb`) and so did
+  markers (`reports/drc-foundry-ihp-sg13g2-20261225.lyrdb`) and so did
   `sg13g2_maximal.drc`, which carries the `MIM.a/b/e/f/g/h` and slit rules
   the main runset lacks
-  (`reports/drc-foundry-maximal-ihp-sg13g2-20261222.lyrdb`). Antenna rules
+  (`reports/drc-foundry-maximal-ihp-sg13g2-20261225.lyrdb`). Antenna rules
   were not run. Full coverage disclosure: `manifests/README.md`, "T1 item 3
   (DRC clean)". Earlier reports (`reports/drc-klt-0.9.1*.json`, the 0.7.0
   `reports/drc.json` with the `cont.width.1` artifact, and the 2026-12-10
@@ -319,49 +357,56 @@ Stated for the committed stream, GDS sha256 `b0837500...` (2026-12-22, `klt`
   `reports/lvs-klt-0.9.1.error.json`); the earlier closing-run attempt
   (2026-12-10, `reports/lvs-runset-klt-0.9.1.error.json`) stopped in the
   runset's reader on the netlist's ideal passive cards.
-- **Electromigration exceeds the DRAFT limits.** `reports/em-20261222-r2.json`
-  applies the (P) §2.15 limits from `spec/target-spec.md` to the conductor
-  geometry in `pa/provenance.json`. The currents come from the retained
-  1 kΩ design's [27-cell Psat record](../sim/psat-sweep/records/20261121-003533-b2746d0-match.md).
-  That historical ngspice transient simulation used ideal passives and an
-  off-chip match. It predates the PDK passive models in DR 0008. The earlier
-  `reports/em-20261222.json` used the discarded 10 Ω experiment.
+- **Router-drawn conductors meet the DRAFT EM DC limits; the PDK cell does
+  not.** The EM row stays DRAFT and no pass is claimed.
+  `reports/em-20261225.json` applies the (P) §2.15 limits from
+  `spec/target-spec.md` to the conductor table in `pa/provenance.json`, under
+  the splits stated in "Collector and ground distribution". The currents come
+  from the retained 1 kΩ design's [27-cell Psat
+  record](../sim/psat-sweep/records/20261121-003533-b2746d0-match.md). That
+  historical ngspice transient simulation used ideal passives and an off-chip
+  match, and predates the PDK passive models of DR 0008.
 
-  The highest simulated peak occurs at `hbt_bcs`, −40 °C, VCC 0.88 V,
-  outside the model window. Each output device carries an estimated
-  17.49 mA DC (upper bound) and 40.54 mA peak. Dividing by its ten unit
-  cells gives 1.75 mA DC and 4.05 mA peak per unit. At this point **10 of
-  23 conductors exceed a limit**. At the highest in-window peak
-  (`hbt_bcs`, −40 °C, VCC 0.80 V), each device carries 1.70 mA DC and
-  3.85 mA peak. **Three conductors exceed a limit there** — the collector
-  bar and the ground and collector trunks.
+  The worst cell is `hbt_bcs`, −40 °C, VCC 0.88 V, **outside the model
+  window**, so these figures are a sizing bound and not a pass: 17.49 mA DC
+  (upper bound) and 40.54 mA peak per device, 244.88 mA DC and 567.60 mA peak
+  for the array.
 
-  | Net | Conductor | Drawn by | Layer | Width / vias | Limit (mA) | I DC (mA) | I pk (mA) | Flag |
-  |---|---|---|---|---|---|---|---|---|
-  | COLL | collector post | routing | Metal1 | 7.60 um | 7.60 | 1.75 | 4.05 | within: DC x0.23, peak x0.53 |
-  | COLL | collector post via farm | routing | Via1 | 105 vias | 42.00 | 1.75 | 4.05 | within: DC x0.04, peak x0.10 |
-  | COLL | collector bar | pdk-cell | Metal1 | 0.24 um | 0.36 | 1.75 | 4.05 | above limit: DC x4.9, peak x11.3 |
-  | GND | emitter pad | pdk-cell | Metal2 | 1.55 um | 3.11 | 1.75 | 4.05 | above limit at peak: x1.3 |
-  | GND | emitter Metal1 strip | pdk-cell | Metal1 | 0.70 um | 0.70 | 1.75 | 4.05 | above limit: DC x2.5, peak x5.8 |
-  | GND | emitter via stack | pdk-cell | Via1 | 8 vias | 3.20 | 1.75 | 4.05 | above limit at peak: x1.3 |
-  | GND | emitter strap | routing | Metal2 | 3.44 um | 6.87 | 24.49 | 56.76 | above limit: DC x3.6, peak x8.3 |
-  | COLL | collector strap | routing | Metal2 | 3.42 um | 6.83 | 24.49 | 56.76 | above limit: DC x3.6, peak x8.3 |
-  | GND | emitter strap-to-trunk via farm | routing | Via2 | 84 vias | 33.60 | 24.49 | 56.76 | above limit at peak: x1.7 |
-  | COLL | collector strap-to-trunk via farm | routing | Via2 | 84 vias | 33.60 | 24.49 | 56.76 | above limit at peak: x1.7 |
-  | GND | ground trunk | routing | Metal3 | 6.00 um | 12.00 | 244.88 | 567.60 | above limit: DC x20.4, peak x47.3 |
-  | COLL | collector trunk | routing | Metal3 | 6.00 um | 12.00 | 244.88 | 567.60 | above limit: DC x20.4, peak x47.3 |
+  | Router-drawn conductor | Size | Limit (mA) | I DC (mA) | I pk (mA) | DC ratio | Peak ratio |
+  |---|---|---|---|---|---|---|
+  | collector post | Metal1 7.6 um | 7.60 | 1.75 | 4.05 | 0.23 | 0.53 |
+  | collector / emitter strap | Metal2 3.42 / 3.44 um | 6.83 / 6.87 | 1.75 | 4.05 | 0.26 / 0.25 | 0.59 |
+  | tap stack, weakest level (pads) | 2.71 um Metal3 to 5 | 5.42 | 1.75 | 4.05 | 0.32 | 0.75 |
+  | column finger (each net) | TopMetal1 2.71 um | 40.65 | 17.49 | 40.54 | 0.43 | 0.997 |
+  | bus, TopMetal1 share | 29 um | 435 | 92.9 / 93.3 | 215.3 | 0.21 | 0.49 |
+  | bus, TopMetal2 share | 29 um | 464 | 152.0 / 152.6 | 352.3 | 0.33 | 0.76 |
+  | **pin, TopMetal2 alone** | 29 um | 464 | 244.9 / 245.9 | 567.6 | 0.53 | **1.22** |
 
-  Each 6 µm Metal3 trunk serves all 140 array units. At the worst point,
-  its 244.88 mA DC and 567.60 mA peak reach 20.4 and 47.3 times the
-  12 mA limit. Each row strap serves 14 units and reaches 8.3 times its
-  limit at peak. The collector bar in each unit reaches 11.3 times its limit
-  at peak. The earlier one-cell-per-call layouts are recorded separately in
-  `reports/em-20261207*.json`.
+  Where two figures are given they are COLL / GND; GND adds the 1 mA reference
+  current. The two pin cross-sections are over the limit **at peak**, not at
+  DC. All other router-drawn conductors with an assessed current, including
+  the via farms and the bias-branch path, are within the limit at DC and peak
+  (bias branch: DC only).
 
-  The table shows the 12 assessed conductors. `pa/em.py` uses collector
-  current for the emitter path as well. The other 11 entries cover the base
-  path, the contact bars, and the RFIN, RFOUT and VCC pin shapes. The bench
-  extracts no base current, and (P) gives a limit per square contact.
-  The estimate also excludes the bias branch and associated trunk extensions,
-  and the capacitor tabs, straps and via stacks. The EM row remains DRAFT
-  pending the DC-vs-RMS decision in DR 0001, D-2.
+  **Conductors inside the PDK `npn13G2` cell stay over** (not waived, and not
+  changeable by the router):
+
+  | Conductor | Size | DC ratio | Peak ratio |
+  |---|---|---|---|
+  | collector bar | Metal1 0.24 um | 4.9 | 11.3 |
+  | emitter Metal1 strip | Metal1 0.70 um | 2.5 | 5.8 |
+  | emitter pad | Metal2 1.55 um | 0.56 | 1.3 |
+  | emitter via stack | 8 Via1 | 0.55 | 1.3 |
+
+  At the highest in-window peak (`hbt_bcs`, −40 °C, VCC 0.80 V; 1.70 mA DC and
+  3.85 mA peak per device) the record flags only the cell's collector bar.
+
+  **Listed with no assessed current, not reported as within limit** (size and
+  reason are on each row of the record): the base path (base via farms, straps,
+  trunk, `Rb` stubs, the `XQref` base band), because the bench extracts no base
+  current; the contact bars, which (P) limits per square contact; and the
+  RF-only or DC-blocked path (the `Cblock` feed, the capacitors' meshes, tabs,
+  straps and via stacks, the RFIN, RFOUT and VCC pads, the substrate tap via).
+  The DC-vs-RMS reading of the row is still undecided (DR 0001, D-2). The
+  earlier records `reports/em-20261222*.json` and `em-20261207*.json` describe
+  the earlier streams; on the Metal3 trunks the trunk ratio was 20.4 at DC.
