@@ -108,6 +108,18 @@ def stderr_tail(path, lines=8):
         return "<unreadable>"
 
 
+def worker_blocks(report):
+    """The fleet worker blocks a report carries, one per launched job.
+
+    A sharded submit lists them under ``remote.fleet[]`` (``null`` for a shard
+    with none); a single-job submit is itself the block, naming its ``job_id``.
+    A sharded submit that launched nothing has neither."""
+    remote = report.get("environment", {}).get("remote") or {}
+    if "fleet" in remote:
+        return [e for e in remote["fleet"] or [] if e]
+    return [remote] if remote.get("job_id") else []
+
+
 def run_summary(report):
     """(one-line status, n_requested, n_completed, remote_desc, report|None)."""
     if "__failed__" in report:
@@ -116,12 +128,7 @@ def run_summary(report):
     n_done = sum(1 for c in corners if c.get("status") == "pass")
     mc = report.get("environment", {}).get("monte_carlo") or {}
     n_req = mc.get("n")
-    remote = report.get("environment", {}).get("remote") or {}
-    # A sharded batch submit reports one entry per shard under remote.fleet[].
-    fleet = remote.get("fleet") or []
-    jobs = [e.get("job_id") for e in fleet if e.get("job_id")]
-    if not jobs and remote.get("job_id"):
-        jobs = [remote["job_id"]]
+    jobs = [e["job_id"] for e in worker_blocks(report) if e.get("job_id")]
     job_desc = ", ".join(f"`{j}`" for j in jobs)
     status = report.get("status")
     line = f"`{status}`, {n_done}/{len(corners)} corners pass" if corners else f"`{status}`"
@@ -266,8 +273,7 @@ def main(argv):
         backend = run_env.get("backend")
         if isinstance(backend, dict):
             backend = backend.get("resolved")
-        remote = run_env.get("remote") or {}
-        fleet.extend(remote.get("fleet") or ([remote] if remote else []))
+        fleet.extend(worker_blocks(report))
         _, requested, completed, _, _ = summaries[key]
         if (backend == "batch" and report.get("status") == "pass" and requested
                 and requested == completed == len(report["corners"])

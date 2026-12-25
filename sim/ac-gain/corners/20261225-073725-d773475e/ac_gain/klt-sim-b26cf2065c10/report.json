@@ -1,0 +1,513 @@
+{
+  "schema_version": 3,
+  "netlist": {
+    "path": null,
+    "scope": "external"
+  },
+  "status": "error",
+  "corner_count": 9,
+  "passed": 8,
+  "failed": 0,
+  "errored": 1,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {
+      "dc_homotopy_recovery": 2,
+      "singular_matrix": 1,
+      "timestep_too_small": 1,
+      "nonconvergence": 1,
+      "measurement": 1,
+      "analysis_aborted": 1
+    },
+    "by_severity": {
+      "info": 2,
+      "error": 5
+    },
+    "corners_with_diagnostics": 3
+  },
+  "metrics": {
+    "sim__corner__count": 9,
+    "sim__corner__passed_count": 8,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 1,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "thread_pin",
+      "lines": [
+        "set num_threads=1"
+      ],
+      "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "absent"
+    },
+    "models_lib_sha256": null,
+    "models_lib_sha256_scope": "local",
+    "netlist_sha256": "466eedc6592790b67ad7cb980e03cde5610c2483b555abd781716de509ba04ae",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "466eedc6592790b67ad7cb980e03cde5610c2483b555abd781716de509ba04ae"
+      }
+    ],
+    "threads_per_worker": 1,
+    "max_workers": 8,
+    "netlist_identity": "sha256:dfdbc509b3e19751b3f1bf9a410be2d20c79fbbb516f9d7936738eb119b6f0fa",
+    "osdi_preload": [
+      {
+        "name": "r3_cmc.osdi",
+        "path": null,
+        "scope": "external",
+        "sha256": "4fead17bc2e9cbfe3df6f106e9dbd6f2cdcd48c002af9c56c2ca0b0712fce350"
+      }
+    ],
+    "corner_section_libs": [
+      {
+        "name": "cornerHBT.lib",
+        "path": null,
+        "scope": "external",
+        "sha256": "bae3d705445de8d6b8de4aa798a0e3e5e7cab617d6495d9c56473bc5377de462"
+      },
+      {
+        "name": "cornerCAP.lib",
+        "path": null,
+        "scope": "external",
+        "sha256": "4fc4a0f17ca2aef66ca38c2d2e7cead3307b69508d304ed073129565ec1c3e56"
+      },
+      {
+        "name": "cornerRES.lib",
+        "path": null,
+        "scope": "external",
+        "sha256": "2c18502104146804444a567abfe7d00520752bf75426809f9d79f40198fe9c1e"
+      }
+    ],
+    "device_multiplier": {
+      "findings": [],
+      "note": "2 instance(s) pass m=/mult= to a subcircuit whose text is not in the scanned include closure (models supplied outside it): XCblock (cap_cmim), XCin (cap_cmim). Their vendor-mult/m= pair was not cross-checked."
+    },
+    "engine_host": "local",
+    "backend": {
+      "resolved": "local-parallel",
+      "source": "flag",
+      "requested": "local-parallel"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 9,
+    "measurements_declared": 0,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "corner:[0,\"hbt_typ/0.720V/-40C\"]/waveform_capture",
+      "corner:[1,\"hbt_typ/0.720V/27C\"]/waveform_capture",
+      "corner:[2,\"hbt_typ/0.720V/125C\"]/waveform_capture",
+      "corner:[3,\"hbt_typ/0.800V/-40C\"]/waveform_capture",
+      "corner:[4,\"hbt_typ/0.800V/27C\"]/waveform_capture",
+      "corner:[5,\"hbt_typ/0.800V/125C\"]/waveform_capture",
+      "corner:[6,\"hbt_typ/0.880V/-40C\"]/waveform_capture",
+      "corner:[7,\"hbt_typ/0.880V/27C\"]/waveform_capture"
+    ],
+    "skipped": [
+      {
+        "id": "corner:[8,\"hbt_typ/0.880V/125C\"]",
+        "reason": "no_requested_measurements"
+      }
+    ],
+    "inapplicable": [],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": [],
+    "capture_only": true
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "ihp-sg13g2",
+      "source": "PDK_ROOT environment variable",
+      "version": "store:0.3.0",
+      "install": {
+        "sha256": "8427eaebcedbd3eddcd085dd07494bc86557e73e7e3efb8aac12d1ae02e34708",
+        "version": "0.3.0",
+        "via": null,
+        "synced": null
+      },
+      "store_layout": "flat"
+    },
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:466eedc6592790b67ad7cb980e03cde5610c2483b555abd781716de509ba04ae",
+      "role": "netlist"
+    }
+  },
+  "measurements": [],
+  "corners": [
+    {
+      "corner_id": "hbt_typ/0.720V/-40C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.72
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.131,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p720V_n40C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p720V_n40C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p720V_n40C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p720V_n40C/corner.cir",
+        "complex_vectors": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p720V_n40C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_typ/0.720V/27C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.72
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.129,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p720V_27C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p720V_27C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p720V_27C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p720V_27C/corner.cir",
+        "complex_vectors": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p720V_27C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_typ/0.720V/125C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.72
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.121,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p720V_125C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p720V_125C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p720V_125C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p720V_125C/corner.cir",
+        "complex_vectors": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p720V_125C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_typ/0.800V/-40C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.8
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.12,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p800V_n40C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p800V_n40C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p800V_n40C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p800V_n40C/corner.cir",
+        "complex_vectors": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p800V_n40C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_typ/0.800V/27C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.8
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.127,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p800V_27C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p800V_27C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p800V_27C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p800V_27C/corner.cir",
+        "complex_vectors": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p800V_27C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_typ/0.800V/125C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.8
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.12,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p800V_125C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p800V_125C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p800V_125C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p800V_125C/corner.cir",
+        "complex_vectors": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p800V_125C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_typ/0.880V/-40C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.88
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.122,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p880V_n40C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p880V_n40C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p880V_n40C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p880V_n40C/corner.cir",
+        "complex_vectors": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p880V_n40C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_typ/0.880V/27C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.88
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.121,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p880V_27C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p880V_27C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p880V_27C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p880V_27C/corner.cir",
+        "complex_vectors": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p880V_27C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_typ/0.880V/125C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.88
+      },
+      "temperature_c": 125.0,
+      "status": "error",
+      "runtime_s": 6.164,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "singular_matrix",
+          "message": "Warning: singular matrix:  check nodes q.x1.xq13.qnpn13g2#baseBI and q.x1.xq8.qnpn13g2#emitter"
+        },
+        {
+          "severity": "error",
+          "code": "timestep_too_small",
+          "message": "ngspice aborted the transient: timestep too small; no results exist past the abort, so measurements beyond it produce no value (engine log: Error: Transient op failed, timestep too small).",
+          "time_s": null,
+          "timestep_s": null,
+          "node": null
+        },
+        {
+          "severity": "error",
+          "code": "nonconvergence",
+          "message": "Warning: Dynamic gmin stepping failed"
+        },
+        {
+          "severity": "error",
+          "code": "measurement",
+          "message": "[complex_vector_missing] complex vector(s) v(s1), v(in1), v(out1), v(in2), v(out2), v(s2) were not written (no rawfile): check the node names and that the AC analysis completed"
+        },
+        {
+          "severity": "error",
+          "code": "analysis_aborted",
+          "message": "analysis aborted by the engine: ac simulation(s) aborted"
+        }
+      ],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p880V_125C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p880V_125C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p880V_125C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-b26cf2065c10/outputs/artifacts/hbt_typ_0p880V_125C/corner.cir",
+        "complex_vectors": null,
+        "raw_bytes": 723
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 0
+      }
+    }
+  ]
+}

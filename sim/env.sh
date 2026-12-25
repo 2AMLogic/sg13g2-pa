@@ -406,6 +406,11 @@ sim_corner_matrix_check() {
   # (cross-checked against the report, so a tuple that never ran still fails).
   # Outcome quality is the record's job either way.
   #
+  # A unit the fleet never ran (a capacity refusal, a lost shard) is not an
+  # errored cell: klt lists it in the report with status `error`, so the tuple
+  # sets look complete and klt itself can say `coverage_complete: true`. In
+  # report mode such a report fails before the verdict is read.
+  #
   # Needs, from the caller: OUT, KLT_CMD (sim_resolve_klt), SIM_SCRIPT_NAME.
   local matrix="$1" mode="$2" src="$3" dest="$4" rc=0
   "${KLT_CMD[@]}" corner-matrix check "${matrix}" "--${mode}" "${src}" --format json \
@@ -414,11 +419,36 @@ sim_corner_matrix_check() {
     echo "${SIM_SCRIPT_NAME}: corner-matrix ${mode} check exited ${rc} (see ${OUT}/${dest}.corner-matrix-${mode}.stderr)" >&2
     return 1
   fi
-  python3 -I - "${OUT}/${dest}.corner-matrix-${mode}.json" "${SIM_SCRIPT_NAME}" "${src}" <<'PY' || return 1
+  python3 -I - "${OUT}/${dest}.corner-matrix-${mode}.json" "${SIM_SCRIPT_NAME}" "${src}" "${mode}" <<'PY' || return 1
 import json
 import sys
 
 doc = json.load(open(sys.argv[1]))
+
+
+def unrun_units(path):
+    """How many units of the report the fleet never ran to a result.
+
+    Not `unlaunched_shards`: that counts over the whole shard map and a
+    completed resume can still carry it."""
+    try:
+        rep = json.load(open(path))
+        lost = sum(
+            any(d.get("code") == "lost_shard" for d in c.get("diagnostics") or [])
+            for c in rep.get("corners") or [])
+        remote = (rep.get("environment") or {}).get("remote") or {}
+        return max(lost, remote.get("unrun_units") or 0)
+    except Exception:
+        return 0
+
+
+unrun = unrun_units(sys.argv[3]) if sys.argv[4] == "report" else 0
+if unrun:
+    print(f"{sys.argv[2]}: CORNER_MATRIX_INCOMPLETE: {unrun} unit(s) never ran "
+          "on the fleet (lost or unlaunched shards); they are not errored cells.",
+          file=sys.stderr)
+    sys.exit(1)
+
 ok = doc.get("coverage_complete")
 if ok is None:
     ok = doc.get("complete")

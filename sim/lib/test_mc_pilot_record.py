@@ -504,3 +504,33 @@ def test_conclusions_follow_draws_and_accepted_probe(tmp_path, capsys, offsets, 
     assert stats["n"] == len(offsets)
     if len(offsets) == 1:
         assert stats["stddev_sample"] is None
+
+
+def test_a_shard_that_never_launched_does_not_stop_the_run_summary():
+    """klt reports it as a null `remote.fleet[]` entry (capacity refusal)."""
+    report = {"status": "error",
+              "environment": {"remote": {"fleet": [{"job_id": "job-a"}, None]}}}
+    assert mpr.run_summary(report)[3] == "jobs `job-a`"
+
+
+def test_a_refused_run_counts_only_the_workers_that_ran(tmp_path, capsys):
+    """The 2026-12-25 reports: three of the four launched no job and carry
+    neither `fleet` nor `job_id`; the fourth has three worker blocks."""
+    corners = Path(mpr.__file__).parent / "corners" / "20261225-075836-d773475e"
+    args = []
+    for key, stem in (("dc_stat", "mc_op_stat"), ("dc_mismatch", "mc_op_mismatch"),
+                      ("ac_stat", "mc_ac_stat"), ("ac_mismatch", "mc_ac_mismatch")):
+        args.extend(["--run", f"{key}={corners / (stem + '.report.json')}"])
+    assert mpr.main(["record", "fixture", "deadbee", "0", "klt 0.10.0", "ngspice",
+                     "--models-dir", str(tmp_path),
+                     "--json-out", str(tmp_path / "out.json"), *args]) == 0
+    md = capsys.readouterr().out
+    assert "- 3 fleet entries across the reports." in md
+    assert "? / ?" not in md
+    assert "Not established. 0/4 baseline requests completed" in md
+
+
+def test_a_single_job_report_is_its_own_worker_block():
+    remote = {"job_id": "job-a", "instance_type": "m6i.large"}
+    assert mpr.worker_blocks({"environment": {"remote": remote}}) == [remote]
+    assert mpr.worker_blocks({"environment": {"remote": {"unrun_units": 100}}}) == []
