@@ -1,0 +1,9 @@
+klt: batch job klt-sim-1ac311d27c3b submitting to s3://<bucket>/jobs/klt-sim-1ac311d27c3b
+klt sim: batch job klt-sim-1ac311d27c3b: submitted
+{
+  "schema_version": 1,
+  "error": {
+    "command": "sim",
+    "message": "batch backend failed: batch-fleet-provision.sh launch failed (exit 1): WARNING: stale image for profile=sim: resolved AMI ami-001472b34c8e75632 (created 2026-12-15T03:28:50.000Z) has PinDigest=e100670f5f37837a7df69b15422b6c8ef5a9852a32fdc17c668011f97677d898, expected bf6161d96c5ce50ea9681de30a3832bc8976b063e8d4e532d8e87985313b8fcc from this checkout's infra/aws (batch-image-pins.env) \u2014 pass --require-current-image to refuse instead\nerror: cannot confirm this launch's vCPU reservation under _records/_admission/inflight/ (s3 cp of the dispatch hold failed (exit 255): aws: [ERROR]: Error when retrieving credentials from Ec2InstanceMetadata: No credentials found in credential_source referenced in profile batch-runner-submit) \u2014 refusing to launch under BATCH_MAX_VCPU=224 (batch-fleet.md \u00a7vCPU budget)"
+  }
+}

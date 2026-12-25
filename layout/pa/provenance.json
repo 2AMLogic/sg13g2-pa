@@ -1,15 +1,15 @@
 {
   "schema_version": 2,
-  "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). Every unit cell of DR 0003's sizing: klt gen bjt_array places Nx PDK npn13G2 unit cells per netlist device (14 x Nx=10, one unit row per Nx and one column per device) and layout/pa/route.py routes them: collectors to COLL, bases to VB, emitters to GND, pin shapes for RFIN, RFOUT, VCC, GND, COLL and VREF; the bias branch XQref (the same Nx unit cells in a row south of the array, collector and base on VREF), Rb (an rppd body stretched to 1 kohm, VB to VREF, substrate on GND) and one ptap substrate tap on GND; and Cin (top plate VB, bottom plate RFIN) and Cblock (top plate COLL, bottom plate RFOUT), each 12 MIM tiles (Metal5 bottom plate, TopMetal1 top plate) of 74.5 um, 100.05 pF nominal from the cmim model parameters, not extracted, the card order of decision record 0008. No Lchoke or Iref is drawn (off-chip, decision record 0007). See layout/README.md.",
+  "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). Every unit cell of DR 0003's sizing: klt gen bjt_array places Nx PDK npn13G2 unit cells per netlist device (14 x Nx=10, one unit row per Nx and one column per device) and layout/pa/route.py routes them: collectors to COLL, bases to VB, emitters to GND, collector and ground current on TopMetal1 fingers and stacked TopMetal1 + TopMetal2 buses, pin shapes for RFIN, RFOUT, VCC, GND, COLL (GND and COLL on TopMetal2) and VREF; the bias branch XQref (the same Nx unit cells in a row south of the array, collector and base on VREF), Rb (an rppd body stretched to 1 kohm, VB to VREF, substrate on GND) and one ptap substrate tap on GND; and Cin (top plate VB, bottom plate RFIN) and Cblock (top plate COLL, bottom plate RFOUT), each 12 MIM tiles (Metal5 bottom plate, TopMetal1 top plate) of 74.5 um, 100.05 pF nominal from the cmim model parameters, not extracted, the card order of decision record 0008. No Lchoke or Iref is drawn (off-chip, decision record 0007). See layout/README.md.",
   "netlist": {
     "path": "design/netlist/sg13g2-pa.spice",
     "content_hash": "sha256:caadca5ed132228dcfcf34497d853fc99082d041720f3ae1be17d149c4a25a71"
   },
   "generator": {
     "script": "layout/pa/generate.sh",
-    "script_content_hash": "sha256:029e2d989132b2ed71ff52a6733b4c73c055d86cb08105d6357b9759385a0a97",
+    "script_content_hash": "sha256:879ee75c8958b9ab005e47ccc6df8e3216f43b7caae3197bb3bd5caec570d69b",
     "routing_script": "layout/pa/route.py",
-    "routing_script_content_hash": "sha256:25678670e39f962bc6861c69aa4862ae51b564fa567669614f2e58d457952955",
+    "routing_script_content_hash": "sha256:c8112119696de8b1015f08c6d97fb70aa6c05df541764abaa55ff7de234aa856",
     "note": "A commit id cannot name the commit that contains its own provenance file; the scripts' content hashes are recorded instead."
   },
   "klt": {
@@ -35,9 +35,19 @@
       "base_depth": 1.2,
       "base_farm_half_width": 1.2,
       "pad_cover": 0.015,
-      "trunk_offset": 0.55,
-      "trunk_width": 6.0,
-      "trunk_sep": 0.5,
+      "trunk_offset": 0.75,
+      "finger_width": 2.71,
+      "finger_half_gap": 0.82,
+      "bus_width": 29.0,
+      "coll_bus_gap": 0.5,
+      "gnd_bus_top": -23.0,
+      "gnd_pin_x": -8.0,
+      "coll_pin_offset": 7.05,
+      "pin_length": 4.0,
+      "pin_stitch_length": 8.0,
+      "stitch_pitch": 2.0,
+      "ref_strap_overhang": 6.55,
+      "rfout_y": 82.0,
       "base_trunk_width": 4.5,
       "pad_height": 4.0,
       "pad_width": 4.5,
@@ -64,8 +74,7 @@
       "cap_land_offset": 4.0,
       "cap_topvia_pitch": 0.9,
       "cap_strap_width": 6.0,
-      "cin_top_y": 7.0,
-      "cblock_top_y": 12.0
+      "cin_top_y": 7.0
     }
   },
   "netlist_devices": 14,
@@ -1436,13 +1445,13 @@
         "pin": true,
         "layer": "Metal3",
         "rect_um": [
-          -11.55,
+          -11.75,
           -3.0,
-          -7.05,
+          -7.25,
           1.0
         ],
         "label_um": [
-          -9.3,
+          -9.5,
           -1.0
         ]
       },
@@ -1452,13 +1461,13 @@
         "layer": "Metal3",
         "rect_um": [
           134.85,
-          91.67,
+          82.0,
           139.35,
-          95.67
+          86.0
         ],
         "label_um": [
           137.1,
-          93.67
+          84.0
         ]
       },
       {
@@ -1467,43 +1476,43 @@
         "layer": "Metal3",
         "rect_um": [
           126.85,
-          97.67,
+          123.17,
           132.85,
-          101.67
+          127.17
         ],
         "label_um": [
           129.85,
-          99.67
+          125.17
         ]
       },
       {
         "name": "GND",
         "pin": true,
-        "layer": "Metal3",
+        "layer": "TopMetal2",
         "rect_um": [
-          120.35,
-          -3.0,
-          126.35,
-          1.0
+          -8.0,
+          -52.0,
+          -4.0,
+          -23.0
         ],
         "label_um": [
-          123.35,
-          -1.0
+          -6.0,
+          -37.5
         ]
       },
       {
         "name": "COLL",
         "pin": true,
-        "layer": "Metal3",
+        "layer": "TopMetal2",
         "rect_um": [
           126.85,
-          91.67,
-          132.85,
-          95.67
+          92.17,
+          130.85,
+          121.17
         ],
         "label_um": [
-          129.85,
-          93.67
+          128.85,
+          106.67
         ]
       },
       {
@@ -1511,13 +1520,13 @@
         "pin": false,
         "layer": "Metal3",
         "rect_um": [
-          -5.05,
+          -5.25,
           -3.0,
-          -0.55,
+          -0.75,
           1.0
         ],
         "label_um": [
-          -2.8,
+          -3.0,
           -1.0
         ]
       },
@@ -1679,7 +1688,7 @@
         "layer": "Metal2",
         "kind": "wire",
         "carries": "emitter",
-        "devices_served": 14,
+        "devices_served": 1,
         "count": 10,
         "width_um": 3.435
       },
@@ -1690,7 +1699,7 @@
         "layer": "Metal2",
         "kind": "wire",
         "carries": "collector",
-        "devices_served": 14,
+        "devices_served": 1,
         "count": 10,
         "width_um": 3.415
       },
@@ -1706,28 +1715,6 @@
         "via_count": 18
       },
       {
-        "net": "GND",
-        "segment": "emitter strap-to-trunk via farm",
-        "origin": "routing",
-        "layer": "Via2",
-        "kind": "via",
-        "carries": "emitter",
-        "devices_served": 14,
-        "count": 10,
-        "via_count": 84
-      },
-      {
-        "net": "COLL",
-        "segment": "collector strap-to-trunk via farm",
-        "origin": "routing",
-        "layer": "Via2",
-        "kind": "via",
-        "carries": "collector",
-        "devices_served": 14,
-        "count": 10,
-        "via_count": 84
-      },
-      {
         "net": "VB",
         "segment": "base trunk and pad",
         "origin": "routing",
@@ -1739,26 +1726,718 @@
         "width_um": 4.5
       },
       {
-        "net": "GND",
-        "segment": "ground trunk",
+        "net": "COLL",
+        "segment": "collector strap-to-finger tap, Via2",
         "origin": "routing",
-        "layer": "Metal3",
-        "kind": "wire",
-        "carries": "emitter",
-        "devices_served": 140,
-        "count": 1,
-        "width_um": 6.0
+        "layer": "Via2",
+        "kind": "via",
+        "carries": "collector",
+        "devices_served": 1,
+        "count": 140,
+        "via_count": 35
       },
       {
         "net": "COLL",
-        "segment": "collector trunk",
+        "segment": "collector strap-to-finger tap, Metal3 pad",
         "origin": "routing",
         "layer": "Metal3",
         "kind": "wire",
         "carries": "collector",
+        "devices_served": 1,
+        "count": 140,
+        "width_um": 2.71
+      },
+      {
+        "net": "COLL",
+        "segment": "collector strap-to-finger tap, Via3",
+        "origin": "routing",
+        "layer": "Via3",
+        "kind": "via",
+        "carries": "collector",
+        "devices_served": 1,
+        "count": 140,
+        "via_count": 35
+      },
+      {
+        "net": "COLL",
+        "segment": "collector strap-to-finger tap, Metal4 pad",
+        "origin": "routing",
+        "layer": "Metal4",
+        "kind": "wire",
+        "carries": "collector",
+        "devices_served": 1,
+        "count": 140,
+        "width_um": 2.71
+      },
+      {
+        "net": "COLL",
+        "segment": "collector strap-to-finger tap, Via4",
+        "origin": "routing",
+        "layer": "Via4",
+        "kind": "via",
+        "carries": "collector",
+        "devices_served": 1,
+        "count": 140,
+        "via_count": 35
+      },
+      {
+        "net": "COLL",
+        "segment": "collector strap-to-finger tap, Metal5 pad",
+        "origin": "routing",
+        "layer": "Metal5",
+        "kind": "wire",
+        "carries": "collector",
+        "devices_served": 1,
+        "count": 140,
+        "width_um": 2.71
+      },
+      {
+        "net": "COLL",
+        "segment": "collector strap-to-finger tap, TopVia1",
+        "origin": "routing",
+        "layer": "TopVia1",
+        "kind": "via",
+        "carries": "collector",
+        "devices_served": 1,
+        "count": 140,
+        "via_count": 6
+      },
+      {
+        "net": "GND",
+        "segment": "ground strap-to-finger tap, Via2",
+        "origin": "routing",
+        "layer": "Via2",
+        "kind": "via",
+        "carries": "emitter",
+        "devices_served": 1,
+        "count": 140,
+        "via_count": 35
+      },
+      {
+        "net": "GND",
+        "segment": "ground strap-to-finger tap, Metal3 pad",
+        "origin": "routing",
+        "layer": "Metal3",
+        "kind": "wire",
+        "carries": "emitter",
+        "devices_served": 1,
+        "count": 140,
+        "width_um": 2.71
+      },
+      {
+        "net": "GND",
+        "segment": "ground strap-to-finger tap, Via3",
+        "origin": "routing",
+        "layer": "Via3",
+        "kind": "via",
+        "carries": "emitter",
+        "devices_served": 1,
+        "count": 140,
+        "via_count": 35
+      },
+      {
+        "net": "GND",
+        "segment": "ground strap-to-finger tap, Metal4 pad",
+        "origin": "routing",
+        "layer": "Metal4",
+        "kind": "wire",
+        "carries": "emitter",
+        "devices_served": 1,
+        "count": 140,
+        "width_um": 2.71
+      },
+      {
+        "net": "GND",
+        "segment": "ground strap-to-finger tap, Via4",
+        "origin": "routing",
+        "layer": "Via4",
+        "kind": "via",
+        "carries": "emitter",
+        "devices_served": 1,
+        "count": 140,
+        "via_count": 35
+      },
+      {
+        "net": "GND",
+        "segment": "ground strap-to-finger tap, Metal5 pad",
+        "origin": "routing",
+        "layer": "Metal5",
+        "kind": "wire",
+        "carries": "emitter",
+        "devices_served": 1,
+        "count": 140,
+        "width_um": 2.71
+      },
+      {
+        "net": "GND",
+        "segment": "ground strap-to-finger tap, TopVia1",
+        "origin": "routing",
+        "layer": "TopVia1",
+        "kind": "via",
+        "carries": "emitter",
+        "devices_served": 1,
+        "count": 140,
+        "via_count": 6
+      },
+      {
+        "net": "COLL",
+        "segment": "collector column finger",
+        "origin": "routing",
+        "layer": "TopMetal1",
+        "kind": "wire",
+        "carries": "collector",
+        "devices_served": 10,
+        "count": 14,
+        "width_um": 2.71
+      },
+      {
+        "net": "COLL",
+        "segment": "collector finger-to-bus stitch",
+        "origin": "routing",
+        "layer": "TopVia2",
+        "kind": "via",
+        "carries": "collector",
+        "devices_served": 10,
+        "count": 14,
+        "via_count": 14
+      },
+      {
+        "net": "COLL",
+        "segment": "collector pin stitch",
+        "origin": "routing",
+        "layer": "TopVia2",
+        "kind": "via",
+        "carries": "collector",
         "devices_served": 140,
         "count": 1,
+        "via_count": 56,
+        "current_share": 0.3793
+      },
+      {
+        "net": "COLL",
+        "segment": "collector bus, TopMetal1",
+        "origin": "routing",
+        "layer": "TopMetal1",
+        "kind": "wire",
+        "carries": "collector",
+        "devices_served": 140,
+        "count": 1,
+        "width_um": 29.0,
+        "current_share": 0.3793
+      },
+      {
+        "net": "COLL",
+        "segment": "collector bus, TopMetal2",
+        "origin": "routing",
+        "layer": "TopMetal2",
+        "kind": "wire",
+        "carries": "collector",
+        "devices_served": 140,
+        "count": 1,
+        "width_um": 29.0,
+        "current_share": 0.6207
+      },
+      {
+        "net": "COLL",
+        "segment": "collector pin, TopMetal2 alone",
+        "origin": "routing",
+        "layer": "TopMetal2",
+        "kind": "wire",
+        "carries": "collector",
+        "devices_served": 140,
+        "count": 1,
+        "width_um": 29.0
+      },
+      {
+        "net": "GND",
+        "segment": "ground column finger",
+        "origin": "routing",
+        "layer": "TopMetal1",
+        "kind": "wire",
+        "carries": "emitter",
+        "devices_served": 10,
+        "count": 14,
+        "width_um": 2.71
+      },
+      {
+        "net": "GND",
+        "segment": "ground finger-to-bus stitch",
+        "origin": "routing",
+        "layer": "TopVia2",
+        "kind": "via",
+        "carries": "emitter",
+        "devices_served": 10,
+        "count": 14,
+        "via_count": 14
+      },
+      {
+        "net": "GND",
+        "segment": "ground pin stitch",
+        "origin": "routing",
+        "layer": "TopVia2",
+        "kind": "via",
+        "carries": "emitter",
+        "devices_served": 140,
+        "count": 1,
+        "via_count": 56,
+        "current_share": 0.3793,
+        "plus_bias": true
+      },
+      {
+        "net": "GND",
+        "segment": "ground bus, TopMetal1",
+        "origin": "routing",
+        "layer": "TopMetal1",
+        "kind": "wire",
+        "carries": "emitter",
+        "devices_served": 140,
+        "count": 1,
+        "width_um": 29.0,
+        "current_share": 0.3793,
+        "plus_bias": true
+      },
+      {
+        "net": "GND",
+        "segment": "ground bus, TopMetal2",
+        "origin": "routing",
+        "layer": "TopMetal2",
+        "kind": "wire",
+        "carries": "emitter",
+        "devices_served": 140,
+        "count": 1,
+        "width_um": 29.0,
+        "current_share": 0.6207,
+        "plus_bias": true
+      },
+      {
+        "net": "GND",
+        "segment": "ground pin, TopMetal2 alone",
+        "origin": "routing",
+        "layer": "TopMetal2",
+        "kind": "wire",
+        "carries": "emitter",
+        "devices_served": 140,
+        "count": 1,
+        "width_um": 29.0,
+        "plus_bias": true
+      },
+      {
+        "net": "COLL",
+        "segment": "collector feed to Cblock, TopMetal1",
+        "origin": "routing",
+        "layer": "TopMetal1",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "width_um": 29.0
+      },
+      {
+        "net": "COLL",
+        "segment": "collector feed to Cblock, TopMetal2",
+        "origin": "routing",
+        "layer": "TopMetal2",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "width_um": 29.0
+      },
+      {
+        "net": "GND",
+        "segment": "ref emitter strap",
+        "origin": "routing",
+        "layer": "Metal2",
+        "kind": "wire",
+        "carries": "bias-emitter",
+        "devices_served": 10,
+        "count": 1,
+        "width_um": 3.435
+      },
+      {
+        "net": "GND",
+        "segment": "ref emitter strap-to-finger tap, Via2",
+        "origin": "routing",
+        "layer": "Via2",
+        "kind": "via",
+        "carries": "bias-emitter",
+        "devices_served": 10,
+        "count": 12,
+        "via_count": 35
+      },
+      {
+        "net": "GND",
+        "segment": "ref emitter strap-to-finger tap, Metal3 pad",
+        "origin": "routing",
+        "layer": "Metal3",
+        "kind": "wire",
+        "carries": "bias-emitter",
+        "devices_served": 10,
+        "count": 12,
+        "width_um": 2.71
+      },
+      {
+        "net": "GND",
+        "segment": "ref emitter strap-to-finger tap, Via3",
+        "origin": "routing",
+        "layer": "Via3",
+        "kind": "via",
+        "carries": "bias-emitter",
+        "devices_served": 10,
+        "count": 12,
+        "via_count": 35
+      },
+      {
+        "net": "GND",
+        "segment": "ref emitter strap-to-finger tap, Metal4 pad",
+        "origin": "routing",
+        "layer": "Metal4",
+        "kind": "wire",
+        "carries": "bias-emitter",
+        "devices_served": 10,
+        "count": 12,
+        "width_um": 2.71
+      },
+      {
+        "net": "GND",
+        "segment": "ref emitter strap-to-finger tap, Via4",
+        "origin": "routing",
+        "layer": "Via4",
+        "kind": "via",
+        "carries": "bias-emitter",
+        "devices_served": 10,
+        "count": 12,
+        "via_count": 35
+      },
+      {
+        "net": "GND",
+        "segment": "ref emitter strap-to-finger tap, Metal5 pad",
+        "origin": "routing",
+        "layer": "Metal5",
+        "kind": "wire",
+        "carries": "bias-emitter",
+        "devices_served": 10,
+        "count": 12,
+        "width_um": 2.71
+      },
+      {
+        "net": "GND",
+        "segment": "ref emitter strap-to-finger tap, TopVia1",
+        "origin": "routing",
+        "layer": "TopVia1",
+        "kind": "via",
+        "carries": "bias-emitter",
+        "devices_served": 10,
+        "count": 12,
+        "via_count": 6
+      },
+      {
+        "net": "VREF",
+        "segment": "ref pad",
+        "origin": "routing",
+        "layer": "Metal3",
+        "kind": "wire",
+        "carries": "bias-collector",
+        "devices_served": 10,
+        "count": 1,
+        "width_um": 4.0
+      },
+      {
+        "net": "VREF",
+        "segment": "ref strap-to-pad via farm",
+        "origin": "routing",
+        "layer": "Via2",
+        "kind": "via",
+        "carries": "bias-collector",
+        "devices_served": 10,
+        "count": 1,
+        "via_count": 14
+      },
+      {
+        "net": "VREF",
+        "segment": "ref jumper",
+        "origin": "routing",
+        "layer": "Metal2",
+        "kind": "wire",
+        "carries": "bias-collector",
+        "devices_served": 10,
+        "count": 1,
+        "width_um": 1.36
+      },
+      {
+        "net": "VREF",
+        "segment": "ref collector band",
+        "origin": "routing",
+        "layer": "Metal2",
+        "kind": "wire",
+        "carries": "bias-collector",
+        "devices_served": 10,
+        "count": 1,
+        "width_um": 3.415
+      },
+      {
+        "net": "VREF",
+        "segment": "ref collector post",
+        "origin": "routing",
+        "layer": "Metal1",
+        "kind": "wire",
+        "carries": "bias-collector",
+        "devices_served": 1,
+        "count": 10,
+        "width_um": 7.6
+      },
+      {
+        "net": "VREF",
+        "segment": "ref collector post via farm",
+        "origin": "routing",
+        "layer": "Via1",
+        "kind": "via",
+        "carries": "bias-collector",
+        "devices_served": 1,
+        "count": 10,
+        "via_count": 105
+      },
+      {
+        "net": "VREF",
+        "segment": "ref base band",
+        "origin": "routing",
+        "layer": "Metal2",
+        "kind": "wire",
+        "carries": "base",
+        "devices_served": 10,
+        "count": 1,
+        "width_um": 1.36
+      },
+      {
+        "net": "VB",
+        "segment": "Rb end stubs",
+        "origin": "routing",
+        "layer": "Metal2",
+        "kind": "wire",
+        "carries": "base",
+        "devices_served": 10,
+        "count": 1,
+        "width_um": 0.5
+      },
+      {
+        "net": "GND",
+        "segment": "substrate tap via",
+        "origin": "routing",
+        "layer": "Via1",
+        "kind": "via",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "via_count": 1
+      },
+      {
+        "net": "Cin",
+        "segment": "capacitor top-plate mesh",
+        "origin": "routing",
+        "layer": "TopMetal1",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
         "width_um": 6.0
+      },
+      {
+        "net": "Cin",
+        "segment": "capacitor bottom-plate tab",
+        "origin": "routing",
+        "layer": "Metal5",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "width_um": 4.0
+      },
+      {
+        "net": "Cin",
+        "segment": "capacitor bottom-plate exit, Metal4",
+        "origin": "routing",
+        "layer": "Metal4",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "width_um": 4.0
+      },
+      {
+        "net": "Cin",
+        "segment": "capacitor bottom-plate exit, Metal3",
+        "origin": "routing",
+        "layer": "Metal3",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "width_um": 4.0
+      },
+      {
+        "net": "Cin",
+        "segment": "capacitor bottom-plate exit, Via4",
+        "origin": "routing",
+        "layer": "Via4",
+        "kind": "via",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "via_count": 112
+      },
+      {
+        "net": "Cin",
+        "segment": "capacitor bottom-plate exit, Via3",
+        "origin": "routing",
+        "layer": "Via3",
+        "kind": "via",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "via_count": 112
+      },
+      {
+        "net": "Cin",
+        "segment": "capacitor top-plate strap",
+        "origin": "routing",
+        "layer": "TopMetal1",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "width_um": 6.0
+      },
+      {
+        "net": "Cin",
+        "segment": "capacitor top-plate island, Metal5",
+        "origin": "routing",
+        "layer": "Metal5",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "width_um": 6.0
+      },
+      {
+        "net": "Cin",
+        "segment": "capacitor top-plate island, Metal4",
+        "origin": "routing",
+        "layer": "Metal4",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "width_um": 6.0
+      },
+      {
+        "net": "Cin",
+        "segment": "capacitor top-plate strip",
+        "origin": "routing",
+        "layer": "Metal3",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "width_um": 4.0
+      },
+      {
+        "net": "Cin",
+        "segment": "capacitor top-plate exit, TopVia1",
+        "origin": "routing",
+        "layer": "TopVia1",
+        "kind": "via",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "via_count": 36
+      },
+      {
+        "net": "Cin",
+        "segment": "capacitor top-plate exit, Via4",
+        "origin": "routing",
+        "layer": "Via4",
+        "kind": "via",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "via_count": 144
+      },
+      {
+        "net": "Cin",
+        "segment": "capacitor top-plate exit, Via3",
+        "origin": "routing",
+        "layer": "Via3",
+        "kind": "via",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "via_count": 144
+      },
+      {
+        "net": "Cblock",
+        "segment": "capacitor top-plate mesh",
+        "origin": "routing",
+        "layer": "TopMetal1",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "width_um": 6.0
+      },
+      {
+        "net": "Cblock",
+        "segment": "capacitor bottom-plate tab",
+        "origin": "routing",
+        "layer": "Metal5",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "width_um": 4.0
+      },
+      {
+        "net": "Cblock",
+        "segment": "capacitor bottom-plate exit, Metal4",
+        "origin": "routing",
+        "layer": "Metal4",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "width_um": 4.0
+      },
+      {
+        "net": "Cblock",
+        "segment": "capacitor bottom-plate exit, Metal3",
+        "origin": "routing",
+        "layer": "Metal3",
+        "kind": "wire",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "width_um": 4.0
+      },
+      {
+        "net": "Cblock",
+        "segment": "capacitor bottom-plate exit, Via4",
+        "origin": "routing",
+        "layer": "Via4",
+        "kind": "via",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "via_count": 112
+      },
+      {
+        "net": "Cblock",
+        "segment": "capacitor bottom-plate exit, Via3",
+        "origin": "routing",
+        "layer": "Via3",
+        "kind": "via",
+        "carries": "none",
+        "devices_served": 0,
+        "count": 1,
+        "via_count": 112
       },
       {
         "net": "RFIN",
@@ -1831,7 +2510,7 @@
   },
   "gds": {
     "path": "layout/pa/sg13g2_pa.gds",
-    "content_hash": "sha256:b0837500482c7bb1d0d6bdbfe5c28b0b8afa03d59c39111afba7a62acab709ed",
+    "content_hash": "sha256:69cc51cc116ce8d88b7bf3c4d25ebde25e7aeb4dcd3c9a7224c2cf66749b43f8",
     "bbox_um": [
       -286.1,
       -110.6,

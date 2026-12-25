@@ -1,0 +1,6184 @@
+{
+  "schema_version": 1,
+  "kind": "layout-connectivity-record",
+  "date": "2026-12-25",
+  "status": "match",
+  "gds": {
+    "path": "layout/pa/sg13g2_pa.gds",
+    "content_hash": "sha256:69cc51cc116ce8d88b7bf3c4d25ebde25e7aeb4dcd3c9a7224c2cf66749b43f8"
+  },
+  "klt": {
+    "pin": "0.10.9",
+    "extract": "uvx --from klayout-tools==0.10.9 klt extract --format json --probe=name=<XQ<n>.<C|B|E>|pin:<net>>,layer=<role>,x=<um>,y=<um> (one per probe from `layout/pa/route.py --probes layout/pa/sg13g2_pa.gds`) --top sg13g2_pa --deck sg13g2 --pdk ihp-sg13g2 --pdk-root \"$PDK_ROOT\" -o <tmp>/extracted.spice layout/pa/sg13g2_pa.gds",
+    "components": "uvx --from klayout-tools==0.10.9 klt components --format json --top sg13g2_pa --conductors '[{\"name\":\"Metal1\",\"layer\":[8,0]},{\"name\":\"Metal2\",\"layer\":[10,0]},{\"name\":\"Metal3\",\"layer\":[30,0]},{\"name\":\"Metal4\",\"layer\":[50,0]},{\"name\":\"Metal5\",\"layer\":[67,0]},{\"name\":\"TopMetal1\",\"layer\":[126,0]},{\"name\":\"TopMetal2\",\"layer\":[134,0]}]' --vias '[{\"name\":\"Via1\",\"layer\":[19,0],\"between\":[\"Metal1\",\"Metal2\"]},{\"name\":\"Via2\",\"layer\":[29,0],\"between\":[\"Metal2\",\"Metal3\"]},{\"name\":\"Via3\",\"layer\":[49,0],\"between\":[\"Metal3\",\"Metal4\"]},{\"name\":\"Via4\",\"layer\":[66,0],\"between\":[\"Metal4\",\"Metal5\"]},{\"name\":\"TopVia1\",\"layer\":[125,0],\"between\":[\"Metal5\",\"TopMetal1\"]},{\"name\":\"TopVia2\",\"layer\":[133,0],\"between\":[\"TopMetal1\",\"TopMetal2\"]}]' --label-layers '[{\"name\":\"Metal3.text\",\"layer\":[30,25],\"conductor\":\"Metal3\"},{\"name\":\"TopMetal2.text\",\"layer\":[134,25],\"conductor\":\"TopMetal2\"}]' layout/pa/sg13g2_pa.gds"
+  },
+  "deck": {
+    "name": "sg13g2",
+    "content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+    "released": true
+  },
+  "device_recognition": {
+    "device_count": 25,
+    "note": "HBT recognition is not required for this check: the curated deck recognises no npn13G2 (klayout-tools#1232), and each probe reads the metal under a terminal."
+  },
+  "expected_groups": {
+    "RFIN": [
+      "Cin.2#1",
+      "Cin.2#10",
+      "Cin.2#11",
+      "Cin.2#12",
+      "Cin.2#2",
+      "Cin.2#3",
+      "Cin.2#4",
+      "Cin.2#5",
+      "Cin.2#6",
+      "Cin.2#7",
+      "Cin.2#8",
+      "Cin.2#9",
+      "pin:RFIN"
+    ],
+    "RFOUT": [
+      "Cblock.2#1",
+      "Cblock.2#10",
+      "Cblock.2#11",
+      "Cblock.2#12",
+      "Cblock.2#2",
+      "Cblock.2#3",
+      "Cblock.2#4",
+      "Cblock.2#5",
+      "Cblock.2#6",
+      "Cblock.2#7",
+      "Cblock.2#8",
+      "Cblock.2#9",
+      "pin:RFOUT"
+    ],
+    "VCC": [
+      "pin:VCC"
+    ],
+    "GND": [
+      "TAP.B",
+      "XQ1#1.E",
+      "XQ1#10.E",
+      "XQ1#2.E",
+      "XQ1#3.E",
+      "XQ1#4.E",
+      "XQ1#5.E",
+      "XQ1#6.E",
+      "XQ1#7.E",
+      "XQ1#8.E",
+      "XQ1#9.E",
+      "XQ10#1.E",
+      "XQ10#10.E",
+      "XQ10#2.E",
+      "XQ10#3.E",
+      "XQ10#4.E",
+      "XQ10#5.E",
+      "XQ10#6.E",
+      "XQ10#7.E",
+      "XQ10#8.E",
+      "XQ10#9.E",
+      "XQ11#1.E",
+      "XQ11#10.E",
+      "XQ11#2.E",
+      "XQ11#3.E",
+      "XQ11#4.E",
+      "XQ11#5.E",
+      "XQ11#6.E",
+      "XQ11#7.E",
+      "XQ11#8.E",
+      "XQ11#9.E",
+      "XQ12#1.E",
+      "XQ12#10.E",
+      "XQ12#2.E",
+      "XQ12#3.E",
+      "XQ12#4.E",
+      "XQ12#5.E",
+      "XQ12#6.E",
+      "XQ12#7.E",
+      "XQ12#8.E",
+      "XQ12#9.E",
+      "XQ13#1.E",
+      "XQ13#10.E",
+      "XQ13#2.E",
+      "XQ13#3.E",
+      "XQ13#4.E",
+      "XQ13#5.E",
+      "XQ13#6.E",
+      "XQ13#7.E",
+      "XQ13#8.E",
+      "XQ13#9.E",
+      "XQ14#1.E",
+      "XQ14#10.E",
+      "XQ14#2.E",
+      "XQ14#3.E",
+      "XQ14#4.E",
+      "XQ14#5.E",
+      "XQ14#6.E",
+      "XQ14#7.E",
+      "XQ14#8.E",
+      "XQ14#9.E",
+      "XQ2#1.E",
+      "XQ2#10.E",
+      "XQ2#2.E",
+      "XQ2#3.E",
+      "XQ2#4.E",
+      "XQ2#5.E",
+      "XQ2#6.E",
+      "XQ2#7.E",
+      "XQ2#8.E",
+      "XQ2#9.E",
+      "XQ3#1.E",
+      "XQ3#10.E",
+      "XQ3#2.E",
+      "XQ3#3.E",
+      "XQ3#4.E",
+      "XQ3#5.E",
+      "XQ3#6.E",
+      "XQ3#7.E",
+      "XQ3#8.E",
+      "XQ3#9.E",
+      "XQ4#1.E",
+      "XQ4#10.E",
+      "XQ4#2.E",
+      "XQ4#3.E",
+      "XQ4#4.E",
+      "XQ4#5.E",
+      "XQ4#6.E",
+      "XQ4#7.E",
+      "XQ4#8.E",
+      "XQ4#9.E",
+      "XQ5#1.E",
+      "XQ5#10.E",
+      "XQ5#2.E",
+      "XQ5#3.E",
+      "XQ5#4.E",
+      "XQ5#5.E",
+      "XQ5#6.E",
+      "XQ5#7.E",
+      "XQ5#8.E",
+      "XQ5#9.E",
+      "XQ6#1.E",
+      "XQ6#10.E",
+      "XQ6#2.E",
+      "XQ6#3.E",
+      "XQ6#4.E",
+      "XQ6#5.E",
+      "XQ6#6.E",
+      "XQ6#7.E",
+      "XQ6#8.E",
+      "XQ6#9.E",
+      "XQ7#1.E",
+      "XQ7#10.E",
+      "XQ7#2.E",
+      "XQ7#3.E",
+      "XQ7#4.E",
+      "XQ7#5.E",
+      "XQ7#6.E",
+      "XQ7#7.E",
+      "XQ7#8.E",
+      "XQ7#9.E",
+      "XQ8#1.E",
+      "XQ8#10.E",
+      "XQ8#2.E",
+      "XQ8#3.E",
+      "XQ8#4.E",
+      "XQ8#5.E",
+      "XQ8#6.E",
+      "XQ8#7.E",
+      "XQ8#8.E",
+      "XQ8#9.E",
+      "XQ9#1.E",
+      "XQ9#10.E",
+      "XQ9#2.E",
+      "XQ9#3.E",
+      "XQ9#4.E",
+      "XQ9#5.E",
+      "XQ9#6.E",
+      "XQ9#7.E",
+      "XQ9#8.E",
+      "XQ9#9.E",
+      "XQref#1.E",
+      "XQref#10.E",
+      "XQref#2.E",
+      "XQref#3.E",
+      "XQref#4.E",
+      "XQref#5.E",
+      "XQref#6.E",
+      "XQref#7.E",
+      "XQref#8.E",
+      "XQref#9.E",
+      "pin:GND"
+    ],
+    "COLL": [
+      "Cblock.1#1",
+      "Cblock.1#10",
+      "Cblock.1#11",
+      "Cblock.1#12",
+      "Cblock.1#2",
+      "Cblock.1#3",
+      "Cblock.1#4",
+      "Cblock.1#5",
+      "Cblock.1#6",
+      "Cblock.1#7",
+      "Cblock.1#8",
+      "Cblock.1#9",
+      "XQ1#1.C",
+      "XQ1#10.C",
+      "XQ1#2.C",
+      "XQ1#3.C",
+      "XQ1#4.C",
+      "XQ1#5.C",
+      "XQ1#6.C",
+      "XQ1#7.C",
+      "XQ1#8.C",
+      "XQ1#9.C",
+      "XQ10#1.C",
+      "XQ10#10.C",
+      "XQ10#2.C",
+      "XQ10#3.C",
+      "XQ10#4.C",
+      "XQ10#5.C",
+      "XQ10#6.C",
+      "XQ10#7.C",
+      "XQ10#8.C",
+      "XQ10#9.C",
+      "XQ11#1.C",
+      "XQ11#10.C",
+      "XQ11#2.C",
+      "XQ11#3.C",
+      "XQ11#4.C",
+      "XQ11#5.C",
+      "XQ11#6.C",
+      "XQ11#7.C",
+      "XQ11#8.C",
+      "XQ11#9.C",
+      "XQ12#1.C",
+      "XQ12#10.C",
+      "XQ12#2.C",
+      "XQ12#3.C",
+      "XQ12#4.C",
+      "XQ12#5.C",
+      "XQ12#6.C",
+      "XQ12#7.C",
+      "XQ12#8.C",
+      "XQ12#9.C",
+      "XQ13#1.C",
+      "XQ13#10.C",
+      "XQ13#2.C",
+      "XQ13#3.C",
+      "XQ13#4.C",
+      "XQ13#5.C",
+      "XQ13#6.C",
+      "XQ13#7.C",
+      "XQ13#8.C",
+      "XQ13#9.C",
+      "XQ14#1.C",
+      "XQ14#10.C",
+      "XQ14#2.C",
+      "XQ14#3.C",
+      "XQ14#4.C",
+      "XQ14#5.C",
+      "XQ14#6.C",
+      "XQ14#7.C",
+      "XQ14#8.C",
+      "XQ14#9.C",
+      "XQ2#1.C",
+      "XQ2#10.C",
+      "XQ2#2.C",
+      "XQ2#3.C",
+      "XQ2#4.C",
+      "XQ2#5.C",
+      "XQ2#6.C",
+      "XQ2#7.C",
+      "XQ2#8.C",
+      "XQ2#9.C",
+      "XQ3#1.C",
+      "XQ3#10.C",
+      "XQ3#2.C",
+      "XQ3#3.C",
+      "XQ3#4.C",
+      "XQ3#5.C",
+      "XQ3#6.C",
+      "XQ3#7.C",
+      "XQ3#8.C",
+      "XQ3#9.C",
+      "XQ4#1.C",
+      "XQ4#10.C",
+      "XQ4#2.C",
+      "XQ4#3.C",
+      "XQ4#4.C",
+      "XQ4#5.C",
+      "XQ4#6.C",
+      "XQ4#7.C",
+      "XQ4#8.C",
+      "XQ4#9.C",
+      "XQ5#1.C",
+      "XQ5#10.C",
+      "XQ5#2.C",
+      "XQ5#3.C",
+      "XQ5#4.C",
+      "XQ5#5.C",
+      "XQ5#6.C",
+      "XQ5#7.C",
+      "XQ5#8.C",
+      "XQ5#9.C",
+      "XQ6#1.C",
+      "XQ6#10.C",
+      "XQ6#2.C",
+      "XQ6#3.C",
+      "XQ6#4.C",
+      "XQ6#5.C",
+      "XQ6#6.C",
+      "XQ6#7.C",
+      "XQ6#8.C",
+      "XQ6#9.C",
+      "XQ7#1.C",
+      "XQ7#10.C",
+      "XQ7#2.C",
+      "XQ7#3.C",
+      "XQ7#4.C",
+      "XQ7#5.C",
+      "XQ7#6.C",
+      "XQ7#7.C",
+      "XQ7#8.C",
+      "XQ7#9.C",
+      "XQ8#1.C",
+      "XQ8#10.C",
+      "XQ8#2.C",
+      "XQ8#3.C",
+      "XQ8#4.C",
+      "XQ8#5.C",
+      "XQ8#6.C",
+      "XQ8#7.C",
+      "XQ8#8.C",
+      "XQ8#9.C",
+      "XQ9#1.C",
+      "XQ9#10.C",
+      "XQ9#2.C",
+      "XQ9#3.C",
+      "XQ9#4.C",
+      "XQ9#5.C",
+      "XQ9#6.C",
+      "XQ9#7.C",
+      "XQ9#8.C",
+      "XQ9#9.C",
+      "pin:COLL"
+    ],
+    "VB": [
+      "Cin.1#1",
+      "Cin.1#10",
+      "Cin.1#11",
+      "Cin.1#12",
+      "Cin.1#2",
+      "Cin.1#3",
+      "Cin.1#4",
+      "Cin.1#5",
+      "Cin.1#6",
+      "Cin.1#7",
+      "Cin.1#8",
+      "Cin.1#9",
+      "Rb.1",
+      "XQ1#1.B",
+      "XQ1#10.B",
+      "XQ1#2.B",
+      "XQ1#3.B",
+      "XQ1#4.B",
+      "XQ1#5.B",
+      "XQ1#6.B",
+      "XQ1#7.B",
+      "XQ1#8.B",
+      "XQ1#9.B",
+      "XQ10#1.B",
+      "XQ10#10.B",
+      "XQ10#2.B",
+      "XQ10#3.B",
+      "XQ10#4.B",
+      "XQ10#5.B",
+      "XQ10#6.B",
+      "XQ10#7.B",
+      "XQ10#8.B",
+      "XQ10#9.B",
+      "XQ11#1.B",
+      "XQ11#10.B",
+      "XQ11#2.B",
+      "XQ11#3.B",
+      "XQ11#4.B",
+      "XQ11#5.B",
+      "XQ11#6.B",
+      "XQ11#7.B",
+      "XQ11#8.B",
+      "XQ11#9.B",
+      "XQ12#1.B",
+      "XQ12#10.B",
+      "XQ12#2.B",
+      "XQ12#3.B",
+      "XQ12#4.B",
+      "XQ12#5.B",
+      "XQ12#6.B",
+      "XQ12#7.B",
+      "XQ12#8.B",
+      "XQ12#9.B",
+      "XQ13#1.B",
+      "XQ13#10.B",
+      "XQ13#2.B",
+      "XQ13#3.B",
+      "XQ13#4.B",
+      "XQ13#5.B",
+      "XQ13#6.B",
+      "XQ13#7.B",
+      "XQ13#8.B",
+      "XQ13#9.B",
+      "XQ14#1.B",
+      "XQ14#10.B",
+      "XQ14#2.B",
+      "XQ14#3.B",
+      "XQ14#4.B",
+      "XQ14#5.B",
+      "XQ14#6.B",
+      "XQ14#7.B",
+      "XQ14#8.B",
+      "XQ14#9.B",
+      "XQ2#1.B",
+      "XQ2#10.B",
+      "XQ2#2.B",
+      "XQ2#3.B",
+      "XQ2#4.B",
+      "XQ2#5.B",
+      "XQ2#6.B",
+      "XQ2#7.B",
+      "XQ2#8.B",
+      "XQ2#9.B",
+      "XQ3#1.B",
+      "XQ3#10.B",
+      "XQ3#2.B",
+      "XQ3#3.B",
+      "XQ3#4.B",
+      "XQ3#5.B",
+      "XQ3#6.B",
+      "XQ3#7.B",
+      "XQ3#8.B",
+      "XQ3#9.B",
+      "XQ4#1.B",
+      "XQ4#10.B",
+      "XQ4#2.B",
+      "XQ4#3.B",
+      "XQ4#4.B",
+      "XQ4#5.B",
+      "XQ4#6.B",
+      "XQ4#7.B",
+      "XQ4#8.B",
+      "XQ4#9.B",
+      "XQ5#1.B",
+      "XQ5#10.B",
+      "XQ5#2.B",
+      "XQ5#3.B",
+      "XQ5#4.B",
+      "XQ5#5.B",
+      "XQ5#6.B",
+      "XQ5#7.B",
+      "XQ5#8.B",
+      "XQ5#9.B",
+      "XQ6#1.B",
+      "XQ6#10.B",
+      "XQ6#2.B",
+      "XQ6#3.B",
+      "XQ6#4.B",
+      "XQ6#5.B",
+      "XQ6#6.B",
+      "XQ6#7.B",
+      "XQ6#8.B",
+      "XQ6#9.B",
+      "XQ7#1.B",
+      "XQ7#10.B",
+      "XQ7#2.B",
+      "XQ7#3.B",
+      "XQ7#4.B",
+      "XQ7#5.B",
+      "XQ7#6.B",
+      "XQ7#7.B",
+      "XQ7#8.B",
+      "XQ7#9.B",
+      "XQ8#1.B",
+      "XQ8#10.B",
+      "XQ8#2.B",
+      "XQ8#3.B",
+      "XQ8#4.B",
+      "XQ8#5.B",
+      "XQ8#6.B",
+      "XQ8#7.B",
+      "XQ8#8.B",
+      "XQ8#9.B",
+      "XQ9#1.B",
+      "XQ9#10.B",
+      "XQ9#2.B",
+      "XQ9#3.B",
+      "XQ9#4.B",
+      "XQ9#5.B",
+      "XQ9#6.B",
+      "XQ9#7.B",
+      "XQ9#8.B",
+      "XQ9#9.B",
+      "pin:VB"
+    ],
+    "VREF": [
+      "Rb.2",
+      "XQref#1.B",
+      "XQref#1.C",
+      "XQref#10.B",
+      "XQref#10.C",
+      "XQref#2.B",
+      "XQref#2.C",
+      "XQref#3.B",
+      "XQref#3.C",
+      "XQref#4.B",
+      "XQref#4.C",
+      "XQref#5.B",
+      "XQref#5.C",
+      "XQref#6.B",
+      "XQref#6.C",
+      "XQref#7.B",
+      "XQref#7.C",
+      "XQref#8.B",
+      "XQref#8.C",
+      "XQref#9.B",
+      "XQref#9.C",
+      "pin:VREF"
+    ]
+  },
+  "verdict": {
+    "status": "match",
+    "problems": [],
+    "clusters": {
+      "COLL": 29,
+      "GND": 158,
+      "RFIN": 1,
+      "RFOUT": 156,
+      "VB": 2,
+      "VCC": 157,
+      "VREF": 13
+    },
+    "probe_count": 508,
+    "found_count": 508
+  },
+  "components": {
+    "status": "match",
+    "expected_nets": [
+      "COLL",
+      "GND",
+      "RFIN",
+      "RFOUT",
+      "VB",
+      "VCC",
+      "VREF"
+    ],
+    "component_count": 7,
+    "components": [
+      {
+        "labels": [
+          "RFIN"
+        ],
+        "bbox_um": {
+          "left": -286.1,
+          "bottom": -110.6,
+          "right": -7.25,
+          "top": 191.6
+        },
+        "conductors": {
+          "Metal3": 2,
+          "Metal4": 1,
+          "Metal5": 13
+        },
+        "vias": {
+          "Via3": 112,
+          "Via4": 112
+        }
+      },
+      {
+        "labels": [
+          "VB"
+        ],
+        "bbox_um": {
+          "left": -285.155,
+          "bottom": -109.655,
+          "right": 120.25,
+          "top": 190.655
+        },
+        "conductors": {
+          "Metal1": 151,
+          "Metal2": 11,
+          "Metal3": 5,
+          "Metal4": 1,
+          "Metal5": 1,
+          "TopMetal1": 30
+        },
+        "vias": {
+          "Via1": 1401,
+          "Via2": 181,
+          "Via3": 144,
+          "Via4": 144,
+          "TopVia1": 36
+        }
+      },
+      {
+        "labels": [
+          "GND"
+        ],
+        "bbox_um": {
+          "left": -8.0,
+          "bottom": -52.0,
+          "right": 126.35,
+          "top": 87.955
+        },
+        "conductors": {
+          "Metal1": 151,
+          "Metal2": 161,
+          "Metal3": 152,
+          "Metal4": 152,
+          "Metal5": 152,
+          "TopMetal1": 15,
+          "TopMetal2": 1
+        },
+        "vias": {
+          "Via1": 1201,
+          "Via2": 5320,
+          "Via3": 5320,
+          "Via4": 5320,
+          "TopVia1": 912,
+          "TopVia2": 252
+        }
+      },
+      {
+        "labels": [
+          "COLL"
+        ],
+        "bbox_um": {
+          "left": -0.45,
+          "bottom": -109.655,
+          "right": 385.155,
+          "top": 190.655
+        },
+        "conductors": {
+          "Metal1": 280,
+          "Metal2": 10,
+          "Metal3": 140,
+          "Metal4": 140,
+          "Metal5": 140,
+          "TopMetal1": 44,
+          "TopMetal2": 1
+        },
+        "vias": {
+          "Via1": 14700,
+          "Via2": 4900,
+          "Via3": 4900,
+          "Via4": 4900,
+          "TopVia1": 840,
+          "TopVia2": 252
+        }
+      },
+      {
+        "labels": [
+          "VREF"
+        ],
+        "bbox_um": {
+          "left": 6.75,
+          "bottom": -19.5,
+          "right": 97.9,
+          "top": -10.32
+        },
+        "conductors": {
+          "Metal1": 41,
+          "Metal2": 4,
+          "Metal3": 1
+        },
+        "vias": {
+          "Via1": 1151,
+          "Via2": 14
+        }
+      },
+      {
+        "labels": [
+          "VCC"
+        ],
+        "bbox_um": {
+          "left": 126.85,
+          "bottom": 123.17,
+          "right": 132.85,
+          "top": 127.17
+        },
+        "conductors": {
+          "Metal3": 1
+        },
+        "vias": {}
+      },
+      {
+        "labels": [
+          "RFOUT"
+        ],
+        "bbox_um": {
+          "left": 134.85,
+          "bottom": -110.6,
+          "right": 386.1,
+          "top": 191.6
+        },
+        "conductors": {
+          "Metal3": 2,
+          "Metal4": 1,
+          "Metal5": 13
+        },
+        "vias": {
+          "Via3": 112,
+          "Via4": 112
+        }
+      }
+    ]
+  },
+  "extract": {
+    "schema_version": 8,
+    "file": {
+      "path": "layout/pa/sg13g2_pa.gds",
+      "scope": "repo"
+    },
+    "deck": "sg13g2",
+    "top": "sg13g2_pa",
+    "dbu_um": 0.001,
+    "netlist_path": {
+      "path": null,
+      "scope": "external"
+    },
+    "netlist_sha256": "b69dcef37218303fd7e0473377c71a6c9111ea09f21b33795101a2b719ea3f3d",
+    "netlist_normalized_sha256": "2c5da0062880ae434173675245157d951b1d609cdcd155f94ebdc60d9119b4a5",
+    "status": "extracted",
+    "device_count": 25,
+    "net_count": 7,
+    "pin_count": 7,
+    "device_counts": {
+      "cap_cmim": 24,
+      "rppd": 1
+    },
+    "dummy_devices_dropped": 0,
+    "ignored_layers": [
+      {
+        "layer": 1,
+        "datatype": 20,
+        "shapes": 1
+      },
+      {
+        "layer": 26,
+        "datatype": 0,
+        "shapes": 1
+      },
+      {
+        "layer": 33,
+        "datatype": 0,
+        "shapes": 2
+      },
+      {
+        "layer": 51,
+        "datatype": 0,
+        "shapes": 2
+      },
+      {
+        "layer": 52,
+        "datatype": 0,
+        "shapes": 1
+      },
+      {
+        "layer": 134,
+        "datatype": 2,
+        "shapes": 2
+      }
+    ],
+    "device_recognition_only_layers": [
+      {
+        "layer": 7,
+        "datatype": 21,
+        "shapes": 1
+      },
+      {
+        "layer": 8,
+        "datatype": 2,
+        "shapes": 5
+      },
+      {
+        "layer": 10,
+        "datatype": 2,
+        "shapes": 1
+      },
+      {
+        "layer": 28,
+        "datatype": 0,
+        "shapes": 1
+      },
+      {
+        "layer": 30,
+        "datatype": 2,
+        "shapes": 4
+      },
+      {
+        "layer": 36,
+        "datatype": 0,
+        "shapes": 1
+      },
+      {
+        "layer": 63,
+        "datatype": 0,
+        "shapes": 206
+      },
+      {
+        "layer": 111,
+        "datatype": 0,
+        "shapes": 3
+      },
+      {
+        "layer": 128,
+        "datatype": 0,
+        "shapes": 1
+      },
+      {
+        "layer": 129,
+        "datatype": 0,
+        "shapes": 3364
+      }
+    ],
+    "device_classes": [
+      "nfet",
+      "pfet",
+      "cap_cmim",
+      "rfcmim",
+      "cap_cmomi",
+      "cap_cmomf",
+      "resistor",
+      "dantenna",
+      "dpantenna",
+      "inductor"
+    ],
+    "devices": [
+      {
+        "name": "$1",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFIN",
+          "b": "VB"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$10",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFIN",
+          "b": "VB"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              3,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$11",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFIN",
+          "b": "VB"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              3,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$12",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFIN",
+          "b": "VB"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              3,
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$13",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFOUT",
+          "b": "COLL"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$14",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFOUT",
+          "b": "COLL"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$15",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFOUT",
+          "b": "COLL"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              0,
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$16",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFOUT",
+          "b": "COLL"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              1,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$17",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFOUT",
+          "b": "COLL"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              1,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$18",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFOUT",
+          "b": "COLL"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$19",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFOUT",
+          "b": "COLL"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              2,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$2",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFIN",
+          "b": "VB"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$20",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFOUT",
+          "b": "COLL"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              2,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$21",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFOUT",
+          "b": "COLL"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              2,
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$22",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFOUT",
+          "b": "COLL"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              3,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$23",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFOUT",
+          "b": "COLL"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              3,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$24",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFOUT",
+          "b": "COLL"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              3,
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$25",
+        "class": "rppd",
+        "nets": {
+          "a": "VB",
+          "b": "VREF",
+          "w": "GND"
+        },
+        "params": {
+          "r_ohm": 1000.671937,
+          "l_um": 1.675,
+          "w_um": 0.5,
+          "area_um2": 0.8375,
+          "perimeter_um": 4.35
+        },
+        "instance_path": []
+      },
+      {
+        "name": "$3",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFIN",
+          "b": "VB"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              0,
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$4",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFIN",
+          "b": "VB"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              1,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$5",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFIN",
+          "b": "VB"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              1,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$6",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFIN",
+          "b": "VB"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$7",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFIN",
+          "b": "VB"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              2,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$8",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFIN",
+          "b": "VB"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              2,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "name": "$9",
+        "class": "cap_cmim",
+        "nets": {
+          "a": "RFIN",
+          "b": "VB"
+        },
+        "params": {
+          "c_f": 8.337295e-12,
+          "area_um2": 5550.25,
+          "perimeter_um": 298.0
+        },
+        "instance_path": [
+          {
+            "cell": "sg13g2_pa_cmim_tile",
+            "array_index": [
+              2,
+              2
+            ]
+          }
+        ]
+      }
+    ],
+    "nets": [
+      {
+        "name": "COLL",
+        "pin": true,
+        "device_count": 12,
+        "structural_id": null,
+        "net_id": 29,
+        "pin_index": 0,
+        "label_positions_um": [
+          {
+            "text": "COLL",
+            "x_um": 128.85,
+            "y_um": 106.67
+          }
+        ]
+      },
+      {
+        "name": "GND",
+        "pin": true,
+        "device_count": 1,
+        "structural_id": null,
+        "net_id": 158,
+        "pin_index": 1,
+        "label_positions_um": [
+          {
+            "text": "GND",
+            "x_um": -6.0,
+            "y_um": -37.5
+          }
+        ]
+      },
+      {
+        "name": "RFIN",
+        "pin": true,
+        "device_count": 12,
+        "structural_id": null,
+        "net_id": 1,
+        "pin_index": 2,
+        "label_positions_um": [
+          {
+            "text": "RFIN",
+            "x_um": -9.5,
+            "y_um": -1.0
+          }
+        ]
+      },
+      {
+        "name": "RFOUT",
+        "pin": true,
+        "device_count": 12,
+        "structural_id": null,
+        "net_id": 156,
+        "pin_index": 3,
+        "label_positions_um": [
+          {
+            "text": "RFOUT",
+            "x_um": 137.1,
+            "y_um": 84.0
+          }
+        ]
+      },
+      {
+        "name": "VB",
+        "pin": true,
+        "device_count": 13,
+        "structural_id": null,
+        "net_id": 2,
+        "pin_index": 4,
+        "label_positions_um": [
+          {
+            "text": "VB",
+            "x_um": -3.0,
+            "y_um": -1.0
+          }
+        ]
+      },
+      {
+        "name": "VCC",
+        "pin": true,
+        "device_count": 0,
+        "structural_id": null,
+        "net_id": 157,
+        "pin_index": 6,
+        "label_positions_um": [
+          {
+            "text": "VCC",
+            "x_um": 129.85,
+            "y_um": 125.17
+          }
+        ]
+      },
+      {
+        "name": "VREF",
+        "pin": true,
+        "device_count": 1,
+        "structural_id": null,
+        "net_id": 13,
+        "pin_index": 5,
+        "label_positions_um": [
+          {
+            "text": "VREF",
+            "x_um": 11.15,
+            "y_um": -17.5
+          }
+        ]
+      }
+    ],
+    "warnings": [
+      "150 candidate 'dantenna' regions match every other drawn-layer predicate of that device class but are missing its device-recognition marker Recog.diode (99/31). This junction geometry went unrecognised. Draw the missing layer(s), or run `klt deck devices --deck sg13g2 --class dantenna` for the class's complete marker/requires/excludes set. See docs/cli/extract.md's 'Marker-gated and predicate-gated device classes' section. Note: this geometry also matches SiGe HBT (npn13G2/npn13G2l/npn13G2v), a device family this deck does not model, so it is probably not a diode at all -- see the sg13g2.py docstring section 'SiGe HBTs -- investigated, declined (issue #1232)'.",
+      "deck 'sg13g2' declares MOS flavour 'hv' scoped by marker layer 44/0, but that layer has no shapes in the layout; every MOS device binds to the deck's default flavour",
+      "6 layers (1/20, 26/0, 33/0, 51/0, 52/0, 134/2) carrying 9 shapes are outside 'sg13g2' deck's connectivity graph -- this geometry is invisible to extraction, so a net routed only through it extracts as multiple disconnected nets instead of one, which will silently mismatch a downstream `klt lvs` reference netlist -- see ignored_layers[] for the full per-layer shape counts. See docs/cli/extract.md's 'ignored_layers' field documentation."
+    ],
+    "black_box_regions": [],
+    "abstracted_cells": [],
+    "unmodelled_poly": [],
+    "merged_net_labels": [],
+    "split_net_labels": [],
+    "voltage_domain_warnings": [],
+    "missing_flavour_markers": [
+      {
+        "deck": "sg13g2",
+        "flavour": "hv",
+        "marker": "44/0"
+      }
+    ],
+    "unsupported_devices": [],
+    "resistor_bend_approximations": [],
+    "unbiased_pmos_body_nets": [],
+    "single_terminal_nets": [],
+    "dead_metal": [],
+    "dead_metal_omitted": false,
+    "dead_metal_summary": {
+      "clusters": 0,
+      "shapes": 0,
+      "area_um2": 0.0,
+      "by_layer": []
+    },
+    "matched_device_groups": [],
+    "def_pin_promotion": null,
+    "pin_renames": null,
+    "rename_declared_pins": false,
+    "declared_pins": null,
+    "def_pins": null,
+    "label_layers": null,
+    "device_models": null,
+    "probes": [
+      {
+        "name": "XQ1#1.C",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ1#1.B",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ1#1.E",
+        "layer": "metal1",
+        "x_um": 3.35,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ1#2.C",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ1#2.B",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ1#2.E",
+        "layer": "metal1",
+        "x_um": 3.35,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ1#3.C",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 22.68,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ1#3.B",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 20.41,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ1#3.E",
+        "layer": "metal1",
+        "x_um": 3.35,
+        "y_um": 21.542,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ1#4.C",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 31.79,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ1#4.B",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 29.52,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ1#4.E",
+        "layer": "metal1",
+        "x_um": 3.35,
+        "y_um": 30.652,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ1#5.C",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 40.9,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ1#5.B",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 38.63,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ1#5.E",
+        "layer": "metal1",
+        "x_um": 3.35,
+        "y_um": 39.762,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ1#6.C",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 50.01,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ1#6.B",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 47.74,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ1#6.E",
+        "layer": "metal1",
+        "x_um": 3.35,
+        "y_um": 48.872,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ1#7.C",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 59.12,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ1#7.B",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 56.85,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ1#7.E",
+        "layer": "metal1",
+        "x_um": 3.35,
+        "y_um": 57.982,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ1#8.C",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 68.23,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ1#8.B",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 65.96,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ1#8.E",
+        "layer": "metal1",
+        "x_um": 3.35,
+        "y_um": 67.092,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ1#9.C",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 77.34,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ1#9.B",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 75.07,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ1#9.E",
+        "layer": "metal1",
+        "x_um": 3.35,
+        "y_um": 76.202,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ1#10.C",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 86.45,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ1#10.B",
+        "layer": "metal0",
+        "x_um": 3.35,
+        "y_um": 84.18,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ1#10.E",
+        "layer": "metal1",
+        "x_um": 3.35,
+        "y_um": 85.312,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ2#1.C",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ2#1.B",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ2#1.E",
+        "layer": "metal1",
+        "x_um": 12.05,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ2#2.C",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ2#2.B",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ2#2.E",
+        "layer": "metal1",
+        "x_um": 12.05,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ2#3.C",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 22.68,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ2#3.B",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 20.41,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ2#3.E",
+        "layer": "metal1",
+        "x_um": 12.05,
+        "y_um": 21.542,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ2#4.C",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 31.79,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ2#4.B",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 29.52,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ2#4.E",
+        "layer": "metal1",
+        "x_um": 12.05,
+        "y_um": 30.652,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ2#5.C",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 40.9,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ2#5.B",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 38.63,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ2#5.E",
+        "layer": "metal1",
+        "x_um": 12.05,
+        "y_um": 39.762,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ2#6.C",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 50.01,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ2#6.B",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 47.74,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ2#6.E",
+        "layer": "metal1",
+        "x_um": 12.05,
+        "y_um": 48.872,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ2#7.C",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 59.12,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ2#7.B",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 56.85,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ2#7.E",
+        "layer": "metal1",
+        "x_um": 12.05,
+        "y_um": 57.982,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ2#8.C",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 68.23,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ2#8.B",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 65.96,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ2#8.E",
+        "layer": "metal1",
+        "x_um": 12.05,
+        "y_um": 67.092,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ2#9.C",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 77.34,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ2#9.B",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 75.07,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ2#9.E",
+        "layer": "metal1",
+        "x_um": 12.05,
+        "y_um": 76.202,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ2#10.C",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 86.45,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ2#10.B",
+        "layer": "metal0",
+        "x_um": 12.05,
+        "y_um": 84.18,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ2#10.E",
+        "layer": "metal1",
+        "x_um": 12.05,
+        "y_um": 85.312,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ3#1.C",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ3#1.B",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ3#1.E",
+        "layer": "metal1",
+        "x_um": 20.75,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ3#2.C",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ3#2.B",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ3#2.E",
+        "layer": "metal1",
+        "x_um": 20.75,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ3#3.C",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 22.68,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ3#3.B",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 20.41,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ3#3.E",
+        "layer": "metal1",
+        "x_um": 20.75,
+        "y_um": 21.542,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ3#4.C",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 31.79,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ3#4.B",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 29.52,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ3#4.E",
+        "layer": "metal1",
+        "x_um": 20.75,
+        "y_um": 30.652,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ3#5.C",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 40.9,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ3#5.B",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 38.63,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ3#5.E",
+        "layer": "metal1",
+        "x_um": 20.75,
+        "y_um": 39.762,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ3#6.C",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 50.01,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ3#6.B",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 47.74,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ3#6.E",
+        "layer": "metal1",
+        "x_um": 20.75,
+        "y_um": 48.872,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ3#7.C",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 59.12,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ3#7.B",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 56.85,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ3#7.E",
+        "layer": "metal1",
+        "x_um": 20.75,
+        "y_um": 57.982,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ3#8.C",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 68.23,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ3#8.B",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 65.96,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ3#8.E",
+        "layer": "metal1",
+        "x_um": 20.75,
+        "y_um": 67.092,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ3#9.C",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 77.34,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ3#9.B",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 75.07,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ3#9.E",
+        "layer": "metal1",
+        "x_um": 20.75,
+        "y_um": 76.202,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ3#10.C",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 86.45,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ3#10.B",
+        "layer": "metal0",
+        "x_um": 20.75,
+        "y_um": 84.18,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ3#10.E",
+        "layer": "metal1",
+        "x_um": 20.75,
+        "y_um": 85.312,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ4#1.C",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ4#1.B",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ4#1.E",
+        "layer": "metal1",
+        "x_um": 29.45,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ4#2.C",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ4#2.B",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ4#2.E",
+        "layer": "metal1",
+        "x_um": 29.45,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ4#3.C",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 22.68,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ4#3.B",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 20.41,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ4#3.E",
+        "layer": "metal1",
+        "x_um": 29.45,
+        "y_um": 21.542,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ4#4.C",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 31.79,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ4#4.B",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 29.52,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ4#4.E",
+        "layer": "metal1",
+        "x_um": 29.45,
+        "y_um": 30.652,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ4#5.C",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 40.9,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ4#5.B",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 38.63,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ4#5.E",
+        "layer": "metal1",
+        "x_um": 29.45,
+        "y_um": 39.762,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ4#6.C",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 50.01,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ4#6.B",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 47.74,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ4#6.E",
+        "layer": "metal1",
+        "x_um": 29.45,
+        "y_um": 48.872,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ4#7.C",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 59.12,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ4#7.B",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 56.85,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ4#7.E",
+        "layer": "metal1",
+        "x_um": 29.45,
+        "y_um": 57.982,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ4#8.C",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 68.23,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ4#8.B",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 65.96,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ4#8.E",
+        "layer": "metal1",
+        "x_um": 29.45,
+        "y_um": 67.092,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ4#9.C",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 77.34,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ4#9.B",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 75.07,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ4#9.E",
+        "layer": "metal1",
+        "x_um": 29.45,
+        "y_um": 76.202,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ4#10.C",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 86.45,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ4#10.B",
+        "layer": "metal0",
+        "x_um": 29.45,
+        "y_um": 84.18,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ4#10.E",
+        "layer": "metal1",
+        "x_um": 29.45,
+        "y_um": 85.312,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ5#1.C",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ5#1.B",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ5#1.E",
+        "layer": "metal1",
+        "x_um": 38.15,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ5#2.C",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ5#2.B",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ5#2.E",
+        "layer": "metal1",
+        "x_um": 38.15,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ5#3.C",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 22.68,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ5#3.B",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 20.41,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ5#3.E",
+        "layer": "metal1",
+        "x_um": 38.15,
+        "y_um": 21.542,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ5#4.C",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 31.79,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ5#4.B",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 29.52,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ5#4.E",
+        "layer": "metal1",
+        "x_um": 38.15,
+        "y_um": 30.652,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ5#5.C",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 40.9,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ5#5.B",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 38.63,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ5#5.E",
+        "layer": "metal1",
+        "x_um": 38.15,
+        "y_um": 39.762,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ5#6.C",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 50.01,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ5#6.B",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 47.74,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ5#6.E",
+        "layer": "metal1",
+        "x_um": 38.15,
+        "y_um": 48.872,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ5#7.C",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 59.12,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ5#7.B",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 56.85,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ5#7.E",
+        "layer": "metal1",
+        "x_um": 38.15,
+        "y_um": 57.982,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ5#8.C",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 68.23,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ5#8.B",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 65.96,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ5#8.E",
+        "layer": "metal1",
+        "x_um": 38.15,
+        "y_um": 67.092,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ5#9.C",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 77.34,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ5#9.B",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 75.07,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ5#9.E",
+        "layer": "metal1",
+        "x_um": 38.15,
+        "y_um": 76.202,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ5#10.C",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 86.45,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ5#10.B",
+        "layer": "metal0",
+        "x_um": 38.15,
+        "y_um": 84.18,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ5#10.E",
+        "layer": "metal1",
+        "x_um": 38.15,
+        "y_um": 85.312,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ6#1.C",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ6#1.B",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ6#1.E",
+        "layer": "metal1",
+        "x_um": 46.85,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ6#2.C",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ6#2.B",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ6#2.E",
+        "layer": "metal1",
+        "x_um": 46.85,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ6#3.C",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 22.68,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ6#3.B",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 20.41,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ6#3.E",
+        "layer": "metal1",
+        "x_um": 46.85,
+        "y_um": 21.542,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ6#4.C",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 31.79,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ6#4.B",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 29.52,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ6#4.E",
+        "layer": "metal1",
+        "x_um": 46.85,
+        "y_um": 30.652,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ6#5.C",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 40.9,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ6#5.B",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 38.63,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ6#5.E",
+        "layer": "metal1",
+        "x_um": 46.85,
+        "y_um": 39.762,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ6#6.C",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 50.01,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ6#6.B",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 47.74,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ6#6.E",
+        "layer": "metal1",
+        "x_um": 46.85,
+        "y_um": 48.872,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ6#7.C",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 59.12,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ6#7.B",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 56.85,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ6#7.E",
+        "layer": "metal1",
+        "x_um": 46.85,
+        "y_um": 57.982,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ6#8.C",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 68.23,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ6#8.B",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 65.96,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ6#8.E",
+        "layer": "metal1",
+        "x_um": 46.85,
+        "y_um": 67.092,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ6#9.C",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 77.34,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ6#9.B",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 75.07,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ6#9.E",
+        "layer": "metal1",
+        "x_um": 46.85,
+        "y_um": 76.202,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ6#10.C",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 86.45,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ6#10.B",
+        "layer": "metal0",
+        "x_um": 46.85,
+        "y_um": 84.18,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ6#10.E",
+        "layer": "metal1",
+        "x_um": 46.85,
+        "y_um": 85.312,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ7#1.C",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ7#1.B",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ7#1.E",
+        "layer": "metal1",
+        "x_um": 55.55,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ7#2.C",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ7#2.B",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ7#2.E",
+        "layer": "metal1",
+        "x_um": 55.55,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ7#3.C",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 22.68,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ7#3.B",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 20.41,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ7#3.E",
+        "layer": "metal1",
+        "x_um": 55.55,
+        "y_um": 21.542,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ7#4.C",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 31.79,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ7#4.B",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 29.52,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ7#4.E",
+        "layer": "metal1",
+        "x_um": 55.55,
+        "y_um": 30.652,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ7#5.C",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 40.9,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ7#5.B",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 38.63,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ7#5.E",
+        "layer": "metal1",
+        "x_um": 55.55,
+        "y_um": 39.762,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ7#6.C",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 50.01,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ7#6.B",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 47.74,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ7#6.E",
+        "layer": "metal1",
+        "x_um": 55.55,
+        "y_um": 48.872,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ7#7.C",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 59.12,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ7#7.B",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 56.85,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ7#7.E",
+        "layer": "metal1",
+        "x_um": 55.55,
+        "y_um": 57.982,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ7#8.C",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 68.23,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ7#8.B",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 65.96,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ7#8.E",
+        "layer": "metal1",
+        "x_um": 55.55,
+        "y_um": 67.092,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ7#9.C",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 77.34,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ7#9.B",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 75.07,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ7#9.E",
+        "layer": "metal1",
+        "x_um": 55.55,
+        "y_um": 76.202,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ7#10.C",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 86.45,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ7#10.B",
+        "layer": "metal0",
+        "x_um": 55.55,
+        "y_um": 84.18,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ7#10.E",
+        "layer": "metal1",
+        "x_um": 55.55,
+        "y_um": 85.312,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ8#1.C",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ8#1.B",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ8#1.E",
+        "layer": "metal1",
+        "x_um": 64.25,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ8#2.C",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ8#2.B",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ8#2.E",
+        "layer": "metal1",
+        "x_um": 64.25,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ8#3.C",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 22.68,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ8#3.B",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 20.41,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ8#3.E",
+        "layer": "metal1",
+        "x_um": 64.25,
+        "y_um": 21.542,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ8#4.C",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 31.79,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ8#4.B",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 29.52,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ8#4.E",
+        "layer": "metal1",
+        "x_um": 64.25,
+        "y_um": 30.652,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ8#5.C",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 40.9,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ8#5.B",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 38.63,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ8#5.E",
+        "layer": "metal1",
+        "x_um": 64.25,
+        "y_um": 39.762,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ8#6.C",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 50.01,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ8#6.B",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 47.74,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ8#6.E",
+        "layer": "metal1",
+        "x_um": 64.25,
+        "y_um": 48.872,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ8#7.C",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 59.12,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ8#7.B",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 56.85,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ8#7.E",
+        "layer": "metal1",
+        "x_um": 64.25,
+        "y_um": 57.982,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ8#8.C",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 68.23,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ8#8.B",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 65.96,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ8#8.E",
+        "layer": "metal1",
+        "x_um": 64.25,
+        "y_um": 67.092,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ8#9.C",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 77.34,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ8#9.B",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 75.07,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ8#9.E",
+        "layer": "metal1",
+        "x_um": 64.25,
+        "y_um": 76.202,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ8#10.C",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 86.45,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ8#10.B",
+        "layer": "metal0",
+        "x_um": 64.25,
+        "y_um": 84.18,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ8#10.E",
+        "layer": "metal1",
+        "x_um": 64.25,
+        "y_um": 85.312,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ9#1.C",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ9#1.B",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ9#1.E",
+        "layer": "metal1",
+        "x_um": 72.95,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ9#2.C",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ9#2.B",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ9#2.E",
+        "layer": "metal1",
+        "x_um": 72.95,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ9#3.C",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 22.68,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ9#3.B",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 20.41,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ9#3.E",
+        "layer": "metal1",
+        "x_um": 72.95,
+        "y_um": 21.542,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ9#4.C",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 31.79,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ9#4.B",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 29.52,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ9#4.E",
+        "layer": "metal1",
+        "x_um": 72.95,
+        "y_um": 30.652,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ9#5.C",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 40.9,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ9#5.B",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 38.63,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ9#5.E",
+        "layer": "metal1",
+        "x_um": 72.95,
+        "y_um": 39.762,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ9#6.C",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 50.01,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ9#6.B",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 47.74,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ9#6.E",
+        "layer": "metal1",
+        "x_um": 72.95,
+        "y_um": 48.872,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ9#7.C",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 59.12,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ9#7.B",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 56.85,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ9#7.E",
+        "layer": "metal1",
+        "x_um": 72.95,
+        "y_um": 57.982,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ9#8.C",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 68.23,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ9#8.B",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 65.96,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ9#8.E",
+        "layer": "metal1",
+        "x_um": 72.95,
+        "y_um": 67.092,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ9#9.C",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 77.34,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ9#9.B",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 75.07,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ9#9.E",
+        "layer": "metal1",
+        "x_um": 72.95,
+        "y_um": 76.202,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ9#10.C",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 86.45,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ9#10.B",
+        "layer": "metal0",
+        "x_um": 72.95,
+        "y_um": 84.18,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ9#10.E",
+        "layer": "metal1",
+        "x_um": 72.95,
+        "y_um": 85.312,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ10#1.C",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ10#1.B",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ10#1.E",
+        "layer": "metal1",
+        "x_um": 81.65,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ10#2.C",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ10#2.B",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ10#2.E",
+        "layer": "metal1",
+        "x_um": 81.65,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ10#3.C",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 22.68,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ10#3.B",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 20.41,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ10#3.E",
+        "layer": "metal1",
+        "x_um": 81.65,
+        "y_um": 21.542,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ10#4.C",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 31.79,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ10#4.B",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 29.52,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ10#4.E",
+        "layer": "metal1",
+        "x_um": 81.65,
+        "y_um": 30.652,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ10#5.C",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 40.9,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ10#5.B",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 38.63,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ10#5.E",
+        "layer": "metal1",
+        "x_um": 81.65,
+        "y_um": 39.762,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ10#6.C",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 50.01,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ10#6.B",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 47.74,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ10#6.E",
+        "layer": "metal1",
+        "x_um": 81.65,
+        "y_um": 48.872,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ10#7.C",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 59.12,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ10#7.B",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 56.85,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ10#7.E",
+        "layer": "metal1",
+        "x_um": 81.65,
+        "y_um": 57.982,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ10#8.C",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 68.23,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ10#8.B",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 65.96,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ10#8.E",
+        "layer": "metal1",
+        "x_um": 81.65,
+        "y_um": 67.092,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ10#9.C",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 77.34,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ10#9.B",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 75.07,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ10#9.E",
+        "layer": "metal1",
+        "x_um": 81.65,
+        "y_um": 76.202,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ10#10.C",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 86.45,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ10#10.B",
+        "layer": "metal0",
+        "x_um": 81.65,
+        "y_um": 84.18,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ10#10.E",
+        "layer": "metal1",
+        "x_um": 81.65,
+        "y_um": 85.312,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ11#1.C",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ11#1.B",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ11#1.E",
+        "layer": "metal1",
+        "x_um": 90.35,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ11#2.C",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ11#2.B",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ11#2.E",
+        "layer": "metal1",
+        "x_um": 90.35,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ11#3.C",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 22.68,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ11#3.B",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 20.41,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ11#3.E",
+        "layer": "metal1",
+        "x_um": 90.35,
+        "y_um": 21.542,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ11#4.C",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 31.79,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ11#4.B",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 29.52,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ11#4.E",
+        "layer": "metal1",
+        "x_um": 90.35,
+        "y_um": 30.652,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ11#5.C",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 40.9,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ11#5.B",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 38.63,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ11#5.E",
+        "layer": "metal1",
+        "x_um": 90.35,
+        "y_um": 39.762,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ11#6.C",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 50.01,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ11#6.B",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 47.74,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ11#6.E",
+        "layer": "metal1",
+        "x_um": 90.35,
+        "y_um": 48.872,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ11#7.C",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 59.12,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ11#7.B",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 56.85,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ11#7.E",
+        "layer": "metal1",
+        "x_um": 90.35,
+        "y_um": 57.982,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ11#8.C",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 68.23,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ11#8.B",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 65.96,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ11#8.E",
+        "layer": "metal1",
+        "x_um": 90.35,
+        "y_um": 67.092,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ11#9.C",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 77.34,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ11#9.B",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 75.07,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ11#9.E",
+        "layer": "metal1",
+        "x_um": 90.35,
+        "y_um": 76.202,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ11#10.C",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 86.45,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ11#10.B",
+        "layer": "metal0",
+        "x_um": 90.35,
+        "y_um": 84.18,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ11#10.E",
+        "layer": "metal1",
+        "x_um": 90.35,
+        "y_um": 85.312,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ12#1.C",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ12#1.B",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ12#1.E",
+        "layer": "metal1",
+        "x_um": 99.05,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ12#2.C",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ12#2.B",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ12#2.E",
+        "layer": "metal1",
+        "x_um": 99.05,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ12#3.C",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 22.68,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ12#3.B",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 20.41,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ12#3.E",
+        "layer": "metal1",
+        "x_um": 99.05,
+        "y_um": 21.542,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ12#4.C",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 31.79,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ12#4.B",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 29.52,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ12#4.E",
+        "layer": "metal1",
+        "x_um": 99.05,
+        "y_um": 30.652,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ12#5.C",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 40.9,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ12#5.B",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 38.63,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ12#5.E",
+        "layer": "metal1",
+        "x_um": 99.05,
+        "y_um": 39.762,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ12#6.C",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 50.01,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ12#6.B",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 47.74,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ12#6.E",
+        "layer": "metal1",
+        "x_um": 99.05,
+        "y_um": 48.872,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ12#7.C",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 59.12,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ12#7.B",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 56.85,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ12#7.E",
+        "layer": "metal1",
+        "x_um": 99.05,
+        "y_um": 57.982,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ12#8.C",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 68.23,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ12#8.B",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 65.96,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ12#8.E",
+        "layer": "metal1",
+        "x_um": 99.05,
+        "y_um": 67.092,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ12#9.C",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 77.34,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ12#9.B",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 75.07,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ12#9.E",
+        "layer": "metal1",
+        "x_um": 99.05,
+        "y_um": 76.202,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ12#10.C",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 86.45,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ12#10.B",
+        "layer": "metal0",
+        "x_um": 99.05,
+        "y_um": 84.18,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ12#10.E",
+        "layer": "metal1",
+        "x_um": 99.05,
+        "y_um": 85.312,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ13#1.C",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ13#1.B",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ13#1.E",
+        "layer": "metal1",
+        "x_um": 107.75,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ13#2.C",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ13#2.B",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ13#2.E",
+        "layer": "metal1",
+        "x_um": 107.75,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ13#3.C",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 22.68,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ13#3.B",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 20.41,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ13#3.E",
+        "layer": "metal1",
+        "x_um": 107.75,
+        "y_um": 21.542,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ13#4.C",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 31.79,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ13#4.B",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 29.52,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ13#4.E",
+        "layer": "metal1",
+        "x_um": 107.75,
+        "y_um": 30.652,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ13#5.C",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 40.9,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ13#5.B",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 38.63,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ13#5.E",
+        "layer": "metal1",
+        "x_um": 107.75,
+        "y_um": 39.762,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ13#6.C",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 50.01,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ13#6.B",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 47.74,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ13#6.E",
+        "layer": "metal1",
+        "x_um": 107.75,
+        "y_um": 48.872,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ13#7.C",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 59.12,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ13#7.B",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 56.85,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ13#7.E",
+        "layer": "metal1",
+        "x_um": 107.75,
+        "y_um": 57.982,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ13#8.C",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 68.23,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ13#8.B",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 65.96,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ13#8.E",
+        "layer": "metal1",
+        "x_um": 107.75,
+        "y_um": 67.092,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ13#9.C",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 77.34,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ13#9.B",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 75.07,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ13#9.E",
+        "layer": "metal1",
+        "x_um": 107.75,
+        "y_um": 76.202,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ13#10.C",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 86.45,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ13#10.B",
+        "layer": "metal0",
+        "x_um": 107.75,
+        "y_um": 84.18,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ13#10.E",
+        "layer": "metal1",
+        "x_um": 107.75,
+        "y_um": 85.312,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ14#1.C",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 4.46,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ14#1.B",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 2.19,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ14#1.E",
+        "layer": "metal1",
+        "x_um": 116.45,
+        "y_um": 3.322,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ14#2.C",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 13.57,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ14#2.B",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 11.3,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ14#2.E",
+        "layer": "metal1",
+        "x_um": 116.45,
+        "y_um": 12.432,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ14#3.C",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 22.68,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ14#3.B",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 20.41,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ14#3.E",
+        "layer": "metal1",
+        "x_um": 116.45,
+        "y_um": 21.542,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ14#4.C",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 31.79,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ14#4.B",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 29.52,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ14#4.E",
+        "layer": "metal1",
+        "x_um": 116.45,
+        "y_um": 30.652,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ14#5.C",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 40.9,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ14#5.B",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 38.63,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ14#5.E",
+        "layer": "metal1",
+        "x_um": 116.45,
+        "y_um": 39.762,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ14#6.C",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 50.01,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ14#6.B",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 47.74,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ14#6.E",
+        "layer": "metal1",
+        "x_um": 116.45,
+        "y_um": 48.872,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ14#7.C",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 59.12,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ14#7.B",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 56.85,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ14#7.E",
+        "layer": "metal1",
+        "x_um": 116.45,
+        "y_um": 57.982,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ14#8.C",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 68.23,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ14#8.B",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 65.96,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ14#8.E",
+        "layer": "metal1",
+        "x_um": 116.45,
+        "y_um": 67.092,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ14#9.C",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 77.34,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ14#9.B",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 75.07,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ14#9.E",
+        "layer": "metal1",
+        "x_um": 116.45,
+        "y_um": 76.202,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQ14#10.C",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 86.45,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "XQ14#10.B",
+        "layer": "metal0",
+        "x_um": 116.45,
+        "y_um": 84.18,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "XQ14#10.E",
+        "layer": "metal1",
+        "x_um": 116.45,
+        "y_um": 85.312,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQref#1.C",
+        "layer": "metal0",
+        "x_um": 15.8,
+        "y_um": -15.54,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#1.B",
+        "layer": "metal0",
+        "x_um": 15.8,
+        "y_um": -17.81,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#1.E",
+        "layer": "metal1",
+        "x_um": 15.8,
+        "y_um": -16.678,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQref#2.C",
+        "layer": "metal0",
+        "x_um": 24.5,
+        "y_um": -15.54,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#2.B",
+        "layer": "metal0",
+        "x_um": 24.5,
+        "y_um": -17.81,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#2.E",
+        "layer": "metal1",
+        "x_um": 24.5,
+        "y_um": -16.678,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQref#3.C",
+        "layer": "metal0",
+        "x_um": 33.2,
+        "y_um": -15.54,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#3.B",
+        "layer": "metal0",
+        "x_um": 33.2,
+        "y_um": -17.81,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#3.E",
+        "layer": "metal1",
+        "x_um": 33.2,
+        "y_um": -16.678,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQref#4.C",
+        "layer": "metal0",
+        "x_um": 41.9,
+        "y_um": -15.54,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#4.B",
+        "layer": "metal0",
+        "x_um": 41.9,
+        "y_um": -17.81,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#4.E",
+        "layer": "metal1",
+        "x_um": 41.9,
+        "y_um": -16.678,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQref#5.C",
+        "layer": "metal0",
+        "x_um": 50.6,
+        "y_um": -15.54,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#5.B",
+        "layer": "metal0",
+        "x_um": 50.6,
+        "y_um": -17.81,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#5.E",
+        "layer": "metal1",
+        "x_um": 50.6,
+        "y_um": -16.678,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQref#6.C",
+        "layer": "metal0",
+        "x_um": 59.3,
+        "y_um": -15.54,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#6.B",
+        "layer": "metal0",
+        "x_um": 59.3,
+        "y_um": -17.81,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#6.E",
+        "layer": "metal1",
+        "x_um": 59.3,
+        "y_um": -16.678,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQref#7.C",
+        "layer": "metal0",
+        "x_um": 68.0,
+        "y_um": -15.54,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#7.B",
+        "layer": "metal0",
+        "x_um": 68.0,
+        "y_um": -17.81,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#7.E",
+        "layer": "metal1",
+        "x_um": 68.0,
+        "y_um": -16.678,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQref#8.C",
+        "layer": "metal0",
+        "x_um": 76.7,
+        "y_um": -15.54,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#8.B",
+        "layer": "metal0",
+        "x_um": 76.7,
+        "y_um": -17.81,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#8.E",
+        "layer": "metal1",
+        "x_um": 76.7,
+        "y_um": -16.678,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQref#9.C",
+        "layer": "metal0",
+        "x_um": 85.4,
+        "y_um": -15.54,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#9.B",
+        "layer": "metal0",
+        "x_um": 85.4,
+        "y_um": -17.81,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#9.E",
+        "layer": "metal1",
+        "x_um": 85.4,
+        "y_um": -16.678,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "XQref#10.C",
+        "layer": "metal0",
+        "x_um": 94.1,
+        "y_um": -15.54,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#10.B",
+        "layer": "metal0",
+        "x_um": 94.1,
+        "y_um": -17.81,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "XQref#10.E",
+        "layer": "metal1",
+        "x_um": 94.1,
+        "y_um": -16.678,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "Cblock.1#1",
+        "layer": "metal5",
+        "x_um": 197.25,
+        "y_um": -72.75,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "Cblock.1#10",
+        "layer": "metal5",
+        "x_um": 197.25,
+        "y_um": 153.75,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "Cblock.1#11",
+        "layer": "metal5",
+        "x_um": 272.75,
+        "y_um": 153.75,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "Cblock.1#12",
+        "layer": "metal5",
+        "x_um": 348.25,
+        "y_um": 153.75,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "Cblock.1#2",
+        "layer": "metal5",
+        "x_um": 272.75,
+        "y_um": -72.75,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "Cblock.1#3",
+        "layer": "metal5",
+        "x_um": 348.25,
+        "y_um": -72.75,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "Cblock.1#4",
+        "layer": "metal5",
+        "x_um": 197.25,
+        "y_um": 2.75,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "Cblock.1#5",
+        "layer": "metal5",
+        "x_um": 272.75,
+        "y_um": 2.75,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "Cblock.1#6",
+        "layer": "metal5",
+        "x_um": 348.25,
+        "y_um": 2.75,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "Cblock.1#7",
+        "layer": "metal5",
+        "x_um": 197.25,
+        "y_um": 78.25,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "Cblock.1#8",
+        "layer": "metal5",
+        "x_um": 272.75,
+        "y_um": 78.25,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "Cblock.1#9",
+        "layer": "metal5",
+        "x_um": 348.25,
+        "y_um": 78.25,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "Cblock.2#1",
+        "layer": "metal4",
+        "x_um": 197.25,
+        "y_um": -72.75,
+        "found": true,
+        "net": "RFOUT",
+        "cluster_id": 156
+      },
+      {
+        "name": "Cblock.2#10",
+        "layer": "metal4",
+        "x_um": 197.25,
+        "y_um": 153.75,
+        "found": true,
+        "net": "RFOUT",
+        "cluster_id": 156
+      },
+      {
+        "name": "Cblock.2#11",
+        "layer": "metal4",
+        "x_um": 272.75,
+        "y_um": 153.75,
+        "found": true,
+        "net": "RFOUT",
+        "cluster_id": 156
+      },
+      {
+        "name": "Cblock.2#12",
+        "layer": "metal4",
+        "x_um": 348.25,
+        "y_um": 153.75,
+        "found": true,
+        "net": "RFOUT",
+        "cluster_id": 156
+      },
+      {
+        "name": "Cblock.2#2",
+        "layer": "metal4",
+        "x_um": 272.75,
+        "y_um": -72.75,
+        "found": true,
+        "net": "RFOUT",
+        "cluster_id": 156
+      },
+      {
+        "name": "Cblock.2#3",
+        "layer": "metal4",
+        "x_um": 348.25,
+        "y_um": -72.75,
+        "found": true,
+        "net": "RFOUT",
+        "cluster_id": 156
+      },
+      {
+        "name": "Cblock.2#4",
+        "layer": "metal4",
+        "x_um": 197.25,
+        "y_um": 2.75,
+        "found": true,
+        "net": "RFOUT",
+        "cluster_id": 156
+      },
+      {
+        "name": "Cblock.2#5",
+        "layer": "metal4",
+        "x_um": 272.75,
+        "y_um": 2.75,
+        "found": true,
+        "net": "RFOUT",
+        "cluster_id": 156
+      },
+      {
+        "name": "Cblock.2#6",
+        "layer": "metal4",
+        "x_um": 348.25,
+        "y_um": 2.75,
+        "found": true,
+        "net": "RFOUT",
+        "cluster_id": 156
+      },
+      {
+        "name": "Cblock.2#7",
+        "layer": "metal4",
+        "x_um": 197.25,
+        "y_um": 78.25,
+        "found": true,
+        "net": "RFOUT",
+        "cluster_id": 156
+      },
+      {
+        "name": "Cblock.2#8",
+        "layer": "metal4",
+        "x_um": 272.75,
+        "y_um": 78.25,
+        "found": true,
+        "net": "RFOUT",
+        "cluster_id": 156
+      },
+      {
+        "name": "Cblock.2#9",
+        "layer": "metal4",
+        "x_um": 348.25,
+        "y_um": 78.25,
+        "found": true,
+        "net": "RFOUT",
+        "cluster_id": 156
+      },
+      {
+        "name": "Cin.1#1",
+        "layer": "metal5",
+        "x_um": -248.25,
+        "y_um": -72.75,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "Cin.1#10",
+        "layer": "metal5",
+        "x_um": -248.25,
+        "y_um": 153.75,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "Cin.1#11",
+        "layer": "metal5",
+        "x_um": -172.75,
+        "y_um": 153.75,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "Cin.1#12",
+        "layer": "metal5",
+        "x_um": -97.25,
+        "y_um": 153.75,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "Cin.1#2",
+        "layer": "metal5",
+        "x_um": -172.75,
+        "y_um": -72.75,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "Cin.1#3",
+        "layer": "metal5",
+        "x_um": -97.25,
+        "y_um": -72.75,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "Cin.1#4",
+        "layer": "metal5",
+        "x_um": -248.25,
+        "y_um": 2.75,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "Cin.1#5",
+        "layer": "metal5",
+        "x_um": -172.75,
+        "y_um": 2.75,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "Cin.1#6",
+        "layer": "metal5",
+        "x_um": -97.25,
+        "y_um": 2.75,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "Cin.1#7",
+        "layer": "metal5",
+        "x_um": -248.25,
+        "y_um": 78.25,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "Cin.1#8",
+        "layer": "metal5",
+        "x_um": -172.75,
+        "y_um": 78.25,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "Cin.1#9",
+        "layer": "metal5",
+        "x_um": -97.25,
+        "y_um": 78.25,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "Cin.2#1",
+        "layer": "metal4",
+        "x_um": -248.25,
+        "y_um": -72.75,
+        "found": true,
+        "net": "RFIN",
+        "cluster_id": 1
+      },
+      {
+        "name": "Cin.2#10",
+        "layer": "metal4",
+        "x_um": -248.25,
+        "y_um": 153.75,
+        "found": true,
+        "net": "RFIN",
+        "cluster_id": 1
+      },
+      {
+        "name": "Cin.2#11",
+        "layer": "metal4",
+        "x_um": -172.75,
+        "y_um": 153.75,
+        "found": true,
+        "net": "RFIN",
+        "cluster_id": 1
+      },
+      {
+        "name": "Cin.2#12",
+        "layer": "metal4",
+        "x_um": -97.25,
+        "y_um": 153.75,
+        "found": true,
+        "net": "RFIN",
+        "cluster_id": 1
+      },
+      {
+        "name": "Cin.2#2",
+        "layer": "metal4",
+        "x_um": -172.75,
+        "y_um": -72.75,
+        "found": true,
+        "net": "RFIN",
+        "cluster_id": 1
+      },
+      {
+        "name": "Cin.2#3",
+        "layer": "metal4",
+        "x_um": -97.25,
+        "y_um": -72.75,
+        "found": true,
+        "net": "RFIN",
+        "cluster_id": 1
+      },
+      {
+        "name": "Cin.2#4",
+        "layer": "metal4",
+        "x_um": -248.25,
+        "y_um": 2.75,
+        "found": true,
+        "net": "RFIN",
+        "cluster_id": 1
+      },
+      {
+        "name": "Cin.2#5",
+        "layer": "metal4",
+        "x_um": -172.75,
+        "y_um": 2.75,
+        "found": true,
+        "net": "RFIN",
+        "cluster_id": 1
+      },
+      {
+        "name": "Cin.2#6",
+        "layer": "metal4",
+        "x_um": -97.25,
+        "y_um": 2.75,
+        "found": true,
+        "net": "RFIN",
+        "cluster_id": 1
+      },
+      {
+        "name": "Cin.2#7",
+        "layer": "metal4",
+        "x_um": -248.25,
+        "y_um": 78.25,
+        "found": true,
+        "net": "RFIN",
+        "cluster_id": 1
+      },
+      {
+        "name": "Cin.2#8",
+        "layer": "metal4",
+        "x_um": -172.75,
+        "y_um": 78.25,
+        "found": true,
+        "net": "RFIN",
+        "cluster_id": 1
+      },
+      {
+        "name": "Cin.2#9",
+        "layer": "metal4",
+        "x_um": -97.25,
+        "y_um": 78.25,
+        "found": true,
+        "net": "RFIN",
+        "cluster_id": 1
+      },
+      {
+        "name": "Rb.1",
+        "layer": "metal0",
+        "x_um": 4.765,
+        "y_um": -15.0,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "Rb.2",
+        "layer": "metal0",
+        "x_um": 7.0,
+        "y_um": -15.0,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      },
+      {
+        "name": "TAP.B",
+        "layer": "metal0",
+        "x_um": 109.0,
+        "y_um": -15.755,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "pin:COLL",
+        "layer": "metal6",
+        "x_um": 128.85,
+        "y_um": 106.67,
+        "found": true,
+        "net": "COLL",
+        "cluster_id": 29
+      },
+      {
+        "name": "pin:GND",
+        "layer": "metal6",
+        "x_um": -6.0,
+        "y_um": -37.5,
+        "found": true,
+        "net": "GND",
+        "cluster_id": 158
+      },
+      {
+        "name": "pin:RFIN",
+        "layer": "metal2",
+        "x_um": -9.5,
+        "y_um": -1.0,
+        "found": true,
+        "net": "RFIN",
+        "cluster_id": 1
+      },
+      {
+        "name": "pin:RFOUT",
+        "layer": "metal2",
+        "x_um": 137.1,
+        "y_um": 84.0,
+        "found": true,
+        "net": "RFOUT",
+        "cluster_id": 156
+      },
+      {
+        "name": "pin:VB",
+        "layer": "metal2",
+        "x_um": -3.0,
+        "y_um": -1.0,
+        "found": true,
+        "net": "VB",
+        "cluster_id": 2
+      },
+      {
+        "name": "pin:VCC",
+        "layer": "metal2",
+        "x_um": 129.85,
+        "y_um": 125.17,
+        "found": true,
+        "net": "VCC",
+        "cluster_id": 157
+      },
+      {
+        "name": "pin:VREF",
+        "layer": "metal2",
+        "x_um": 11.15,
+        "y_um": -17.5,
+        "found": true,
+        "net": "VREF",
+        "cluster_id": 13
+      }
+    ],
+    "pdk": {
+      "variant": "ihp-sg13g2",
+      "root": {
+        "path": null,
+        "scope": "external"
+      },
+      "version": "fetched:0.3.0"
+    },
+    "provenance": {
+      "klt_version": "0.10.9",
+      "klt_git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+      "klt_reinstall_spec": "klayout-tools==0.10.9",
+      "klayout_version": "0.30.14",
+      "pdk": {
+        "name": "ihp-sg13g2",
+        "source": "--pdk-root flag",
+        "version": "fetched:0.3.0",
+        "install": {
+          "sha256": "b3943b5757f106b62bf54d3477f76e4ea6deed9ff3e9772dab598e03b9f4b863",
+          "version": "0.3.0",
+          "via": "artifact-broker",
+          "synced": "2026-11-23T07:18:05Z"
+        },
+        "store_layout": "flat"
+      },
+      "deck": {
+        "name": "sg13g2",
+        "content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+        "released": true
+      },
+      "input": {
+        "content_hash": "sha256:69cc51cc116ce8d88b7bf3c4d25ebde25e7aeb4dcd3c9a7224c2cf66749b43f8",
+        "role": "layout"
+      },
+      "klayout_version_mismatch": false
+    },
+    "parasitics": null,
+    "spef_path": null,
+    "spef_content_hash": null,
+    "spef_sha256": null,
+    "subcircuit": null,
+    "metrics": {
+      "extract__device__count": 25,
+      "extract__net__count": 7,
+      "extract__pin__count": 7
+    },
+    "timing": {
+      "stages": {
+        "read_layout": 0.012,
+        "l2n_extract_netlist": 0.695,
+        "device_extraction": 0.367,
+        "diagnostics": 0.0,
+        "unsupported_devices": 0.0,
+        "unmodeled_marker_diagnostic": 0.0,
+        "netlist_write": 0.001,
+        "netlist_hash": 0.0,
+        "netlist_normalized_hash": 0.0
+      },
+      "total_seconds": 1.132,
+      "unattributed_seconds": 0.056
+    }
+  },
+  "extract_stderr": ""
+}

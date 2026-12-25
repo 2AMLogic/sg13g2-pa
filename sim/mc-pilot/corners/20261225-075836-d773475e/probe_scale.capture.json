@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "error": {
+    "command": "sim",
+    "message": "request.monte_carlo.mismatch_scale on PDK family 'sg13g2' scales the mismatch-sigma .params of a mos_*_mismatch process section, and none is selected (selected: hbt_typ_mismatch, cap_typ, res_typ); select one via corners.process (e.g. mos_tt_mismatch) or drop the field"
+  }
+}

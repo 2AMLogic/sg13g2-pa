@@ -197,29 +197,32 @@ PSAT_MATCH_COARSE_TOP_DBM = -28.0
 # The spec's Output P1dB row takes its reference gain from "the linear region of the
 # same sweep (drive >= 20 dB below the compressing level)". The committed matched grid
 # CANNOT satisfy that sentence, and not by oversight: its bottom (-36.0 dBm available)
-# sits at the floor klt's corner-id encoding allows. klt names each unit by a corner id
-# whose supply-axis values are formatted to three decimals (`vamp=0.010`), and rounds
-# the artifact directory to the same slug, so two drive points whose source amplitudes
-# fall in one millivolt bucket collapse onto one unit (the klayout-tools#5870 class of
-# collision; `assert_pvt_corner_ids_distinct` refuses it at generation time, and the
-# matrix record's committed corner ids show the 3-decimal format live). Below roughly
-# 10 mV of amplitude -- about -35.7 dBm available into 50 ohm -- no <= 1 dB spaced
-# grid stays one bucket per point, and `reduce_sweep` forbids steps above 1 dB before
-# Psat, so the committed bench cannot reach a reference region 20 dB under any cell
-# that compresses above -48 dBm available. Every cell of the matrix record does: the
+# was set by the corner-id encoding of the klt client it was built on (0.9.0), which
+# formatted supply-axis values to three decimals (`vamp=0.010`), artifact directory
+# included, so two drive points whose source amplitudes fell in one millivolt bucket
+# collapsed onto one unit (the klayout-tools#5870 class of collision; the matrix
+# record's committed corner ids show that 3-decimal format). Below roughly 10 mV of
+# amplitude -- about -35.7 dBm available into 50 ohm -- no <= 1 dB spaced grid stayed
+# one bucket per point, and `reduce_sweep` forbids steps above 1 dB before Psat, so
+# the committed bench could not reach a reference region 20 dB under any cell that
+# compresses above -48 dBm available. Every cell of the matrix record does: the
 # earliest measured 1 dB point is at Pavail -25.6 dBm (nominal cell), which leaves the
 # committed reference points only ~8-16 dB below compression depending on the cell.
-# The encoding gap is klayout-tools#7132 (friction protocol); until it closes,
-# this probe is the bench that measures what the committed grid cannot.
+# The pinned client (0.10.0) spells supply values losslessly, so that floor is gone
+# (klayout-tools#5870 is fixed). The committed grid, its record and this probe's
+# records are unchanged either way: extending the grid down and retiring the probe
+# would change a bench and need new fleet records, which is a separate decision.
+# Until then this probe is the bench that measures what the committed grid does not.
 #
 # It reuses the committed MATCHED deck unchanged (same load, harmonic terminations and
 # extraction nodes -- it changes no bench fact) and swaps only the drive axis for a
-# SPARSE low-drive one: 4 dB spacing, the finest tested that keeps every corner id distinct
-# down to -56 dBm available (2 dB spacing collides below about -44 dBm: consecutive
-# amplitudes share the `vamp=0.003` bucket). -56 dBm is itself 28 dB below the
-# earliest measured compression, so the probe's own lowest points already satisfy the
-# spec sentence the committed grid violates; the top probe point IS the committed
-# grid's bottom, so the two measurements bridge. The probe is NOT a drive sweep: its
+# SPARSE low-drive one: 4 dB spacing, the finest that kept every corner id distinct
+# down to -56 dBm available under that 3-decimal encoding (2 dB spacing collided
+# below about -44 dBm: consecutive amplitudes shared the `vamp=0.003` bucket).
+# -56 dBm is itself 28 dB below the earliest measured compression, so the
+# probe's own lowest points already satisfy the spec sentence the committed
+# grid violates; the top probe point IS the committed grid's bottom, so the
+# two measurements bridge. The probe is NOT a drive sweep: its
 # steps are 4 dB, its points bracket no compression, and `reduce_sweep` is never run
 # on it -- its record extrapolates each cell's gain-vs-drive deficit to zero drive
 # (`p1dbref_record.py`) and reports the error the committed three-lowest-points
@@ -252,11 +255,14 @@ def drive_grid_match_dbm():
       compressing, so the three lowest-drive points ``reduce_sweep`` takes its
       reference gain from disagree (0.391 dB against a 0.1 dB limit) and the whole
       reduction is refused ``LINEAR_REGION_NOT_FOUND``. First matched run,
-      ``…-651c0cf-match``. The bottom also cannot move DOWN: klt's corner-id
-      encoding rounds supply-axis values to three decimals, so below ~10 mV of
-      source amplitude no <= 1 dB spaced grid keeps one bucket per point (see
-      ``P1DBREF_PROBE_GRID_DBM`` -- the low-drive probe that measures the
-      reference region this floor keeps the committed grid out of).
+      ``…-651c0cf-match``. The bottom also did not move DOWN: under the klt
+      0.9.0 client this grid was built on, corner-id encoding rounded supply-axis
+      values to three decimals, so below ~10 mV of source amplitude no <= 1 dB
+      spaced grid kept one bucket per point (see ``P1DBREF_PROBE_GRID_DBM`` --
+      the low-drive probe that measures the reference region that floor kept the
+      committed grid out of). The pinned 0.10.0 client spells supply values
+      losslessly, so the floor is gone; extending the committed grid down would
+      change the bench and its records, which is a separate decision.
     * **The coarse tail must stop early.** With the bare grid's boundary (-16.8 dBm) the
       1 dB compression point lands inside the 0.8 dB region: measured P_in steps 0.912 dB
       across the bracket against a 0.5 dB limit, refused ``SWEEP_STEP_TOO_COARSE``.
@@ -344,25 +350,10 @@ def drive_supply_axis(grid):
     return {"vamp": vamps, "vcc": vccs}
 
 
-def _crossed_units(axis):
-    """Every (cell, drive) unit of a crossed-axis request, as explicit
-    `{process, temperature_c, supply_v}` records in klt's own odometer order
-    (process, supply, temperature) -- the expansion `klt sim` performs on the
-    axis, enumerated so the corner-id screen sees exactly the units a submit
-    would dispatch."""
-    units = []
-    for proc in PVT_PROCESS_SECTIONS:
-        for vamp, vcc in zip(axis["vamp"], axis["vcc"]):
-            for temp in PVT_TEMP_C:
-                units.append({"process": proc, "temperature_c": temp,
-                              "supply_v": {"vamp": vamp, "vcc": vcc}})
-    return units
-
-
 def _psat_match_request(grid):
     """Build the matched transient request for every PVT cell at each drive level."""
     axis = drive_supply_axis(grid)
-    n_units = assert_pvt_corner_ids_distinct(_crossed_units(axis))
+    n_units = pvt_cell_count() * len(grid)
     req = _matrix_request(
         f"{PSAT_MATCH_NAME}.spice",
         {"kind": "tran", "args": f"{TRAN_STEP_S * 1e12:.6g}p {TRAN_STOP_S * 1e9:.6g}n"},
@@ -385,52 +376,37 @@ def p1dbref_probe_request():
     return _psat_match_request(P1DBREF_PROBE_GRID_DBM)
 
 
+def _klt_supply_value(value):
+    """klt's corner-id text for one supply value at the pinned 0.10.0
+    (`sim_corner_point._format_supply_value`): ``.3f`` when that spelling
+    round-trips, else the shortest round-trip repr, so two values that differ
+    only below three decimals keep distinct ids."""
+    spelled = f"{float(value):.3f}"
+    return spelled if float(spelled) == float(value) else repr(float(value))
+
+
 def klt_corner_id(process, supply_v, temperature_c):
     """The per-unit corner id `klt sim` names a unit with.
 
     Mirrors klayout-tools `sim_corner_point.CornerPoint.corner_id` at the
-    pinned 0.9.0: ``<process>/<supply>V/<temp>C``, the supply label either
-    ``<value>.3f V`` (one key) or sorted ``key=value.3f`` pairs joined by
-    ``_`` (several keys), and an integer-valued temperature without its
-    ``.0``. The 3-decimal rounding is the hazard klayout-tools#5870 is
-    about -- two axis values inside one millivolt collapse onto one id and
-    one artifact directory -- which is why this mirror exists at all:
-    `assert_pvt_corner_ids_distinct()` screens every (cell, drive) pair with
-    the same text klt will name the unit with, BEFORE any submit. The
-    runners' `--dry-run` re-check is the authoritative one if this mirror
-    ever drifts from the tool.
+    pinned 0.10.0: ``<process>/<supply>V/<temp>C``, the supply label either
+    ``<value>V`` (one key) or sorted ``key=value`` pairs joined by ``_``
+    (several keys), each value spelled by `_klt_supply_value()`, and an
+    integer-valued temperature without its ``.0``. Nothing screens with it:
+    the pinned klt refuses a duplicated id itself, at the runners'
+    `--dry-run`. What is left is `ac_band_extrema.py`'s id-versus-coordinates
+    check and test fixtures, and a mirror can drift from the tool, so the dry
+    run's own unit list stays the authority on what a submit dispatches.
     """
     if not supply_v:
         supply_label = "novdd"
     elif len(supply_v) == 1:
-        supply_label = f"{next(iter(supply_v.values())):.3f}V"
+        supply_label = f"{_klt_supply_value(next(iter(supply_v.values())))}V"
     else:
-        supply_label = "_".join(f"{k}={v:.3f}" for k, v in sorted(supply_v.items())) + "V"
+        supply_label = "_".join(f"{k}={_klt_supply_value(v)}"
+                                for k, v in sorted(supply_v.items())) + "V"
     temp = int(temperature_c) if float(temperature_c).is_integer() else temperature_c
     return f"{process}/{supply_label}/{temp}C"
-
-
-def assert_pvt_corner_ids_distinct(units):
-    """Refuse a matrix whose per-unit corner ids collide (klayout-tools#5870).
-
-    klt names each unit by its corner id and stores that unit's artifacts
-    under the id's slug, so two units inside one 3-decimal supply bucket share
-    both and one silently masks the other. Raised at generation time (so a
-    drifting drive grid fails `--check` loudly) and re-checked by the runners
-    against `klt sim --dry-run`'s authoritative unit list before any submit.
-    """
-    seen = {}
-    for u in units:
-        cid = klt_corner_id(u["process"], u["supply_v"], u["temperature_c"])
-        if cid in seen:
-            raise ValueError(
-                f"matrix units {seen[cid]!r} and {u!r} share the corner id {cid!r}: "
-                "klt formats supply axis values to three decimals, so close values "
-                "collapse onto one unit (klayout-tools#5870). Keep every (cell, "
-                "drive) pair distinct at three decimals or the drive grid step "
-                "is too fine for the axis encoding.")
-        seen[cid] = u
-    return len(seen)
 
 
 def pvt_matrix():

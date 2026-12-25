@@ -1,0 +1,10 @@
+klt: batch job klt-sim-0558e5b1cb6e submitting to s3://<bucket>/jobs/klt-sim-0558e5b1cb6e
+klt sim: batch job klt-sim-0558e5b1cb6e: submitted
+{
+  "schema_version": 1,
+  "error": {
+    "command": "sim",
+    "message": "batch backend failed: batch-fleet-provision.sh launch failed (exit 75): WARNING: stale image for profile=sim: resolved AMI ami-001472b34c8e75632 (created 2026-12-15T03:28:50.000Z) has PinDigest=e100670f5f37837a7df69b15422b6c8ef5a9852a32fdc17c668011f97677d898, expected bf6161d96c5ce50ea9681de30a3832bc8976b063e8d4e532d8e87985313b8fcc from this checkout's infra/aws (batch-image-pins.env) \u2014 pass --require-current-image to refuse instead\nerror: 16 vCPU already running + 256 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -48 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 600s exhausted after 6 launch attempt(s))",
+    "code": "batch_no_capacity"
+  }
+}

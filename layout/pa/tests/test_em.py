@@ -179,3 +179,39 @@ def test_cli_writes_a_dated_report_and_never_overwrites(tmp_path, monkeypatch):
     monkeypatch.setattr(em, "report", competing_writer)
     assert em.main(args) == 2
     assert out.read_text() == "winner"
+
+
+def test_an_array_trunk_of_six_um_metal3_is_flagged_at_dc():
+    """Negative control (issue #385): the trunk the top-metal buses replaced."""
+    trunk = {"net": "COLL", "segment": "array trunk", "origin": "routing", "layer": "Metal3",
+             "kind": "wire", "width_um": 6.0, "carries": "collector", "devices_served": 140}
+    rep = em.report([trunk], RECORD, NETLIST)
+    row = rep["conductors"][0]
+    assert row["flagged_dc"] and row["ratio_dc"] > 1.0
+    assert [o["conductor"] for o in rep["router_over_dc_limit"]] == ["COLL array trunk"]
+
+
+def test_bus_share_bias_current_and_reasons():
+    bus = {"kind": "wire", "layer": "TopMetal2", "width_um": 29.0, "carries": "emitter",
+           "devices_served": 140, "current_share": 0.5, "plus_bias": True}
+    row = em.assess(bus, i_dc_ma=1.0, i_pk_ma=2.0, i_ref_ma=1.0, units=10)
+    assert row["i_dc_ma"] == pytest.approx(70.5) and row["i_pk_ma"] == pytest.approx(140.0)
+    ref = {"kind": "wire", "layer": "Metal2", "width_um": 1.36, "carries": "bias-collector",
+           "devices_served": 10}
+    row = em.assess(ref, i_dc_ma=1.0, i_pk_ma=2.0, i_ref_ma=1.0, units=10)
+    assert row["i_dc_ma"] == pytest.approx(1.0) and row["i_pk_ma"] is None and not row["flagged_pk"]
+    base = em.assess(dict(bus, carries="base"), i_dc_ma=1.0, i_pk_ma=2.0)
+    assert "base" in base["not_assessed_reason"]
+
+
+def test_committed_layout_keeps_every_router_conductor_within_its_dc_limit():
+    root = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+    with open(os.path.join(os.path.dirname(HERE), "provenance.json")) as fh:
+        conductors = json.load(fh)["routing"]["conductors"]
+    with open(os.path.join(root, "sim/psat-sweep/records/20261121-003533-b2746d0-match.json")) as fh:
+        record = json.load(fh)
+    with open(os.path.join(root, "design/netlist/sg13g2-pa.spice")) as fh:
+        netlist = fh.read()
+    rep = em.report(conductors, record, netlist)
+    assert rep["router_over_dc_limit"] == []
+    assert all(r["assessed"] or r["not_assessed_reason"] for r in rep["conductors"])

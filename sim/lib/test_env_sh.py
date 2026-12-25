@@ -15,6 +15,7 @@ resubmit to exercise here.
 """
 
 import json
+import pytest
 import os
 import shutil
 import subprocess
@@ -464,6 +465,35 @@ def test_a_missing_or_duplicated_tuple_fails_even_with_errored_cells():
         assert failed == 1, verdict
 
 
+@pytest.mark.parametrize("coverage_complete", [True, False])
+def test_a_unit_the_fleet_never_ran_fails_whatever_klt_says(coverage_complete):
+    # A lost shard's units are listed with status `error`, so klt 0.10.0 can
+    # call the coverage complete and the errored-cells cross-check can match.
+    lost = dict(ERRORED_CELL, diagnostics=[{"code": "lost_shard"}])
+    failed, out = cm_check(
+        "report",
+        {"mode": "report", "matrix_size": 2,
+         "coverage_complete": coverage_complete, "missing": [], "extra": [],
+         "duplicate": [], "not_simulated": [lost["corner_id"]]},
+        report=_report([PASS_CELL, lost]),
+        verdict_rc=0 if coverage_complete else 3)
+    assert failed == 1, out
+    assert "covers all" not in out
+
+
+@pytest.mark.parametrize(("report", "expected"), [
+    ("ac-stability/corners/20261225-074501-d773475e/ac_stability.report.json", 1),
+    ("ac-gain/corners/20261225-073725-d773475e/ac_gain.report.json", 0),
+])
+def test_the_archived_reports_split_on_unrun_units(report, expected):
+    # Stability lost two shards (18 units); gain ran all 27, one errored.
+    archived = json.loads((Path(__file__).resolve().parents[1] / report).read_text())
+    failed, out = cm_check("report", {"mode": "report", "matrix_size": 27,
+                                      "coverage_complete": True},
+                           report=archived)
+    assert failed == expected, out
+
+
 def test_request_mode_has_no_errored_cells_waiver():
     # A not-complete request verdict fails; the waiver reads the REPORT's own
     # corner statuses and a request has none.
@@ -494,8 +524,9 @@ AC_KLT_STUB = """#!/usr/bin/env bash
 # ngspice.log under its -o directory, answers the three call shapes the driver
 # makes (a --dry-run unit expansion, a corner-matrix verdict, a sim report),
 # exits STUB_RC for the full submit; the two preflight calls (dry run, matrix
-# check) exit 0 unless STUB_DRY_DUP (duplicate corner id) / STUB_MATRIX_MISSING
-# (request lacks a tuple) ask them to fail.
+# check) exit 0 unless STUB_DRY_DUP (a duplicated corner id, which the pinned
+# klt refuses at the dry run) / STUB_MATRIX_MISSING (request lacks a tuple) ask
+# them to fail.
 out=""
 prev=""
 dry=0
@@ -518,10 +549,10 @@ if [[ "${1:-}" == "corner-matrix" ]]; then
   exit 0
 elif (( dry )); then
   if [[ -n "${STUB_DRY_DUP:-}" ]]; then
-    printf '{"status": "valid", "units": [{"corner_id": "stub/0.800V/27C"}, {"corner_id": "stub/0.800V/27C"}]}\\n'
-  else
-    printf '{"status": "valid", "units": [{"corner_id": "stub/0.800V/27C"}, {"corner_id": "stub/0.720V/-40C"}]}\\n'
+    printf '{"error": {"command": "sim", "message": "corner point 6 duplicates point 3 (both resolve to corner_id stub/0.800V/27C)"}}\\n' >&2
+    exit 1
   fi
+  printf '{"status": "valid", "units": [{"corner_id": "stub/0.800V/27C"}, {"corner_id": "stub/0.720V/-40C"}]}\\n'
   exit 0
 else
   printf '{"status": "stub"}\\n'
@@ -555,7 +586,7 @@ class AcRun:
     gone by the time a test reads this.
     """
 
-    def __init__(self, proc, argv, record_argv, records, corners):
+    def __init__(self, proc, argv, record_argv, records, corners, dry_run):
         self.returncode = proc.returncode
         self.stdout = proc.stdout
         self.stderr = proc.stderr
@@ -563,12 +594,16 @@ class AcRun:
         self.record_argv = record_argv  # what ac_record.py was called with
         self._records = records         # {kind: [record file names]}
         self._corners = corners         # {kind: [corner dir names]}
+        self._dry_run = dry_run         # {kind: the run's <bench>.dry-run.json}
 
     def records(self, kind):
         return self._records[kind]
 
     def corners(self, kind):
         return self._corners[kind]
+
+    def dry_run(self, kind):
+        return self._dry_run[kind]
 
 
 def run_ac(args, dir_kind="gain", rc=0, log=None, stale=False, record_rc=0,
@@ -628,8 +663,16 @@ sim_run_ac_bench __ARGS__
         corners = {k: sorted(p.name for p in (d / "corners").glob("*")
                              if p.is_dir())
                    for k, d in bench_dirs.items()}
+        dry_run = {}
+        for k, d in bench_dirs.items():
+            manifests = list((d / "corners").glob(f"*/ac_{k}.dry-run.json"))
+            try:
+                dry_run[k] = (json.loads(manifests[0].read_text())
+                              if len(manifests) == 1 else None)
+            except ValueError:          # a dry run klt refused writes no manifest
+                dry_run[k] = None
         return AcRun(proc, argv_log.read_text().splitlines(), record_argv,
-                     records, corners)
+                     records, corners, dry_run)
 
 
 def test_a_clean_ac_run_writes_one_record():
@@ -666,6 +709,10 @@ def test_the_ac_submit_is_one_fleet_run_with_matrix_screens():
     # Exactly one submit of the request (the dry run expands, it does not run).
     submits = sum(1 for a in r.argv if a == "sim") - 1  # one `sim` is the dry run
     assert submits == 1, f"re-submitted: {r.argv}"
+    # The dry run's manifest -- klt's own unit list -- is the run's committed
+    # evidence of the check (sim/lib/batch_provenance.py reads its `hosts`).
+    assert r.dry_run("gain") == {"status": "valid", "units": [
+        {"corner_id": "stub/0.800V/27C"}, {"corner_id": "stub/0.720V/-40C"}]}
 
 
 def test_a_failing_corner_log_stops_the_record():
@@ -695,7 +742,8 @@ def _full_submits(argv):
 
 
 def test_a_preflight_rejection_stops_the_runner_before_any_submit():
-    # A duplicate corner id (dry run) or a request missing a matrix tuple
+    # A dry run klt refuses (a duplicated corner id: the pinned client's own
+    # check, exited non-zero) or a request missing a matrix tuple
     # (corner-matrix request check) must exit 1 with no full submit and no
     # record render: the backend never sees a rejected request.
     for kind in ("gain", "stability"):
@@ -704,6 +752,11 @@ def test_a_preflight_rejection_stops_the_runner_before_any_submit():
             assert r.returncode == 1, (kind, knob, r.stdout, r.stderr)
             assert _full_submits(r.argv) == 0, (kind, knob, r.argv)
             assert r.records(kind) == [] and r.record_argv == [], (kind, knob)
+            if knob == "STUB_DRY_DUP":
+                assert "klt sim --dry-run exited 1" in r.stderr, (kind, r.stderr)
+                assert r.dry_run(kind) is None, (kind, knob)
+            else:
+                assert r.dry_run(kind)["status"] == "valid", (kind, knob)
 
 
 def test_a_valid_matrix_submits_exactly_once():
@@ -871,9 +924,8 @@ def test_a_bare_psat_runner_rejects_a_bad_wait_or_unknown_argument():
 
 
 def _klt_gate_order(argv):
-    # Where each matrix-bench gate sits in the flat klt argv log: the dry-run
-    # corner-id screen, the request check, the single full submit, the report
-    # check.
+    # Where each matrix-bench gate sits in the flat klt argv log: the dry run,
+    # the request check, the single full submit, the report check.
     submits = [i for i in range(len(argv) - 1)
                if argv[i] == "sim" and argv[i + 1] != "--dry-run"]
     assert len(submits) == 1, argv

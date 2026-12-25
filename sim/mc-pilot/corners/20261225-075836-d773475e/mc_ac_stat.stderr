@@ -1,0 +1,21 @@
+klt: batch job klt-sim-718a6ab6abe5 submitting to s3://<bucket>/jobs/klt-sim-718a6ab6abe5
+klt: batch job klt-sim-e4f4caf01934 submitting to s3://<bucket>/jobs/klt-sim-e4f4caf01934
+klt: batch job klt-sim-c8039016f141 submitting to s3://<bucket>/jobs/klt-sim-c8039016f141
+klt: batch job klt-sim-50ad8672fbad submitting to s3://<bucket>/jobs/klt-sim-50ad8672fbad
+klt sim: batch job klt-sim-50ad8672fbad: submitted
+klt sim: shards 0/4 launched, 1 launching, 3 pending, 0 collected; launch rate unknown, ETA unknown
+klt sim: batch job klt-sim-c8039016f141: submitted
+klt sim: batch job klt-sim-e4f4caf01934: submitted
+klt sim: batch job klt-sim-718a6ab6abe5: submitted
+klt sim: waiting for capacity: 4 of 4 shards pending, 1 waiting on a launch (last refusal: batch_no_capacity)
+klt sim: shards 0/4 launched, 4 launching, 0 pending, 0 collected; launch rate unknown, ETA unknown
+klt sim: waiting for capacity: 4 of 4 shards pending, 2 waiting on a launch (last refusal: batch_no_capacity)
+klt sim: waiting for capacity: 4 of 4 shards pending, 3 waiting on a launch (last refusal: batch_no_capacity)
+klt sim: waiting for capacity: 4 of 4 shards pending, 4 waiting on a launch (last refusal: batch_no_capacity)
+klt sim: shard 1 (klt-sim-e4f4caf01934): launch refused [batch_no_capacity] -- capacity wait budget of 600s exhausted; shard left submitted, not launched
+klt sim: shard 0 (klt-sim-718a6ab6abe5): launch refused [batch_no_capacity] -- capacity wait budget of 600s exhausted; shard left submitted, not launched
+klt sim: shards 0/4 launched, 1 launching, 3 pending, 0 collected; launch rate unknown, ETA unknown
+klt sim: shard 3 (klt-sim-50ad8672fbad): launch refused [batch_no_capacity] -- capacity wait budget of 600s exhausted; shard left submitted, not launched
+klt sim: shard 2 (klt-sim-c8039016f141): launch refused [batch_no_capacity] -- capacity wait budget of 600s exhausted; shard left submitted, not launched
+klt sim: shards 0/4 launched, 0 launching, 0 pending, 4 never launched, 0 collected
+klt sim: 4 of 4 batch job(s) were submitted but never launched; rerun with --resume and the same outdir to launch them (shard map: /home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/mc-pilot/corners/20261225-075836-d773475e/mc_ac_stat/batch-shards.json)

@@ -483,8 +483,12 @@ def test_every_committed_ac_report_replays_from_the_checkout(report):
     rc, md = _render_report(kind, report)
     assert rc == 0, md
     assert md.startswith(f"# ac-{kind} record rid")
-    assert "ideal capacitor and resistor cards" in md
-    assert "`cornerHBT.lib`" in md and "cornerRES.lib" not in md
+    # Which passives the run used is the report's own fact: reports from before
+    # decision record 0008 name no cornerRES.lib, later ones do.
+    pdk_passives = "cornerRES.lib" in report.read_text()
+    assert ("PDK devices (`cap_cmim`, `rppd`)" in md) == pdk_passives
+    assert ("ideal capacitor and resistor cards" in md) != pdk_passives
+    assert "`cornerHBT.lib`" in md and ("cornerRES.lib" in md) == pdk_passives
     record = report.parents[2] / "records" / (report.parent.name + ".md")
     figures = _figures(md)
     assert figures

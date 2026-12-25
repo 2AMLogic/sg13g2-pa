@@ -8,15 +8,15 @@
     },
     "2": {
       "file": "evidence/item2.json",
-      "content_hash": "sha256:b0837500482c7bb1d0d6bdbfe5c28b0b8afa03d59c39111afba7a62acab709ed"
+      "content_hash": "sha256:69cc51cc116ce8d88b7bf3c4d25ebde25e7aeb4dcd3c9a7224c2cf66749b43f8"
     },
     "3": {
       "file": "layout/reports/drc-klt-0.10.9.json",
-      "content_hash": "sha256:b0837500482c7bb1d0d6bdbfe5c28b0b8afa03d59c39111afba7a62acab709ed"
+      "content_hash": "sha256:69cc51cc116ce8d88b7bf3c4d25ebde25e7aeb4dcd3c9a7224c2cf66749b43f8"
     },
     "4": {
       "file": "layout/reports/lvs-runset-klt-0.10.9.json",
-      "content_hash": "sha256:b0837500482c7bb1d0d6bdbfe5c28b0b8afa03d59c39111afba7a62acab709ed"
+      "content_hash": "sha256:69cc51cc116ce8d88b7bf3c4d25ebde25e7aeb4dcd3c9a7224c2cf66749b43f8"
     },
     "9": {
       "file": "evidence/item9.json",

@@ -654,9 +654,11 @@ def test_the_trial_is_the_bare_sweep_s_top_drive_point_alone_on_its_own_terms():
 # The matrix is THE declaration: the requests' axes, the two committed
 # `klt corner-matrix` files and the records' cell counts all derive from
 # PVT_PROCESS_SECTIONS x PVT_TEMP_C x PVT_VCC_V. These tests pin the cell
-# count, the crossing, and -- the reason klt_corner_id exists at all -- that
-# every (cell, drive) pair stays a distinct unit at the three decimals klt
-# rounds supply axis values to (klayout-tools#5870). No simulator or PDK.
+# count, the crossing, and the crossed unit count each drive-crossed request's
+# sharding is derived from. Distinct corner ids are klt's own invariant at the
+# pinned 0.10.0: it spells supply values losslessly and refuses a duplicated id
+# at the runners' `--dry-run`, and the generator holds no screen for it. No
+# simulator or PDK.
 
 def test_the_declared_matrix_is_27_cells_at_nominal_plus_minus_10pct():
     assert gdb.PVT_PROCESS_SECTIONS == ("hbt_typ", "hbt_bcs", "hbt_wcs")
@@ -695,65 +697,58 @@ def test_the_ac_requests_declare_the_same_matrix():
         assert req["batch"]["capacity_wait_s"] == 600
 
 
-def test_the_matrix_corner_ids_are_distinct_at_three_decimals():
-    """Every (cell, drive) pair is one unit: 2862 units, 2862 distinct ids.
-
-    klt formats each supply value to three decimals in the corner id (and in
-    the artifact-directory slug), so two vamp values inside one millivolt
-    would collapse onto one unit (klayout-tools#5870). The drive grids step
-    0.8/0.4 dB, whose worst case (~1 me-ohm... ~0.96 mV at the -36 dBm floor)
-    is one bucket wide but never two points deep; this pins that.
-    """
-    # the units a submit would dispatch, expanded from the emitted request's
-    # own axis -- the same single axis the builder screened and submitted.
-    units = gdb._crossed_units(gdb.psat_request("match")["corners"]["supply_v"])
-    assert len(units) == gdb.pvt_cell_count() * len(gdb.drive_grid_match_dbm()) == 2862
-    assert gdb.assert_pvt_corner_ids_distinct(units) == 2862
+def test_the_matched_request_shards_every_crossed_unit():
+    """One unit per (cell, drive) pair -- 27 x 106 = 2862 -- and `remote.hosts`
+    follows that count through `batch_hosts`, it is never typed."""
+    grid = gdb.drive_grid_match_dbm()
+    assert len(grid) == 106
+    assert gdb.psat_request("match")["remote"]["hosts"] == gdb.batch_hosts(
+        gdb.pvt_cell_count() * len(grid), gdb.PSAT_MATCH_TIMEOUT_S)
 
 
 def test_the_corner_id_mirror_matches_klts_format():
-    """The mirror is load-bearing: it is what screens units pre-submit."""
+    """The mirror follows the pinned 0.10.0 spelling (klayout-tools#5870): a
+    supply value is `.3f` when that spelling round-trips and at full precision
+    otherwise, so two values inside one millivolt keep distinct ids. The first
+    id is the one `klt sim --dry-run` gives the committed request's first unit."""
     assert gdb.klt_corner_id("hbt_typ", {"vamp": 0.010023745, "vcc": 0.8}, 27) \
-        == "hbt_typ/vamp=0.010_vcc=0.800V/27C"
+        == "hbt_typ/vamp=0.010023745_vcc=0.800V/27C"
     assert gdb.klt_corner_id("hbt_typ", {"vamp": 2.0, "vcc": 0.88}, -40) \
         == "hbt_typ/vamp=2.000_vcc=0.880V/-40C"
     assert gdb.klt_corner_id("hbt_typ", {"vcc": 0.72}, 125) == "hbt_typ/0.720V/125C"
     assert gdb.klt_corner_id("hbt_typ", {}, 27) == "hbt_typ/novdd/27C"
+    close = {gdb.klt_corner_id("hbt_typ", {"vamp": v, "vcc": 0.8}, 27)
+             for v in (0.01001, 0.01002)}
+    assert close == {"hbt_typ/vamp=0.01001_vcc=0.800V/27C",
+                     "hbt_typ/vamp=0.01002_vcc=0.800V/27C"}
 
 
-def test_close_supply_values_are_refused_not_merged():
-    """Two drive points inside one 3-decimal bucket must fail, not collapse."""
-    units = [{"process": "hbt_typ", "temperature_c": 27,
-              "supply_v": {"vamp": v, "vcc": 0.8}} for v in (0.01001, 0.01002)]
-    with pytest.raises(ValueError, match="klayout-tools#5870"):
-        gdb.assert_pvt_corner_ids_distinct(units)
+def test_the_committed_grids_repeat_no_supply_point():
+    """With lossless spelling two units share a corner id only when their
+    supply values are equal -- the one collision the pinned klt still refuses,
+    at `--dry-run`. Neither committed drive-crossed axis repeats a (vamp, vcc)
+    pair, so both dry runs expand every declared unit."""
+    for req in (gdb.psat_request("match"), gdb.p1dbref_probe_request()):
+        axis = req["corners"]["supply_v"]
+        pairs = list(zip(axis["vamp"], axis["vcc"]))
+        assert len(set(pairs)) == len(pairs)
 
 
-def test_outputs_emits_the_matrix_files_and_refuses_a_colliding_grid(monkeypatch):
+def test_outputs_emits_the_matrix_files():
     assert gdb.PVT_MATRIX_REL in gdb.outputs()
     assert gdb.PSAT_MATCH_MATRIX_REL in gdb.outputs()
-    # A drive grid fine enough to collide at three decimals fails generation
-    # itself, so a drifting grid cannot silently merge two units.
-    real = gdb.drive_grid_match_dbm
-
-    def too_fine():
-        pts = real()
-        pts[1] = pts[0] + 1e-6          # inside one millivolt bucket
-        return pts
-
-    monkeypatch.setattr(gdb, "drive_grid_match_dbm", too_fine)
-    with pytest.raises(ValueError, match="klayout-tools#5870"):
-        gdb.outputs()
 
 
 # --- The P1dB linear-reference probe (issue #192) ---------------------------
 #
 # The spec's Output P1dB row takes its reference gain from "the linear region of
 # the same sweep (drive >= 20 dB below the compressing level)". The committed
-# matched grid cannot reach that region: its bottom (-36.0 dBm available) sits at
-# the floor klt's 3-decimal corner-id encoding allows for <= 1 dB spaced drive
-# points, and every cell's compression is only ~8-16 dB above that bottom. The
-# probe is the separate bench that measures the region the grid cannot.
+# matched grid does not reach that region: its bottom (-36.0 dBm available) was
+# set by the 3-decimal corner-id encoding of the klt 0.9.0 client it was built
+# on (the pinned 0.10.0 spells supply values losslessly; extending the grid is
+# a separate decision), and every cell's compression is only ~8-16 dB above
+# that bottom. The probe is the separate bench that measures the region the
+# grid does not.
 
 
 def test_the_reference_probe_grid_reaches_below_the_20dB_reference_line():
@@ -762,8 +757,8 @@ def test_the_reference_probe_grid_reaches_below_the_20dB_reference_line():
     the reference measurement must go for EVERY cell."""
     grid = gdb.P1DBREF_PROBE_GRID_DBM
     assert grid[0] <= gdb.PSAT_MATCH_COARSE_TOP_DBM - 20.0
-    # uniform 4 dB spacing: the finest tested that stays corner-id-distinct down to
-    # the encoding's floor (2 dB collides below -44 dBm available)
+    # uniform 4 dB spacing: the probe's committed grid, set while 2 dB still
+    # collided below -44 dBm available at the 0.9.0 encoding
     steps = {round(b - a, 6) for a, b in zip(grid, grid[1:])}
     assert steps == {4.0}
     # the top probe point IS the committed grid's bottom: the probe bridges the
@@ -771,28 +766,12 @@ def test_the_reference_probe_grid_reaches_below_the_20dB_reference_line():
     assert grid[-1] == gdb.drive_grid_match_dbm()[0]
 
 
-def test_the_reference_probe_amplitudes_stay_one_bucket_apart():
-    """Each consecutive probe amplitude rounds to a different 3-decimal bucket:
-    the encoding constraint that sets the 4 dB spacing, pinned as arithmetic."""
-    amps = [gdb.amp_v(p) for p in gdb.P1DBREF_PROBE_GRID_DBM]
-    buckets = [f"{a:.3f}" for a in amps]
-    assert len(set(buckets)) == len(buckets)
-
-
-def test_the_reference_probe_covers_every_declared_cell_with_distinct_ids():
-    # units expanded from the emitted request's own axis -- the same single
-    # axis the builder screened and submitted.
-    units = gdb._crossed_units(gdb.p1dbref_probe_request()["corners"]["supply_v"])
-    assert len(units) == gdb.pvt_cell_count() * len(gdb.P1DBREF_PROBE_GRID_DBM)
-    assert gdb.assert_pvt_corner_ids_distinct(units) == len(units)
-    # every declared cell is probed at every probe drive
-    cells = {(u["process"], u["temperature_c"], round(u["supply_v"]["vcc"], 3)) for u in units}
-    assert len(cells) == gdb.pvt_cell_count()
-
-
 def test_the_reference_probe_request_rides_the_committed_matched_deck():
     req = gdb.p1dbref_probe_request()
+    # 27 cells x 6 probe drives: every declared cell is probed at every probe
+    # drive, and the sharding follows that crossed count
     n_units = gdb.pvt_cell_count() * len(gdb.P1DBREF_PROBE_GRID_DBM)
+    assert n_units == 162
     # same committed deck the matrix bench uses (the probe changes NO bench
     # fact: load, terminations and extraction nodes are the matched bench's)
     assert req["netlist"] == "psat_sweep_match.spice"
@@ -811,16 +790,8 @@ def test_the_reference_probe_request_rides_the_committed_matched_deck():
         assert have == got
 
 
-def test_outputs_emits_the_reference_probe_request_and_refuses_a_colliding_one(monkeypatch):
+def test_outputs_emits_the_reference_probe_request():
     assert gdb.P1DBREF_PROBE_REQUEST_REL in gdb.outputs()
-    real = gdb.P1DBREF_PROBE_GRID_DBM
-
-    def colliding():
-        return list(real[:2]) + [real[1] + 1e-6]      # inside one millivolt bucket
-
-    monkeypatch.setattr(gdb, "P1DBREF_PROBE_GRID_DBM", colliding())
-    with pytest.raises(ValueError, match="klayout-tools#5870"):
-        gdb.outputs()
 
 
 # --- The public deck helpers the Monte Carlo pilot shares (issue #267) -----

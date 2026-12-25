@@ -1,0 +1,76 @@
+{
+  "fingerprint": "d0cd42ebc340d41ecfee263566b8472c003b2efafd755d275f718c3a15076b74",
+  "hosts": 3,
+  "jobs_prefix": "jobs",
+  "profile": "batch-runner-submit",
+  "region": "us-east-1",
+  "schema_version": 1,
+  "shards": [
+    {
+      "collected_at": "2026-12-25T07:52:36.566461+00:00",
+      "index": 0,
+      "interrupted_at": null,
+      "job_id": "klt-sim-2c83ecd24c21",
+      "launch_started_at": "2026-12-25T07:45:09.261680+00:00",
+      "launched_at": "2026-12-25T07:52:04.026433+00:00",
+      "state": "collected",
+      "submitted_at": "2026-12-25T07:45:09.261288+00:00",
+      "units": [
+        "hbt_typ/0.720V/-40C",
+        "hbt_typ/0.720V/27C",
+        "hbt_typ/0.720V/125C",
+        "hbt_typ/0.800V/-40C",
+        "hbt_typ/0.800V/27C",
+        "hbt_typ/0.800V/125C",
+        "hbt_typ/0.880V/-40C",
+        "hbt_typ/0.880V/27C",
+        "hbt_typ/0.880V/125C"
+      ],
+      "units_sha256": "b1649c865dff9e1ceec6613f37a67cc883e698b7074048426e488852da3684bd"
+    },
+    {
+      "collected_at": null,
+      "index": 1,
+      "interrupted_at": null,
+      "job_id": "klt-sim-aa430a3d856a",
+      "launch_started_at": "2026-12-25T07:45:09.067076+00:00",
+      "launched_at": null,
+      "state": "submitted",
+      "submitted_at": "2026-12-25T07:45:09.066707+00:00",
+      "units": [
+        "hbt_bcs/0.720V/-40C",
+        "hbt_bcs/0.720V/27C",
+        "hbt_bcs/0.720V/125C",
+        "hbt_bcs/0.800V/-40C",
+        "hbt_bcs/0.800V/27C",
+        "hbt_bcs/0.800V/125C",
+        "hbt_bcs/0.880V/-40C",
+        "hbt_bcs/0.880V/27C",
+        "hbt_bcs/0.880V/125C"
+      ],
+      "units_sha256": "b20cf1b05dfab4503a82d6bea3c8ae8b171f7ab2d2c8a0bfad0f5fe8d8ece681"
+    },
+    {
+      "collected_at": null,
+      "index": 2,
+      "interrupted_at": null,
+      "job_id": "klt-sim-4df930df35f0",
+      "launch_started_at": "2026-12-25T07:45:08.983858+00:00",
+      "launched_at": null,
+      "state": "submitted",
+      "submitted_at": "2026-12-25T07:45:08.983493+00:00",
+      "units": [
+        "hbt_wcs/0.720V/-40C",
+        "hbt_wcs/0.720V/27C",
+        "hbt_wcs/0.720V/125C",
+        "hbt_wcs/0.800V/-40C",
+        "hbt_wcs/0.800V/27C",
+        "hbt_wcs/0.800V/125C",
+        "hbt_wcs/0.880V/-40C",
+        "hbt_wcs/0.880V/27C",
+        "hbt_wcs/0.880V/125C"
+      ],
+      "units_sha256": "b453a6b355cc62c0626da3e8ad78814141a5949cb7152b5394b04eef00d4b735"
+    }
+  ]
+}

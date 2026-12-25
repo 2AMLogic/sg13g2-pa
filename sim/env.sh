@@ -360,16 +360,16 @@ sim_run_one() {
 sim_dry_run_corner_ids() {
   # sim_dry_run_corner_ids <name>
   #
-  # The pre-submit unit screen for a matrix bench (issue #173): run
-  # `klt sim --dry-run` on <name>.request.json (nothing is simulated or
-  # submitted), then fail unless every expanded unit has a DISTINCT
-  # corner_id. klt names a unit and its artifact directory by that id and
-  # formats supply axis values to three decimals, so two close values
-  # collapse onto one unit (2AMLogic/klayout-tools#5870) -- silently, unless
-  # something counts. This is the authoritative screen (the generator holds a
-  # mirror of the format that fails at generation time); both run before any
-  # fleet submit. Writes ${OUT}/<name>.dry-run.json (committed evidence of
-  # the check).
+  # The pre-submit dry run of a matrix bench (issue #173): `klt sim
+  # --dry-run` on <name>.request.json expands the corner grid (nothing is
+  # simulated or submitted) and exits non-zero on a request klt refuses --
+  # among others two declared points that resolve to one corner_id, which
+  # the pinned client (0.10.0) refuses itself during the expansion, since
+  # they would share one artifact directory. Nothing counts the ids a second
+  # time here: a non-zero exit stops the runner before any fleet submit.
+  # Writes ${OUT}/<name>.dry-run.json, the expanded unit list and shard
+  # count (committed evidence of the check; sim/lib/batch_provenance.py
+  # reads its `hosts`).
   #
   # Needs, from the caller: SCRIPT_DIR, OUT, KLT_CMD (sim_resolve_klt), SIM_SCRIPT_NAME.
   local name="$1" rc=0
@@ -379,22 +379,7 @@ sim_dry_run_corner_ids() {
     echo "${SIM_SCRIPT_NAME}: ${name}: klt sim --dry-run exited ${rc} (see ${OUT}/${name}.dry-run.stderr)" >&2
     return 1
   fi
-  python3 -I - "${OUT}/${name}.dry-run.json" "${SIM_SCRIPT_NAME}: ${name}" <<'PY' || return 1
-import collections
-import json
-import sys
-
-doc = json.load(open(sys.argv[1]))
-ids = [u.get("corner_id") for u in (doc.get("units") or [])]
-dups = sorted(i for i, n in collections.Counter(ids).items() if n > 1 or i is None)
-if not ids or dups:
-    print(f"{sys.argv[2]}: DRY_RUN_CORNER_ID_COLLISION: {dups[:5]}"
-          f" ({len(dups)} bad of {len(ids)} units) -- klt collapses close supply"
-          " axis values onto one corner id (klayout-tools#5870); not submitting.",
-          file=sys.stderr)
-    sys.exit(1)
-print(f"{sys.argv[2]}: dry run: {len(ids)} units, corner ids distinct")
-PY
+  echo "${SIM_SCRIPT_NAME}: ${name}: klt sim --dry-run: unit manifest ${OUT}/${name}.dry-run.json"
 }
 
 sim_corner_matrix_check() {
@@ -421,6 +406,11 @@ sim_corner_matrix_check() {
   # (cross-checked against the report, so a tuple that never ran still fails).
   # Outcome quality is the record's job either way.
   #
+  # A unit the fleet never ran (a capacity refusal, a lost shard) is not an
+  # errored cell: klt lists it in the report with status `error`, so the tuple
+  # sets look complete and klt itself can say `coverage_complete: true`. In
+  # report mode such a report fails before the verdict is read.
+  #
   # Needs, from the caller: OUT, KLT_CMD (sim_resolve_klt), SIM_SCRIPT_NAME.
   local matrix="$1" mode="$2" src="$3" dest="$4" rc=0
   "${KLT_CMD[@]}" corner-matrix check "${matrix}" "--${mode}" "${src}" --format json \
@@ -429,11 +419,36 @@ sim_corner_matrix_check() {
     echo "${SIM_SCRIPT_NAME}: corner-matrix ${mode} check exited ${rc} (see ${OUT}/${dest}.corner-matrix-${mode}.stderr)" >&2
     return 1
   fi
-  python3 -I - "${OUT}/${dest}.corner-matrix-${mode}.json" "${SIM_SCRIPT_NAME}" "${src}" <<'PY' || return 1
+  python3 -I - "${OUT}/${dest}.corner-matrix-${mode}.json" "${SIM_SCRIPT_NAME}" "${src}" "${mode}" <<'PY' || return 1
 import json
 import sys
 
 doc = json.load(open(sys.argv[1]))
+
+
+def unrun_units(path):
+    """How many units of the report the fleet never ran to a result.
+
+    Not `unlaunched_shards`: that counts over the whole shard map and a
+    completed resume can still carry it."""
+    try:
+        rep = json.load(open(path))
+        lost = sum(
+            any(d.get("code") == "lost_shard" for d in c.get("diagnostics") or [])
+            for c in rep.get("corners") or [])
+        remote = (rep.get("environment") or {}).get("remote") or {}
+        return max(lost, remote.get("unrun_units") or 0)
+    except Exception:
+        return 0
+
+
+unrun = unrun_units(sys.argv[3]) if sys.argv[4] == "report" else 0
+if unrun:
+    print(f"{sys.argv[2]}: CORNER_MATRIX_INCOMPLETE: {unrun} unit(s) never ran "
+          "on the fleet (lost or unlaunched shards); they are not errored cells.",
+          file=sys.stderr)
+    sys.exit(1)
+
 ok = doc.get("coverage_complete")
 if ok is None:
     ok = doc.get("complete")
@@ -496,9 +511,9 @@ sim_run_matrix_bench() {
   # waveform cleanup and the bare variant's strict path.
   #
   # BEFORE the submit -- a failure exits 1 here, so the backend never sees a
-  # rejected request: screen the per-unit corner ids (klt collapses close
-  # supply values onto one corner id, 2AMLogic/klayout-tools#5870) and check
-  # the request against the declared matrix (`klt corner-matrix` conformance).
+  # rejected request: dry-run the request (klt expands the grid and refuses a
+  # duplicated corner id itself at the pinned 0.10.0) and check the request
+  # against the declared matrix (`klt corner-matrix` conformance).
   #
   # The backend is the host's (KLT_SIM_BACKEND=batch on the dispatch worker:
   # a 27-cell grid is fleet work); sim_run_one submits once -- the capacity

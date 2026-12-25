@@ -1,0 +1,3622 @@
+{
+  "schema_version": 3,
+  "netlist": {
+    "path": "sim/mc-pilot/mc_ac_gain.spice",
+    "scope": "repo"
+  },
+  "status": "error",
+  "corner_count": 100,
+  "passed": 0,
+  "failed": 0,
+  "errored": 100,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {
+      "lost_shard": 100
+    },
+    "by_severity": {
+      "error": 100
+    },
+    "corners_with_diagnostics": 100
+  },
+  "metrics": {
+    "sim__corner__count": 100,
+    "sim__corner__passed_count": 0,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 100,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": null,
+    "ngspice_binary": null,
+    "engine_build": {
+      "version_banner": null,
+      "binary_sha256": null,
+      "probe": "absent",
+      "reason": "the worker reported no --version banner"
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "absent"
+    },
+    "models_lib_sha256": null,
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "466eedc6592790b67ad7cb980e03cde5610c2483b555abd781716de509ba04ae",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/mc-pilot/mc_ac_gain.spice",
+        "scope": "repo",
+        "sha256": "466eedc6592790b67ad7cb980e03cde5610c2483b555abd781716de509ba04ae"
+      }
+    ],
+    "netlist_identity": "sha256:dfdbc509b3e19751b3f1bf9a410be2d20c79fbbb516f9d7936738eb119b6f0fa",
+    "corner_section_libs": [
+      {
+        "name": "cornerHBT.lib",
+        "path": null,
+        "scope": "external",
+        "sha256": "bae3d705445de8d6b8de4aa798a0e3e5e7cab617d6495d9c56473bc5377de462"
+      },
+      {
+        "name": "cornerCAP.lib",
+        "path": null,
+        "scope": "external",
+        "sha256": "4fc4a0f17ca2aef66ca38c2d2e7cead3307b69508d304ed073129565ec1c3e56"
+      },
+      {
+        "name": "cornerRES.lib",
+        "path": null,
+        "scope": "external",
+        "sha256": "2c18502104146804444a567abfe7d00520752bf75426809f9d79f40198fe9c1e"
+      }
+    ],
+    "osdi_preload_runner_resolved": [
+      {
+        "entry": {
+          "pdk_relative": "libs.tech/ngspice/osdi/r3_cmc.osdi"
+        },
+        "index": 0,
+        "reason": "pdk_relative",
+        "sha256": null
+      }
+    ],
+    "device_multiplier": {
+      "findings": [],
+      "note": "2 instance(s) pass m=/mult= to a subcircuit whose text is not in the scanned include closure (models supplied outside it): XCblock (cap_cmim), XCin (cap_cmim). Their vendor-mult/m= pair was not cross-checked."
+    },
+    "remote": {
+      "unlaunched_shards": 4,
+      "resumable": true,
+      "shard_map": "sim/mc-pilot/corners/20261225-075836-d773475e/mc_ac_mismatch/batch-shards.json",
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 100,
+        "job_unit_count": 25,
+        "per_unit_timeout_s": 120,
+        "overhead_s": 120.0,
+        "job_bound_s": 3120.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 29,
+        "recommended_hosts": 4,
+        "image_profile": "sim",
+        "split": true,
+        "effective_hosts": 4
+      },
+      "run": {
+        "declared_hosts": 4,
+        "rounds": 1,
+        "observed_rounds": 1,
+        "history_coverage": "from_start",
+        "observed_launched_jobs": 0,
+        "first_launch": null,
+        "last_terminal": null,
+        "completed_units": 0,
+        "total_units": 100,
+        "complete": false
+      },
+      "unrun_units": 100,
+      "models_lib_comparison": {
+        "status": "not_comparable",
+        "reason": "no_models_lib"
+      },
+      "corner_section_libs_comparison": {
+        "status": "not_comparable",
+        "reason": "runner_libs_unavailable"
+      }
+    },
+    "engine_host": "worker",
+    "client_ngspice_binary": "/home/ubuntu/.local/bin/ngspice",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "flag",
+      "requested": "batch"
+    },
+    "monte_carlo": {
+      "n": 100,
+      "seed": 174,
+      "vary": "mismatch",
+      "family_mismatch": [
+        {
+          "family": "bipolar",
+          "active": null,
+          "note": "mismatch activity for the 'bipolar' family is not independently verified for PDK family 'sg13g2'; treat any sampled spread for it as unconfirmed."
+        },
+        {
+          "family": "other",
+          "active": null,
+          "note": "mismatch activity for the 'other' family is not independently verified for PDK family 'sg13g2'; treat any sampled spread for it as unconfirmed."
+        },
+        {
+          "family": "capacitor",
+          "active": null,
+          "note": "mismatch activity for the 'capacitor' family is not independently verified for PDK family 'sg13g2'; treat any sampled spread for it as unconfirmed."
+        },
+        {
+          "family": "resistor",
+          "active": null,
+          "note": "mismatch activity for the 'resistor' family is not independently verified for PDK family 'sg13g2'; treat any sampled spread for it as unconfirmed."
+        }
+      ]
+    }
+  },
+  "coverage": {
+    "corners_simulated": 100,
+    "measurements_declared": 0,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [],
+    "skipped": [
+      {
+        "id": "corner:[0,\"hbt_typ_mismatch/novdd/27C/mc0\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[1,\"hbt_typ_mismatch/novdd/27C/mc1\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[10,\"hbt_typ_mismatch/novdd/27C/mc10\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[11,\"hbt_typ_mismatch/novdd/27C/mc11\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[12,\"hbt_typ_mismatch/novdd/27C/mc12\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[13,\"hbt_typ_mismatch/novdd/27C/mc13\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[14,\"hbt_typ_mismatch/novdd/27C/mc14\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[15,\"hbt_typ_mismatch/novdd/27C/mc15\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[16,\"hbt_typ_mismatch/novdd/27C/mc16\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[17,\"hbt_typ_mismatch/novdd/27C/mc17\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[18,\"hbt_typ_mismatch/novdd/27C/mc18\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[19,\"hbt_typ_mismatch/novdd/27C/mc19\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[2,\"hbt_typ_mismatch/novdd/27C/mc2\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[20,\"hbt_typ_mismatch/novdd/27C/mc20\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[21,\"hbt_typ_mismatch/novdd/27C/mc21\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[22,\"hbt_typ_mismatch/novdd/27C/mc22\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[23,\"hbt_typ_mismatch/novdd/27C/mc23\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[24,\"hbt_typ_mismatch/novdd/27C/mc24\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[25,\"hbt_typ_mismatch/novdd/27C/mc25\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[26,\"hbt_typ_mismatch/novdd/27C/mc26\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[27,\"hbt_typ_mismatch/novdd/27C/mc27\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[28,\"hbt_typ_mismatch/novdd/27C/mc28\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[29,\"hbt_typ_mismatch/novdd/27C/mc29\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[3,\"hbt_typ_mismatch/novdd/27C/mc3\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[30,\"hbt_typ_mismatch/novdd/27C/mc30\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[31,\"hbt_typ_mismatch/novdd/27C/mc31\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[32,\"hbt_typ_mismatch/novdd/27C/mc32\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[33,\"hbt_typ_mismatch/novdd/27C/mc33\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[34,\"hbt_typ_mismatch/novdd/27C/mc34\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[35,\"hbt_typ_mismatch/novdd/27C/mc35\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[36,\"hbt_typ_mismatch/novdd/27C/mc36\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[37,\"hbt_typ_mismatch/novdd/27C/mc37\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[38,\"hbt_typ_mismatch/novdd/27C/mc38\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[39,\"hbt_typ_mismatch/novdd/27C/mc39\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[4,\"hbt_typ_mismatch/novdd/27C/mc4\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[40,\"hbt_typ_mismatch/novdd/27C/mc40\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[41,\"hbt_typ_mismatch/novdd/27C/mc41\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[42,\"hbt_typ_mismatch/novdd/27C/mc42\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[43,\"hbt_typ_mismatch/novdd/27C/mc43\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[44,\"hbt_typ_mismatch/novdd/27C/mc44\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[45,\"hbt_typ_mismatch/novdd/27C/mc45\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[46,\"hbt_typ_mismatch/novdd/27C/mc46\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[47,\"hbt_typ_mismatch/novdd/27C/mc47\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[48,\"hbt_typ_mismatch/novdd/27C/mc48\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[49,\"hbt_typ_mismatch/novdd/27C/mc49\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[5,\"hbt_typ_mismatch/novdd/27C/mc5\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[50,\"hbt_typ_mismatch/novdd/27C/mc50\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[51,\"hbt_typ_mismatch/novdd/27C/mc51\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[52,\"hbt_typ_mismatch/novdd/27C/mc52\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[53,\"hbt_typ_mismatch/novdd/27C/mc53\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[54,\"hbt_typ_mismatch/novdd/27C/mc54\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[55,\"hbt_typ_mismatch/novdd/27C/mc55\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[56,\"hbt_typ_mismatch/novdd/27C/mc56\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[57,\"hbt_typ_mismatch/novdd/27C/mc57\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[58,\"hbt_typ_mismatch/novdd/27C/mc58\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[59,\"hbt_typ_mismatch/novdd/27C/mc59\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[6,\"hbt_typ_mismatch/novdd/27C/mc6\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[60,\"hbt_typ_mismatch/novdd/27C/mc60\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[61,\"hbt_typ_mismatch/novdd/27C/mc61\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[62,\"hbt_typ_mismatch/novdd/27C/mc62\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[63,\"hbt_typ_mismatch/novdd/27C/mc63\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[64,\"hbt_typ_mismatch/novdd/27C/mc64\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[65,\"hbt_typ_mismatch/novdd/27C/mc65\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[66,\"hbt_typ_mismatch/novdd/27C/mc66\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[67,\"hbt_typ_mismatch/novdd/27C/mc67\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[68,\"hbt_typ_mismatch/novdd/27C/mc68\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[69,\"hbt_typ_mismatch/novdd/27C/mc69\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[7,\"hbt_typ_mismatch/novdd/27C/mc7\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[70,\"hbt_typ_mismatch/novdd/27C/mc70\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[71,\"hbt_typ_mismatch/novdd/27C/mc71\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[72,\"hbt_typ_mismatch/novdd/27C/mc72\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[73,\"hbt_typ_mismatch/novdd/27C/mc73\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[74,\"hbt_typ_mismatch/novdd/27C/mc74\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[75,\"hbt_typ_mismatch/novdd/27C/mc75\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[76,\"hbt_typ_mismatch/novdd/27C/mc76\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[77,\"hbt_typ_mismatch/novdd/27C/mc77\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[78,\"hbt_typ_mismatch/novdd/27C/mc78\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[79,\"hbt_typ_mismatch/novdd/27C/mc79\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[8,\"hbt_typ_mismatch/novdd/27C/mc8\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[80,\"hbt_typ_mismatch/novdd/27C/mc80\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[81,\"hbt_typ_mismatch/novdd/27C/mc81\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[82,\"hbt_typ_mismatch/novdd/27C/mc82\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[83,\"hbt_typ_mismatch/novdd/27C/mc83\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[84,\"hbt_typ_mismatch/novdd/27C/mc84\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[85,\"hbt_typ_mismatch/novdd/27C/mc85\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[86,\"hbt_typ_mismatch/novdd/27C/mc86\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[87,\"hbt_typ_mismatch/novdd/27C/mc87\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[88,\"hbt_typ_mismatch/novdd/27C/mc88\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[89,\"hbt_typ_mismatch/novdd/27C/mc89\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[9,\"hbt_typ_mismatch/novdd/27C/mc9\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[90,\"hbt_typ_mismatch/novdd/27C/mc90\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[91,\"hbt_typ_mismatch/novdd/27C/mc91\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[92,\"hbt_typ_mismatch/novdd/27C/mc92\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[93,\"hbt_typ_mismatch/novdd/27C/mc93\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[94,\"hbt_typ_mismatch/novdd/27C/mc94\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[95,\"hbt_typ_mismatch/novdd/27C/mc95\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[96,\"hbt_typ_mismatch/novdd/27C/mc96\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[97,\"hbt_typ_mismatch/novdd/27C/mc97\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[98,\"hbt_typ_mismatch/novdd/27C/mc98\"]",
+        "reason": "no_requested_measurements"
+      },
+      {
+        "id": "corner:[99,\"hbt_typ_mismatch/novdd/27C/mc99\"]",
+        "reason": "no_requested_measurements"
+      }
+    ],
+    "inapplicable": [],
+    "unknown": [],
+    "nothing_checked": true,
+    "nothing_checked_reasons": [
+      "no_requested_measurements"
+    ],
+    "capture_only": true
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "ihp-sg13g2",
+      "source": "PDK_ROOT environment variable",
+      "version": "fetched:0.3.0",
+      "install": {
+        "sha256": "b3943b5757f106b62bf54d3477f76e4ea6deed9ff3e9772dab598e03b9f4b863",
+        "version": "0.3.0",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T07:18:05Z"
+      },
+      "store_layout": "flat"
+    },
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:466eedc6592790b67ad7cb980e03cde5610c2483b555abd781716de509ba04ae",
+      "role": "netlist"
+    }
+  },
+  "measurements": [],
+  "corners": [
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc0",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 0,
+        "seed": 368931380,
+        "process_seed": 804909989,
+        "mismatch_seed": 2058056867
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc1",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 1,
+        "seed": 1289790187,
+        "process_seed": 804909989,
+        "mismatch_seed": 1132388959
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc2",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 2,
+        "seed": 289284136,
+        "process_seed": 804909989,
+        "mismatch_seed": 1351754764
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc3",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 3,
+        "seed": 211492216,
+        "process_seed": 804909989,
+        "mismatch_seed": 1886275693
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc4",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 4,
+        "seed": 150869170,
+        "process_seed": 804909989,
+        "mismatch_seed": 20563548
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc5",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 5,
+        "seed": 587449589,
+        "process_seed": 804909989,
+        "mismatch_seed": 95979035
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc6",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 6,
+        "seed": 200360360,
+        "process_seed": 804909989,
+        "mismatch_seed": 49161286
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc7",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 7,
+        "seed": 737266110,
+        "process_seed": 804909989,
+        "mismatch_seed": 1965869029
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc8",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 8,
+        "seed": 1008286045,
+        "process_seed": 804909989,
+        "mismatch_seed": 1885838909
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc9",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 9,
+        "seed": 1164215625,
+        "process_seed": 804909989,
+        "mismatch_seed": 1037514870
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc10",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 10,
+        "seed": 56405470,
+        "process_seed": 804909989,
+        "mismatch_seed": 947120024
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc11",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 11,
+        "seed": 1665583406,
+        "process_seed": 804909989,
+        "mismatch_seed": 949773679
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc12",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 12,
+        "seed": 1072192172,
+        "process_seed": 804909989,
+        "mismatch_seed": 975019405
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc13",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 13,
+        "seed": 292418812,
+        "process_seed": 804909989,
+        "mismatch_seed": 1594413599
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc14",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 14,
+        "seed": 1588784285,
+        "process_seed": 804909989,
+        "mismatch_seed": 1675895772
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc15",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 15,
+        "seed": 608977009,
+        "process_seed": 804909989,
+        "mismatch_seed": 1982116697
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc16",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 16,
+        "seed": 1097597776,
+        "process_seed": 804909989,
+        "mismatch_seed": 1912679366
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc17",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 17,
+        "seed": 1624679125,
+        "process_seed": 804909989,
+        "mismatch_seed": 297171088
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc18",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 18,
+        "seed": 2078230126,
+        "process_seed": 804909989,
+        "mismatch_seed": 1290800551
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc19",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 19,
+        "seed": 2093885259,
+        "process_seed": 804909989,
+        "mismatch_seed": 1726318848
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc20",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 20,
+        "seed": 1645726704,
+        "process_seed": 804909989,
+        "mismatch_seed": 700967473
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc21",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 21,
+        "seed": 1744459615,
+        "process_seed": 804909989,
+        "mismatch_seed": 513823315
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc22",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 22,
+        "seed": 1512205772,
+        "process_seed": 804909989,
+        "mismatch_seed": 1703944631
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc23",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 23,
+        "seed": 1532750085,
+        "process_seed": 804909989,
+        "mismatch_seed": 2137948092
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc24",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 0: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 768 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -544 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 3 launch attempt(s)) [remote job klt-sim-4f69dacfae73: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 24,
+        "seed": 2068963229,
+        "process_seed": 804909989,
+        "mismatch_seed": 775269878
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc25",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 25,
+        "seed": 1993213256,
+        "process_seed": 804909989,
+        "mismatch_seed": 1004933053
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc26",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 26,
+        "seed": 943860307,
+        "process_seed": 804909989,
+        "mismatch_seed": 569915269
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc27",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 27,
+        "seed": 479113185,
+        "process_seed": 804909989,
+        "mismatch_seed": 1109608645
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc28",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 28,
+        "seed": 2115649543,
+        "process_seed": 804909989,
+        "mismatch_seed": 512232180
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc29",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 29,
+        "seed": 1886590312,
+        "process_seed": 804909989,
+        "mismatch_seed": 504403681
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc30",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 30,
+        "seed": 1463378675,
+        "process_seed": 804909989,
+        "mismatch_seed": 198298285
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc31",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 31,
+        "seed": 1799091610,
+        "process_seed": 804909989,
+        "mismatch_seed": 831558752
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc32",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 32,
+        "seed": 1981630619,
+        "process_seed": 804909989,
+        "mismatch_seed": 739846216
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc33",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 33,
+        "seed": 1025002684,
+        "process_seed": 804909989,
+        "mismatch_seed": 1646792480
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc34",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 34,
+        "seed": 768789359,
+        "process_seed": 804909989,
+        "mismatch_seed": 1291769370
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc35",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 35,
+        "seed": 1592579435,
+        "process_seed": 804909989,
+        "mismatch_seed": 1423711555
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc36",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 36,
+        "seed": 261809976,
+        "process_seed": 804909989,
+        "mismatch_seed": 181218850
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc37",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 37,
+        "seed": 1889077549,
+        "process_seed": 804909989,
+        "mismatch_seed": 843152710
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc38",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 38,
+        "seed": 766792225,
+        "process_seed": 804909989,
+        "mismatch_seed": 606110948
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc39",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 39,
+        "seed": 704003300,
+        "process_seed": 804909989,
+        "mismatch_seed": 117924123
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc40",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 40,
+        "seed": 1150505331,
+        "process_seed": 804909989,
+        "mismatch_seed": 718878345
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc41",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 41,
+        "seed": 651569131,
+        "process_seed": 804909989,
+        "mismatch_seed": 1837166318
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc42",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 42,
+        "seed": 1794300939,
+        "process_seed": 804909989,
+        "mismatch_seed": 1439137827
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc43",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 43,
+        "seed": 1310848080,
+        "process_seed": 804909989,
+        "mismatch_seed": 891390160
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc44",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 44,
+        "seed": 848473451,
+        "process_seed": 804909989,
+        "mismatch_seed": 1595412225
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc45",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 45,
+        "seed": 1747402330,
+        "process_seed": 804909989,
+        "mismatch_seed": 2088179852
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc46",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 46,
+        "seed": 902654170,
+        "process_seed": 804909989,
+        "mismatch_seed": 807665052
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc47",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 47,
+        "seed": 1650443537,
+        "process_seed": 804909989,
+        "mismatch_seed": 835362328
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc48",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 48,
+        "seed": 1071165236,
+        "process_seed": 804909989,
+        "mismatch_seed": 1549266288
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc49",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 1: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 832 vCPU held by 26 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.999s exhausted after 2 launch attempt(s)) [remote job klt-sim-a2d93d68870f: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 49,
+        "seed": 518444392,
+        "process_seed": 804909989,
+        "mismatch_seed": 783912605
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc50",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 50,
+        "seed": 1145562367,
+        "process_seed": 804909989,
+        "mismatch_seed": 532239089
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc51",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 51,
+        "seed": 1007354685,
+        "process_seed": 804909989,
+        "mismatch_seed": 589338670
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc52",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 52,
+        "seed": 912669795,
+        "process_seed": 804909989,
+        "mismatch_seed": 1118821986
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc53",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 53,
+        "seed": 1692382583,
+        "process_seed": 804909989,
+        "mismatch_seed": 606158970
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc54",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 54,
+        "seed": 455127140,
+        "process_seed": 804909989,
+        "mismatch_seed": 1319465323
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc55",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 55,
+        "seed": 816821830,
+        "process_seed": 804909989,
+        "mismatch_seed": 415949210
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc56",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 56,
+        "seed": 1120756721,
+        "process_seed": 804909989,
+        "mismatch_seed": 709894066
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc57",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 57,
+        "seed": 969720244,
+        "process_seed": 804909989,
+        "mismatch_seed": 428941231
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc58",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 58,
+        "seed": 1752645240,
+        "process_seed": 804909989,
+        "mismatch_seed": 816352792
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc59",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 59,
+        "seed": 68822490,
+        "process_seed": 804909989,
+        "mismatch_seed": 1502377741
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc60",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 60,
+        "seed": 198462444,
+        "process_seed": 804909989,
+        "mismatch_seed": 2051119342
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc61",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 61,
+        "seed": 755827490,
+        "process_seed": 804909989,
+        "mismatch_seed": 1599555885
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc62",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 62,
+        "seed": 112225211,
+        "process_seed": 804909989,
+        "mismatch_seed": 2084699496
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc63",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 63,
+        "seed": 426551720,
+        "process_seed": 804909989,
+        "mismatch_seed": 540857420
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc64",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 64,
+        "seed": 1088590742,
+        "process_seed": 804909989,
+        "mismatch_seed": 774056741
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc65",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 65,
+        "seed": 363072120,
+        "process_seed": 804909989,
+        "mismatch_seed": 2020917507
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc66",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 66,
+        "seed": 492623072,
+        "process_seed": 804909989,
+        "mismatch_seed": 244318841
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc67",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 67,
+        "seed": 1901405659,
+        "process_seed": 804909989,
+        "mismatch_seed": 588035516
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc68",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 68,
+        "seed": 379576620,
+        "process_seed": 804909989,
+        "mismatch_seed": 1225845224
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc69",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 69,
+        "seed": 273258644,
+        "process_seed": 804909989,
+        "mismatch_seed": 1295140308
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc70",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 70,
+        "seed": 1310175011,
+        "process_seed": 804909989,
+        "mismatch_seed": 1853584263
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc71",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 71,
+        "seed": 1566549992,
+        "process_seed": 804909989,
+        "mismatch_seed": 974644722
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc72",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 72,
+        "seed": 594168002,
+        "process_seed": 804909989,
+        "mismatch_seed": 1720244688
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc73",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 73,
+        "seed": 483662742,
+        "process_seed": 804909989,
+        "mismatch_seed": 1642865113
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc74",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 2: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 928 vCPU held by 29 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.998s exhausted after 2 launch attempt(s)) [remote job klt-sim-c6f7f58ebde0: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 74,
+        "seed": 856487270,
+        "process_seed": 804909989,
+        "mismatch_seed": 1532869352
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc75",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 75,
+        "seed": 1005728077,
+        "process_seed": 804909989,
+        "mismatch_seed": 761082837
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc76",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 76,
+        "seed": 1473184816,
+        "process_seed": 804909989,
+        "mismatch_seed": 291539858
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc77",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 77,
+        "seed": 435892471,
+        "process_seed": 804909989,
+        "mismatch_seed": 1985570400
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc78",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 78,
+        "seed": 1241839471,
+        "process_seed": 804909989,
+        "mismatch_seed": 754514176
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc79",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 79,
+        "seed": 619550489,
+        "process_seed": 804909989,
+        "mismatch_seed": 1642008909
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc80",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 80,
+        "seed": 152200935,
+        "process_seed": 804909989,
+        "mismatch_seed": 555885636
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc81",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 81,
+        "seed": 1076743642,
+        "process_seed": 804909989,
+        "mismatch_seed": 914000083
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc82",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 82,
+        "seed": 393596379,
+        "process_seed": 804909989,
+        "mismatch_seed": 61534067
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc83",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 83,
+        "seed": 1885467995,
+        "process_seed": 804909989,
+        "mismatch_seed": 365354470
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc84",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 84,
+        "seed": 1908952518,
+        "process_seed": 804909989,
+        "mismatch_seed": 1113733457
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc85",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 85,
+        "seed": 1718998962,
+        "process_seed": 804909989,
+        "mismatch_seed": 2100274153
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc86",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 86,
+        "seed": 352981060,
+        "process_seed": 804909989,
+        "mismatch_seed": 1273301969
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc87",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 87,
+        "seed": 1841751039,
+        "process_seed": 804909989,
+        "mismatch_seed": 1807648788
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc88",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 88,
+        "seed": 253084323,
+        "process_seed": 804909989,
+        "mismatch_seed": 532527417
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc89",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 89,
+        "seed": 1150976179,
+        "process_seed": 804909989,
+        "mismatch_seed": 2112146901
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc90",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 90,
+        "seed": 818489917,
+        "process_seed": 804909989,
+        "mismatch_seed": 2125223547
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc91",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 91,
+        "seed": 1340360078,
+        "process_seed": 804909989,
+        "mismatch_seed": 547347484
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc92",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 92,
+        "seed": 2052428729,
+        "process_seed": 804909989,
+        "mismatch_seed": 989458536
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc93",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 93,
+        "seed": 1268828330,
+        "process_seed": 804909989,
+        "mismatch_seed": 1032544558
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc94",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 94,
+        "seed": 316050126,
+        "process_seed": 804909989,
+        "mismatch_seed": 1658305853
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc95",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 95,
+        "seed": 145744210,
+        "process_seed": 804909989,
+        "mismatch_seed": 1611621468
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc96",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 96,
+        "seed": 2040406313,
+        "process_seed": 804909989,
+        "mismatch_seed": 205774711
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc97",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 97,
+        "seed": 695529023,
+        "process_seed": 804909989,
+        "mismatch_seed": 171520810
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc98",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 98,
+        "seed": 1775544376,
+        "process_seed": 804909989,
+        "mismatch_seed": 1472438122
+      }
+    },
+    {
+      "corner_id": "hbt_typ_mismatch/novdd/27C/mc99",
+      "process": "hbt_typ_mismatch",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "error",
+      "runtime_s": 0.0,
+      "engine_exit_code": null,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "lost_shard",
+          "message": "shard lost: shard 3: batch-fleet-provision.sh launch failed (exit 75): error: 0 vCPU already running + 640 vCPU in flight (launches admitted but not yet in the inventory, 2am#9936) + 800 vCPU held by 25 other waiting launch(es), not counted here (2am#10172) + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224, and only 0 type(s) fit the -416 vCPU left (floor 2) \u2014 the spot quota is shared with ci-spot (batch-fleet.md \u00a7vCPU budget) (capacity wait budget of 599.996s exhausted after 2 launch attempt(s)) [remote job klt-sim-b4cb65492dd1: unknown] [batch_no_capacity]"
+        }
+      ],
+      "artifacts": {
+        "log": null,
+        "raw": null,
+        "waveform": null,
+        "deck": null
+      },
+      "monte_carlo": {
+        "sample_index": 99,
+        "seed": 2118557538,
+        "process_seed": 804909989,
+        "mismatch_seed": 345432758
+      }
+    }
+  ]
+}

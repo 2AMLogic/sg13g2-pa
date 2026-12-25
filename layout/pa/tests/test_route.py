@@ -93,12 +93,14 @@ def test_eleven_columns_keep_the_substrate_tap_on_ground_and_clear_of_vref(tmp_p
     probes = {p["name"]: p for p in route.probes(layout, top)}
     top.flatten(True)
     extractor = db.LayoutToNetlist(db.RecursiveShapeIterator(layout, top, []))
+    stack = ("Metal1", "Via1", "Metal2", "Via2", "Metal3", "Via3", "Metal4", "Via4", "Metal5",
+             "TopVia1", "TopMetal1", "TopVia2", "TopMetal2")
     layers = {}
-    for name in ("Metal1", "Via1", "Metal2", "Via2", "Metal3"):
+    for name in stack:
         region = extractor.make_layer(layout.layer(*route.LAYERS[name][:2]), name)
         extractor.connect(region)
         layers[name] = region
-    for via, lower, upper in (("Via1", "Metal1", "Metal2"), ("Via2", "Metal2", "Metal3")):
+    for lower, via, upper in zip(stack[::2], stack[1::2], stack[2::2]):
         extractor.connect(layers[lower], layers[via])
         extractor.connect(layers[via], layers[upper])
     extractor.extract_netlist()
@@ -111,7 +113,7 @@ def test_eleven_columns_keep_the_substrate_tap_on_ground_and_clear_of_vref(tmp_p
         return net.cluster_id
 
     tap = cluster("TAP.B", "Metal1")
-    assert tap == cluster("pin:GND", "Metal3")
+    assert tap == cluster("pin:GND", "TopMetal2")
     assert tap != cluster("pin:VREF", "Metal3")
 
 
@@ -144,7 +146,8 @@ def test_committed_stream_passes_every_beol_rule():
     assert {k: v for k, v in route.check_rules(layout, top).items() if v} == {}
 
 
-@pytest.mark.parametrize("layer", ["Metal1", "Via1", "Metal2", "Via2", "Metal3", "Metal3.pin"])
+@pytest.mark.parametrize("layer", ["Metal1", "Via1", "Metal2", "Via2", "Metal3", "Metal3.pin",
+                                   "TopVia2", "TopMetal2", "TopMetal2.pin"])
 def test_manufacturing_grid(layer):
     layout, top = routed_layout()
     shapes = top.shapes(layout.layer(*route.LAYERS[layer][:2]))
@@ -180,40 +183,72 @@ def test_committed_stream_passes_the_pin_check():
 @pytest.mark.parametrize("port", ["RFIN", "RFOUT", "VCC", "GND", "COLL", "VREF"])
 def test_removed_or_displaced_pin_fails(port):
     layout, top = routed_layout()
-    pin_layer = layout.layer(*route.LAYERS["Metal3.pin"])
-    label = next(s for s in top.shapes(layout.layer(*route.LAYERS["Metal3.text"])).each()
+    metal = "TopMetal2" if port in route.TOP_PORTS else "Metal3"
+    pin_layer = layout.layer(*route.LAYERS[f"{metal}.pin"])
+    label = next(s for s in top.shapes(layout.layer(*route.LAYERS[f"{metal}.text"])).each()
                  if s.is_text() and s.text_string == port)
     point = route.text_at(label)[1]
     pin = next(s for s in top.shapes(pin_layer).each() if s.bbox().contains(point))
     pin.delete()
     with pytest.raises(SystemExit, match=f"{port} label lies on 0 pin"):
         route.probes(layout, top)
-    # A pin moved off Metal3 no longer sits on the conductor.
+    # A pin moved off its metal no longer sits on the conductor.
     top.shapes(pin_layer).insert(db.Box(point.x + 500000, point.y, point.x + 501000, point.y + 1000))
     with pytest.raises(SystemExit, match="pin shapes|label lies"):
         route.check_pins(layout, top)
 
 
-def test_collector_trunk_is_recorded_once_at_its_drawn_width():
+def conductors():
     import json
-    prov = json.load(open(PA / "provenance.json"))
-    coll = [c for c in prov["routing"]["conductors"] if c["net"] == "COLL" and c["layer"] == "Metal3"]
-    assert [(c["segment"], c["width_um"]) for c in coll] == [("collector trunk", 6.0)]
+    return json.load(open(PA / "provenance.json"))
 
 
-def test_row_straps_serve_one_unit_row_and_the_trunks_serve_every_unit():
-    import json
-    prov = json.load(open(PA / "provenance.json"))
+def test_array_buses_are_stacked_top_metals_sharing_the_current():
+    rows = [c for c in conductors()["routing"]["conductors"] if c["segment"].startswith(("collector bus", "ground bus"))]
+    assert sorted((c["net"], c["layer"], c["width_um"]) for c in rows) == [
+        ("COLL", "TopMetal1", 29.0), ("COLL", "TopMetal2", 29.0),
+        ("GND", "TopMetal1", 29.0), ("GND", "TopMetal2", 29.0)]
+    assert all(c["devices_served"] == 140 and c["current_share"] == route.TM_SHARE[c["layer"]] for c in rows)
+    assert sum(route.TM_SHARE.values()) == pytest.approx(1.0)
+
+
+def test_no_array_trunk_is_left_on_the_thin_metals():
+    wide = [c for c in conductors()["routing"]["conductors"]
+            if c["devices_served"] == 140 and c["net"] != "VB"]
+    assert wide and {c["layer"] for c in wide} <= {"TopMetal1", "TopMetal2", "TopVia2"}
+
+
+def test_straps_are_tapped_under_every_column():
+    prov = conductors()
     units, per_row = prov["params"]["units_per_device"], prov["netlist_devices"]
     assert (units, per_row, prov["devices_placed"], prov["bias_unit_cells_placed"]) == (10, 14, 140, 10)
-    strap = ("base strap, Metal1", "base strap, Metal2", "base strap-to-trunk via farm")
-    vb = [c for c in prov["routing"]["conductors"] if c["net"] == "VB" and c["segment"] in strap]
-    assert len(vb) == 3 and all(c["devices_served"] == per_row and c["count"] == units for c in vb)
-    trunks = [c for c in prov["routing"]["conductors"] if c["layer"] == "Metal3" and c["devices_served"]]
-    assert {c["segment"] for c in trunks} == {"base trunk and pad", "ground trunk", "collector trunk"}
-    assert all(c["devices_served"] == 140 and c["count"] == 1 for c in trunks)
-    posts = [c for c in prov["routing"]["conductors"] if c["segment"] == "collector post"]
-    assert posts[0]["devices_served"] == 1 and posts[0]["count"] == 140
+    by_name = {c["segment"]: c for c in prov["routing"]["conductors"]}
+    for strap, finger, tap in (("collector strap", "collector column finger", "collector strap-to-finger tap, TopVia1"),
+                               ("emitter strap", "ground column finger", "ground strap-to-finger tap, TopVia1")):
+        assert (by_name[strap]["devices_served"], by_name[strap]["count"]) == (1, units)
+        assert (by_name[finger]["devices_served"], by_name[finger]["count"]) == (units, per_row)
+        assert (by_name[tap]["devices_served"], by_name[tap]["count"]) == (1, units * per_row)
+    layout, top = routed_layout()
+    tops = db.Region(top.begin_shapes_rec(layout.layer(*route.LAYERS["TopVia1"][:2])))
+    for inst in top.each_inst():
+        box = inst.bbox()
+        if inst.cell.name == "npn13G2" and box.bottom >= 0:
+            # One TopVia1 farm for each net over every array cell.
+            clusters = (tops & db.Region(box)).sized(1000).merged()
+            assert clusters.count() == 2
+
+
+@pytest.mark.parametrize("layer,rule", [("TopVia1", "TV1.c"), ("TopVia2", "TV2.d"),
+                                        ("TopMetal1", "TM1.b"), ("TopMetal2", "TM2.b")])
+def test_thick_level_rules_flag_a_defect(layer, rule):
+    layout, top = routed_layout()
+    assert route.check_rules(layout, top)[rule] == 0
+    shapes = top.shapes(layout.layer(*route.LAYERS[layer][:2]))
+    size = route.LAYERS[layer][2] if "Via" in layer else 3000
+    shapes.insert(db.Box(900000, 0, 900000 + size, size))
+    if "Via" not in layer:
+        shapes.insert(db.Box(900000 + size + 1000, 0, 900000 + 2 * size + 1000, size))
+    assert route.check_rules(layout, top)[rule] > 0
 
 
 def test_rb_body_length_hits_one_kilohm_at_typical_sheet_resistance():
