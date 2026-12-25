@@ -44,6 +44,9 @@ ZERO_FLOOR = 1e-18
 # Sweep steps (spec): <= 0.5 dB through 1 dB compression, <= 1 dB to Psat.
 STEP_P1DB_DB = 0.5
 STEP_SAT_DB = 1.0
+# Back-off level (spec, "PAE at back-off" and "Harmonics (2nd, 3rd)" rows, both
+# DRAFT): reported at Psat minus this many dB of output power.
+BACKOFF_DB = 6.0
 # Rawfile times are printed to ~7 digits; allow that much slack on window
 # and step checks.
 TIME_RTOL = 1e-6
@@ -263,6 +266,60 @@ def _trapz_mean(y, dt, m):
     return _trapz(y, dx=dt) / (m * dt)
 
 
+def _interp(key, lo, hi, frac):
+    """``key`` at ``frac`` of the way from point ``lo`` to point ``hi`` (linear).
+
+    None when either bracketing point has no value for it: a harmonic with no
+    energy at one side of the bracket is not read off the other side.
+    """
+    a, b = lo.get(key), hi.get(key)
+    if a is None or b is None:
+        return None
+    return float(a + frac * (b - a))
+
+
+def _backoff_figures(pts, pin, pout, i_sat, psat_dbm):
+    """The figures the spec reports at Psat - ``BACKOFF_DB`` and at Psat.
+
+    The back-off point is the first point of the rising side of the sweep, at
+    or below Psat, where P_out crosses that level. PAE and both harmonics are
+    interpolated linearly in P_out (dB) between the two bracketing points --
+    the axis the level is stated in -- and the drive there is interpolated by
+    the same fraction. If the sweep's lowest drive is already above the level,
+    the result is ``backoff_status == 'not_reached'`` with no extrapolation
+    (the P1dB rule). The harmonics at Psat are the Psat point's own values.
+    A point that does not carry ``pae`` / ``h2_dbc`` / ``h3_dbc`` reads None.
+    """
+    target = psat_dbm - BACKOFF_DB
+    out = {
+        "backoff_db": BACKOFF_DB,
+        "backoff_status": "not_reached",
+        "backoff_bracket": None,
+        "backoff_p_in_dbm": None,
+        "backoff_p_out_dbm": None,
+        "pae_at_backoff": None,
+        "h2_dbc_at_backoff": None,
+        "h3_dbc_at_backoff": None,
+        "h2_dbc_at_psat": pts[i_sat].get("h2_dbc"),
+        "h3_dbc_at_psat": pts[i_sat].get("h3_dbc"),
+    }
+    for k in range(1, i_sat + 1):
+        if pout[k] >= target > pout[k - 1]:
+            frac = (target - pout[k - 1]) / (pout[k] - pout[k - 1])
+            lo, hi = pts[k - 1], pts[k]
+            out.update(
+                backoff_status="reached",
+                backoff_bracket=[k - 1, k],
+                backoff_p_in_dbm=float(pin[k - 1] + frac * (pin[k] - pin[k - 1])),
+                backoff_p_out_dbm=float(target),
+                pae_at_backoff=_interp("pae", lo, hi, frac),
+                h2_dbc_at_backoff=_interp("h2_dbc", lo, hi, frac),
+                h3_dbc_at_backoff=_interp("h3_dbc", lo, hi, frac),
+            )
+            break
+    return out
+
+
 def reduce_sweep(points, linear_points=3, linear_spread_db=0.1):
     """Psat and P1dB from a drive sweep.
 
@@ -275,6 +332,9 @@ def reduce_sweep(points, linear_points=3, linear_spread_db=0.1):
     gets there the result is ``p1db_status == 'not_reached'`` with no
     extrapolation. Step limits (<= 0.5 dB at the bracket, <= 1 dB up to
     Psat) raise ``SWEEP_STEP_TOO_COARSE``.
+
+    Also reported (``_backoff_figures``): PAE and both harmonics at Psat -
+    ``BACKOFF_DB``, and both harmonics at Psat.
     """
     pts = sorted(points, key=lambda p: p["p_in_w"])
     if len(pts) < linear_points + 1:
@@ -315,4 +375,5 @@ def reduce_sweep(points, linear_points=3, linear_spread_db=0.1):
             res.update(p1db_status="reached", p1db_in_dbm=float(p1_in),
                        p1db_out_dbm=float(p1_in + g_lin - 1.0))
             break
+    res.update(_backoff_figures(pts, pin, pout, i_sat, res["psat_dbm"]))
     return res
