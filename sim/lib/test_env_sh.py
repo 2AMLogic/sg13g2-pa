@@ -15,6 +15,7 @@ resubmit to exercise here.
 """
 
 import json
+import pytest
 import os
 import shutil
 import subprocess
@@ -462,6 +463,35 @@ def test_a_missing_or_duplicated_tuple_fails_even_with_errored_cells():
                              report=_report([PASS_CELL, ERRORED_CELL]),
                              verdict_rc=3)
         assert failed == 1, verdict
+
+
+@pytest.mark.parametrize("coverage_complete", [True, False])
+def test_a_unit_the_fleet_never_ran_fails_whatever_klt_says(coverage_complete):
+    # A lost shard's units are listed with status `error`, so klt 0.10.0 can
+    # call the coverage complete and the errored-cells cross-check can match.
+    lost = dict(ERRORED_CELL, diagnostics=[{"code": "lost_shard"}])
+    failed, out = cm_check(
+        "report",
+        {"mode": "report", "matrix_size": 2,
+         "coverage_complete": coverage_complete, "missing": [], "extra": [],
+         "duplicate": [], "not_simulated": [lost["corner_id"]]},
+        report=_report([PASS_CELL, lost]),
+        verdict_rc=0 if coverage_complete else 3)
+    assert failed == 1, out
+    assert "covers all" not in out
+
+
+@pytest.mark.parametrize(("report", "expected"), [
+    ("ac-stability/corners/20261225-074501-d773475e/ac_stability.report.json", 1),
+    ("ac-gain/corners/20261225-073725-d773475e/ac_gain.report.json", 0),
+])
+def test_the_archived_reports_split_on_unrun_units(report, expected):
+    # Stability lost two shards (18 units); gain ran all 27, one errored.
+    archived = json.loads((Path(__file__).resolve().parents[1] / report).read_text())
+    failed, out = cm_check("report", {"mode": "report", "matrix_size": 27,
+                                      "coverage_complete": True},
+                           report=archived)
+    assert failed == expected, out
 
 
 def test_request_mode_has_no_errored_cells_waiver():

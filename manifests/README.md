@@ -136,7 +136,8 @@ and layout is 0.9.0: `--attest` first ships in 0.8.0, while `--attest 2`
 (layout stream) and the sg13g2 HBT flavor of `klt gen bjt_array` first ship
 in 0.9.0. Every envelope and the record were regenerated at 0.10.9 on
 2026-12-22 (a pin bump also moves the bundled checklist,
-`source_doc_content_hash` in the record).
+`source_doc_content_hash` in the record), **except the item-9 envelope**: it
+was not re-attested and still records producer version 0.9.1.
 
 Item 1 (needs xschem and the PDK; `source sim/env.sh` first):
 
@@ -244,9 +245,12 @@ benches; allow about two hours when the fleet is busy (106 minutes on
 2026-12-25), and it appends a record under each bench's `records/`):
 
 ```console
-uvx --from "klayout-tools==0.10.0" klt signoff \
+KLT_SIM_BACKEND=batch uvx --from "klayout-tools==0.10.0" klt signoff \
     --attest 9 --inventory attest/item9.json -o evidence/item9.json
 ```
+
+Set `KLT_SIM_BACKEND=batch` as shown: without it `sim/smoke/run_smoke.sh` runs
+both inverter grids locally.
 
 **The attesting `klt` here is the simulation pin, not the signoff pin**, and it
 must equal `pins.tools.klt` in the inventory: `klt` 0.10.9 fails the attest
@@ -348,8 +352,17 @@ requests changed, and renders the item stale (`artifact_binding.members` names
 them). The envelope is not regenerated because its attest runs every bench
 cold and the batch fleet has not had the capacity: on 2026-12-22, and again on
 2026-12-25, when `sim/mc-pilot`, `sim/psat-sweep` and `sim/smoke` failed their
-cold starts on `batch_no_capacity` (600 s capacity wait exhausted). The other
-five cold starts passed in that run, and a separate smoke run the same day
+cold starts on `batch_no_capacity` (600 s capacity wait exhausted). The attest
+counted the other five cold starts as passed (50 of 54 checks), but one of them
+lost coverage: `sim/ac-stability` returned success with 2 shards never launched,
+so 18 of its 27 cells never ran (8 gave figures and 1 reached ngspice and
+errored;
+[record](../sim/ac-stability/records/20261225-074501-d773475e.md)). The
+corner-matrix gate in `sim/env.sh` now fails a report with unrun units, and
+still accepts cells that reached the simulator and errored.
+[`sim/mc-pilot`'s refusal record](../sim/mc-pilot/records/20261225-075836-d773475e.md)
+was rendered afterwards from that run's saved reports, with no resubmission.
+A separate smoke run the same day
 passed both inverter grids on the fleet with runner and client `klt` 0.10.0
 ([record](../sim/smoke/records/20261225-071358-c5acff52.md)). The cold-start
 refresh is tracked in #351. What the 2026-11-24 attest established stands as a dated
