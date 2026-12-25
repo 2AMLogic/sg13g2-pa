@@ -8,6 +8,8 @@ The row is DRAFT (`spec/target-spec.md`, "Electromigration"): this reports the
 width or via count of every conductor on the collector, emitter and base
 paths, the current each carries at the worst PVT cell of a psat-sweep record,
 and flags every conductor above the (P) 2.15 limit. It never grades a pass.
+Router-drawn conductors and the PDK cell's own are listed apart when over the
+DC limit; a conductor with no assessed current states why.
 `--out` is append-only evidence: an existing file is never overwritten.
 """
 import datetime
@@ -41,6 +43,12 @@ WIRE = {
 }
 VIA = {"Via1": 0.4, "Via2": 0.4, "Via3": 0.4, "Via4": 0.4, "TopVia1": 1.4, "TopVia2": 10.0}
 ASSESSED_CURRENTS = ("collector", "emitter")
+# The bias branch (XQref) carries the netlist's reference current, DC only: no peak is simulated.
+BIAS_CURRENTS = ("bias-collector", "bias-emitter")
+NOT_ASSESSED = {
+    "base": "base path: the bench extracts no base current",
+    "none": "RF only or no DC path (capacitor path, DC-blocked or unconnected pin, substrate tap)",
+}
 _SCALE = {"t": 1e12, "g": 1e9, "k": 1e3, "m": 1e-3, "u": 1e-6, "n": 1e-9, "p": 1e-12, "f": 1e-15}
 _VALUE = re.compile(r"^([0-9.]+(?:e[+-]?[0-9]+)?)([a-z]*)$", re.IGNORECASE)
 
@@ -78,25 +86,38 @@ def capacity_ma(conductor):
     raise ValueError(f"{layer} width {width} um is outside the (P) 2.15 table")
 
 
-def assess(conductor, i_dc_ma, i_pk_ma):
+def assess(conductor, i_dc_ma, i_pk_ma, i_ref_ma=0.0, units=1):
     """One conductor with its capacity, its current and its flags.
 
     `i_dc_ma`/`i_pk_ma` are the current of one unit cell; a conductor's
     `devices_served` counts the unit cells it serves (route.py draws `Nx` of
     them per netlist device), so a device's current is `Nx` times a unit's.
+    `current_share` is the fraction of it a layer of a stacked bus carries,
+    `plus_bias` adds the reference current `i_ref_ma` to the DC figure, and a
+    bias conductor carries `devices_served / units` of the reference current.
     """
     row = dict(conductor)
     row["capacity_ma"] = capacity_ma(conductor)
-    assessed = conductor["carries"] in ASSESSED_CURRENTS and row["capacity_ma"] is not None
+    bias = conductor["carries"] in BIAS_CURRENTS
+    assessed = (bias or conductor["carries"] in ASSESSED_CURRENTS) and row["capacity_ma"] is not None
     row["assessed"] = assessed
     row["i_dc_ma"] = row["i_pk_ma"] = row["ratio_dc"] = row["ratio_pk"] = None
+    row["not_assessed_reason"] = None
     if assessed:
-        row["i_dc_ma"] = conductor["devices_served"] * i_dc_ma
-        row["i_pk_ma"] = conductor["devices_served"] * i_pk_ma
+        share = conductor.get("current_share", 1.0)
+        if bias:
+            row["i_dc_ma"] = i_ref_ma * conductor["devices_served"] / units * share
+        else:
+            extra = i_ref_ma if conductor.get("plus_bias") else 0.0
+            row["i_dc_ma"] = (conductor["devices_served"] * i_dc_ma + extra) * share
+            row["i_pk_ma"] = conductor["devices_served"] * i_pk_ma * share
+            row["ratio_pk"] = row["i_pk_ma"] / row["capacity_ma"]
         row["ratio_dc"] = row["i_dc_ma"] / row["capacity_ma"]
-        row["ratio_pk"] = row["i_pk_ma"] / row["capacity_ma"]
+    else:
+        row["not_assessed_reason"] = NOT_ASSESSED.get(
+            conductor["carries"], "(P) gives a limit per square contact only")
     row["flagged_dc"] = assessed and row["ratio_dc"] > 1.0
-    row["flagged_pk"] = assessed and row["ratio_pk"] > 1.0
+    row["flagged_pk"] = row["ratio_pk"] is not None and row["ratio_pk"] > 1.0
     return row
 
 
@@ -134,6 +155,11 @@ def currents(record, n_devices, i_ref_a):
             "worst_in_window": entry(*max(in_window, key=lambda f: f[2]["ic_pk_a"])) if in_window else None}
 
 
+def _over(row):
+    return {"conductor": f"{row['net']} {row['segment']}", "ratio_dc": row["ratio_dc"],
+            "ratio_pk": row["ratio_pk"]}
+
+
 def report(conductors, record, netlist_text):
     doc = nets.parse(netlist_text)
     array = [d for d in doc["devices"].values() if d["nodes"][:2] == ["COLL", "VB"]]
@@ -149,7 +175,8 @@ def report(conductors, record, netlist_text):
 
     def assess_at(cell):
         """Every conductor against one cell's current per unit cell."""
-        return [assess(c, cell["ic_dc_ma"] / units, cell["ic_pk_ma"] / units) for c in conductors]
+        return [assess(c, cell["ic_dc_ma"] / units, cell["ic_pk_ma"] / units, i_ref_a * 1e3, units)
+                for c in conductors]
 
     worst = cur["worst_cell"]
     rows = assess_at(worst)
@@ -174,6 +201,10 @@ def report(conductors, record, netlist_text):
             "conductors": rows,
             "flagged": flagged,
             "flagged_in_window": flagged_in_window,
+            "router_over_dc_limit": [_over(r) for r in rows if r["flagged_dc"] and r["origin"] != "pdk-cell"],
+            "router_over_at_peak": [_over(r) for r in rows if r["flagged_pk"] and r["origin"] != "pdk-cell"],
+            "pdk_cell_over_limit": [_over(r) for r in rows
+                                    if (r["flagged_dc"] or r["flagged_pk"]) and r["origin"] == "pdk-cell"],
             "not_assessed": [f"{r['net']} {r['segment']}" for r in rows if not r["assessed"]],
             "em_pass_claimed": False}
 
@@ -196,6 +227,7 @@ def markdown(rep):
              f"({cell.get('process')}, {cell.get('temperature_c')} C, VCC {cell.get('vcc')} V): "
              f"DC {_num(worst['ic_dc_ma'])} mA, peak {_num(worst['ic_pk_ma'])} mA, "
              f"divided by Nx = {rep['units_per_device']} per unit cell. "
+             f"{'That cell is outside the model window: a sizing bound, not a pass. ' if worst['outside_window'] else ''}"
              f"{len(rep['flagged'])} of {len(rep['conductors'])} conductors are above the limit.",
              "",
              "| Net | Conductor | Drawn by | Layer | Width / vias | Limit (mA) | I DC (mA) | I pk (mA) | Flag |",
@@ -204,7 +236,9 @@ def markdown(rep):
         size = (f"{r['via_count']} vias" if r["kind"] == "via" else f"{r['width_um']:.2f} um")
         limit = "-" if r["capacity_ma"] is None else f"{r['capacity_ma']:.2f}"
         if not r["assessed"]:
-            flag = "not assessed"
+            flag = f"not assessed: {r['not_assessed_reason']}"
+        elif r["ratio_pk"] is None:
+            flag = f"{'above limit' if r['flagged_dc'] else 'within'}: DC x{r['ratio_dc']:.2f}, no peak"
         elif r["flagged_dc"] and r["flagged_pk"]:
             flag = f"above limit: DC x{r['ratio_dc']:.1f}, peak x{r['ratio_pk']:.1f}"
         elif r["flagged_pk"]:

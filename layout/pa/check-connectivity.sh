@@ -9,7 +9,7 @@
 #      and at every labelled net (the probes come from route.py --probes),
 #   2. nets.py, which compares the probes' cluster ids with the netlist: each
 #      net must join exactly its netlist terminals, no short between nets,
-#   3. `klt components` across Metal1 to TopMetal1 and their vias as a cross-check:
+#   3. `klt components` across Metal1 to TopMetal2 and their vias as a cross-check:
 #      exactly one labelled component per expected net, so no stray island.
 #
 # Writes one dated, append-only report (default
@@ -59,9 +59,9 @@ klt extract --format json "${probe_args[@]}" --top "$TOP" --deck "$DECK" \
     "$GDS" > "$tmp/extract.json" 2> "$tmp/extract.stderr"
 component_args=(
     components --format json --top "$TOP"
-    --conductors '[{"name":"Metal1","layer":[8,0]},{"name":"Metal2","layer":[10,0]},{"name":"Metal3","layer":[30,0]},{"name":"Metal4","layer":[50,0]},{"name":"Metal5","layer":[67,0]},{"name":"TopMetal1","layer":[126,0]}]'
-    --vias '[{"name":"Via1","layer":[19,0],"between":["Metal1","Metal2"]},{"name":"Via2","layer":[29,0],"between":["Metal2","Metal3"]},{"name":"Via3","layer":[49,0],"between":["Metal3","Metal4"]},{"name":"Via4","layer":[66,0],"between":["Metal4","Metal5"]},{"name":"TopVia1","layer":[125,0],"between":["Metal5","TopMetal1"]}]'
-    --label-layers '[{"name":"Metal3.text","layer":[30,25],"conductor":"Metal3"}]'
+    --conductors '[{"name":"Metal1","layer":[8,0]},{"name":"Metal2","layer":[10,0]},{"name":"Metal3","layer":[30,0]},{"name":"Metal4","layer":[50,0]},{"name":"Metal5","layer":[67,0]},{"name":"TopMetal1","layer":[126,0]},{"name":"TopMetal2","layer":[134,0]}]'
+    --vias '[{"name":"Via1","layer":[19,0],"between":["Metal1","Metal2"]},{"name":"Via2","layer":[29,0],"between":["Metal2","Metal3"]},{"name":"Via3","layer":[49,0],"between":["Metal3","Metal4"]},{"name":"Via4","layer":[66,0],"between":["Metal4","Metal5"]},{"name":"TopVia1","layer":[125,0],"between":["Metal5","TopMetal1"]},{"name":"TopVia2","layer":[133,0],"between":["TopMetal1","TopMetal2"]}]'
+    --label-layers '[{"name":"Metal3.text","layer":[30,25],"conductor":"Metal3"},{"name":"TopMetal2.text","layer":[134,25],"conductor":"TopMetal2"}]'
     "$GDS"
 )
 klt "${component_args[@]}" > "$tmp/components.json"
