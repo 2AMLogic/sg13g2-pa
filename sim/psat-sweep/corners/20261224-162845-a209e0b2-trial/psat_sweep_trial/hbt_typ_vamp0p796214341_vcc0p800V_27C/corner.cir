@@ -1,0 +1,16 @@
+* klt sim -- generated corner deck, do not edit
+.lib /opt/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerHBT.lib hbt_typ
+.lib /opt/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerCAP.lib cap_typ
+.lib /opt/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerRES.lib res_typ
+.include /var/tmp/eda-job-klt-sim-846a58885e68/inputs/netlist.cir
+.temp 27
+.control
+pre_osdi /opt/pdk/ihp-sg13g2/libs.tech/ngspice/osdi/r3_cmc.osdi
+alter vamp=0.796214341
+alter vcc=0.8
+set filetype=ascii
+tran 2p 204.812n
+write /var/tmp/eda-job-klt-sim-846a58885e68/outputs/artifacts/hbt_typ_vamp0p796214341_vcc0p800V_27C/waveform.raw
+quit
+.endc
+.end

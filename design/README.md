@@ -29,7 +29,8 @@ which is **PROPOSED, not ratified**:
 - **Matching: one ideal element and two PDK capacitors.** `Lchoke` (VCC to
   collector) is lossless, with no self-resonance, and off-chip (decision
   record 0007). `Cblock` (top plate on the collector, bottom plate on
-  `RFOUT`) and `Cin` (top plate on the base bus, bottom plate on `RFIN`) are
+  `RFOUT`) and `Cin` (top plate on the base bus, bottom plate on `INM`, the
+  stabilisation network's tap node) are
   PDK `cap_cmim` devices, 12 tiles of 74.5 x 74.5 um each, 100.05 pF nominal
   at the typical corner ([decision record 0008](../spec/decision-records/0008-schematic-pdk-passive-models.md)).
   Their values (100 nH, 100 pF, 100 pF) are non-tuned placeholders for bias
@@ -38,6 +39,21 @@ which is **PROPOSED, not ratified**:
   ratified band and has not been cited here yet. Any Pout or PAE figure
   derived from this netlist is **through an ideal inductor**; figures in the
   records before decision record 0008 are through ideal passives altogether.
+- **Stabilisation and input match (issue #172): four ideal resistors, lossy
+  by design.** `Rin` (33 Ω, series between `RFIN` and the `Cin` tap node
+  `INM`) and `Rshm` (56 Ω, shunt `INM` to GND) form a **lossy resistive
+  input match** — no inductor is added (DR 0001 D-1 open), so this is an
+  explicitly labelled ideal-element match whose gain cost is paid in S21, not
+  a lossless match. `Rsho` (1 kΩ, shunt at `RFOUT`) damps the output port at
+  the bottom of the swept range, where `Cblock` leaves it a near-lossless
+  reactance. `Rdchoke` (150 Ω, in parallel with `Lchoke`) damps the
+  bias-feed/collector resonance below the band. All four are **ideal
+  resistors** (no PDK resistor model, no temperature coefficient, no layout
+  parasitic); the reason each is ideal is that this issue sizes the
+  *network*, and PDK `rpoly` devices would be substituted at layout time
+  with their own model sections. The input shunt sits behind `Cin`, which
+  provides its DC block, so the mirror bias is untouched (DC operating point
+  unchanged: `V(COLL)` 0.8 V, `V(VB)` 0.778 V).
 - **Bias** is an ideal 1 mA reference current into a diode-connected
   `npn13G2` (`Nx=10`), mirrored 1:14 to the array through `Rb`, a PDK
   `rppd` of 0.5 x 1.675 um with its substrate on GND (1.000 kOhm nominal at

@@ -1,0 +1,62 @@
+{
+  "netlist": "psat_sweep.spice",
+  "models": {
+    "pdk": "ihp-sg13g2"
+  },
+  "corners": {
+    "process": [
+      {
+        "name": "hbt_typ",
+        "sections": [
+          {
+            "lib": "libs.tech/ngspice/models/cornerHBT.lib",
+            "section": "hbt_typ"
+          },
+          {
+            "lib": "libs.tech/ngspice/models/cornerCAP.lib",
+            "section": "cap_typ"
+          },
+          {
+            "lib": "libs.tech/ngspice/models/cornerRES.lib",
+            "section": "res_typ"
+          }
+        ]
+      }
+    ],
+    "temperature_c": [
+      27
+    ],
+    "supply_v": {
+      "vamp": [
+        0.796214341
+      ],
+      "vcc": [
+        0.8
+      ]
+    }
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "2p 204.812n"
+  },
+  "options": {
+    "timeout_s": 7080,
+    "keep_artifacts": true,
+    "waveforms": true,
+    "capture_only": true,
+    "save_mode": "netlist",
+    "osdi_preload": [
+      {
+        "pdk_relative": "libs.tech/ngspice/osdi/r3_cmc.osdi"
+      }
+    ]
+  },
+  "batch": {
+    "capacity_wait_s": 600,
+    "image_profile": "simlong"
+  },
+  "remote": {
+    "hosts": 1
+  },
+  "backend": "batch"
+}

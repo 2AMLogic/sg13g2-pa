@@ -6,6 +6,7 @@
 from collections import Counter
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -56,6 +57,19 @@ def _port_z():
     if gdb.RS_OHM == gdb.RL_OHM:
         return f"{gdb.RS_OHM:g} ohm both ports"
     return f"{gdb.RS_OHM:g} ohm source, {gdb.RL_OHM:g} ohm load"
+
+
+def _stabilised(deck):
+    """True when the deck klt measured carries the issue-#172 stabilisation resistors.
+
+    The wording that describes the resistive input match belongs to records of
+    that DUT only; a record replayed from before the network keeps its own.
+    """
+    if deck is None:
+        return False
+    dut = re.search(r"^\.subckt\s+sg13g2-pa\b(.*?)^\.ends\b", deck.read_text(),
+                    re.I | re.M | re.S)
+    return bool(dut) and bool(re.search(r"^\s*rdchoke\s", dut[1], re.I | re.M))
 
 
 def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path, models):
@@ -203,7 +217,9 @@ def main(argv):
     kind, rid, git_sha, dirty, klt_v, ng_v, report_path = argv[1:8]
     rep = json.load(open(report_path))
     path = gdb.REPO / "sim" / f"ac-{kind}" / f"ac_{kind}.spice"
-    models = model_summary(rep, measured_deck(path, reported_digest(rep), Path(report_path).parent))
+    deck = measured_deck(path, reported_digest(rep), Path(report_path).parent)
+    models = model_summary(rep, deck)
+    stabilised = _stabilised(deck)
     if len(rep.get("corners", [])) != 1:
         return _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path, models)
     corner = rep["corners"][0]
@@ -218,8 +234,10 @@ def main(argv):
     w("")
     w("**Simulated** (ngspice), nominal cell only. The DUT's `Lchoke` is **ideal** "
       f"(lossless, no self-resonance, no inductor model). {models} "
-      "Not a pass/fail claim: this record shows the bench runs cold. The topology "
-      "(DR 0003) is PROPOSED and the Supply row is DRAFT.")
+      + ("The issue-#172 stabilisation resistors `Rin`/`Rshm`/`Rsho`/`Rdchoke` are "
+         "ideal and lossy by design. " if stabilised else "")
+      + "Not a pass/fail claim: this record shows the bench runs cold. The topology "
+        "(DR 0003) is PROPOSED and the Supply row is DRAFT.")
     w("")
     w("## Conditions")
     w("")
@@ -246,14 +264,28 @@ def main(argv):
             w(f"| {_fmt(f / 1e6, 2)} | {_fmt(sp.db20(s['s21'][i]))} | {_fmt(sp.db20(s['s11'][i]))} | "
               f"{_fmt(sp.db20(s['s22'][i]))} |")
         w("")
-        w(f"Transducer gain = |S21|^2 with {gdb.RS_OHM:g} ohm source and {gdb.RL_OHM:g} ohm "
-          f"load. Spec targets (power gain > {sr.GAIN_TARGET_DB:g} dB, S11 < {sr.S11_TARGET_DB:g} dB) "
-          "are reported against, not asserted: "
-          f"min S21 over band {_fmt(mn)} dB, "
-          f"worst S11 {_fmt(wx)} dB.")
-        w("The network is not matched -- the DUT's `Cin`/`Cblock`/`Lchoke` are placeholder parts "
-          f"(values in `{NETLIST_REL}`) -- so a poor S11 is expected and is the honest bench "
-          "output.")
+        if stabilised:
+            w(f"Transducer gain = |S21|^2 with {gdb.RS_OHM:g} ohm source and {gdb.RL_OHM:g} ohm "
+              f"load. Spec targets (power gain > {sr.GAIN_TARGET_DB:g} dB, S11 < {sr.S11_TARGET_DB:g} dB) "
+              "are reported against, not asserted: "
+              f"min S21 over band {_fmt(mn)} dB "
+              f"({mn - sr.GAIN_TARGET_DB:+.2f} dB against the > {sr.GAIN_TARGET_DB:g} dB row), "
+              f"worst S11 {_fmt(wx)} dB "
+              f"({sr.S11_TARGET_DB - wx:+.2f} dB of margin to the {sr.S11_TARGET_DB:g} dB Target).")
+            w("The input is **resistively matched, not losslessly matched** (issue #172): "
+              "`Rin`/`Rshm` are ideal resistors and no inductor was added (DR 0001 D-1 "
+              "open), so the band S11 above is that lossy network's and its gain cost is "
+              "paid in S21 -- a lower S11 through resistors alone would cost more S21 "
+              f"than the > {sr.GAIN_TARGET_DB:g} dB row has left.")
+        else:
+            w(f"Transducer gain = |S21|^2 with {gdb.RS_OHM:g} ohm source and {gdb.RL_OHM:g} ohm "
+              f"load. Spec targets (power gain > {sr.GAIN_TARGET_DB:g} dB, S11 < {sr.S11_TARGET_DB:g} dB) "
+              "are reported against, not asserted: "
+              f"min S21 over band {_fmt(mn)} dB, "
+              f"worst S11 {_fmt(wx)} dB.")
+            w("The network is not matched -- the DUT's `Cin`/`Cblock`/`Lchoke` are placeholder parts "
+              f"(values in `{NETLIST_REL}`) -- so a poor S11 is expected and is the honest bench "
+              "output.")
     else:
         st = sp.stability(s)
         w(f"## Stability, {_fmt(freq[0] / 1e6, 1)} MHz - {_fmt(freq[-1] / 1e9, 2)} GHz ({len(freq)} points)")
@@ -273,6 +305,32 @@ def main(argv):
             verdict = f"mu <= {sr.MU_MIN:g} at one or more points"
         w(f"- observation (this cell only): {verdict}.")
         w("")
+        if stabilised:
+            w("### Observations on the pre-#172 instability, and what changed")
+            w("")
+            w("Before the issue-#172 network (`records/20261118-225926-ef3c005.md`, same cell), "
+              "mu was 0.0228 at 0.176 GHz and below 1 at **every** one of the 174 points; k "
+              "was also below 1 throughout, while max |delta|, max |S11| and max |S22| were "
+              "all below 1 (no negative-resistance port). What the pre-change run measured at "
+              f"the quiescent point (ngspice operating point, emitter grounded): V_CE = "
+              f"{gdb.VCC_NOM_V:g} V (the collector node sits at the supply) and the base at "
+              "0.778 V, so V_CB = +21.97 mV -- the base-collector junction is reverse-biased by "
+              "only ~22 mV, i.e. near zero bias, not forward-biased. The archived vectors give a "
+              "loop product |S12*S21| of 0.744 at 176.25 MHz and 0.0601 at 30 GHz. At low "
+              "frequency the collector additionally resonates: `Lchoke` is only j110 ohm at "
+              "176 MHz -- not a choke there -- and the load it forms with the array "
+              "capacitance and the port peaks the gain around 176 MHz, where mu bottoms. "
+              "These are observations from the vectors and the log; no device-level "
+              "mechanism is asserted beyond them.")
+            w("")
+            w("The fix is four ideal resistors (no inductor added, DR 0001 D-1 open): `Rin` "
+              "(series at RFIN) and `Rshm` (shunt at the `Cin` tap node) pad the input and "
+              "cut the loop product in both directions; `Rsho` (shunt at RFOUT) gives the "
+              "10-30 MHz output port the resistive loss it otherwise lacks (Cblock makes it "
+              "a near-lossless reactance there, |S22| ≈ 1.0); `Rdchoke` (across "
+              "`Lchoke`) damps the bias-feed resonance that peaks the gain below the band. "
+              "The cost is in-band gain (see the ac-gain record of this design revision).")
+            w("")
         w("| f (GHz) | mu | k | abs(delta) | S21 (dB) |")
         w("|---|---|---|---|---|")
         step = max(1, len(freq) // 30)

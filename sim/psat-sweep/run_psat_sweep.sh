@@ -25,6 +25,8 @@
 # batch.capacity_wait_s (600) makes klt wait for capacity instead of failing. That
 # wait is klt's own and the request is the only place it is set. A submit that still
 # fails is reported and never rerun locally; no `ngspice -b` loop is launched here.
+# `--wait-for-capacity SECONDS` (bare variant) waits longer than the request's
+# 600 s for a fleet over its vCPU budget: klt's own backoff inside the one submit.
 # Needs python3 + numpy. Writes the append-only records/<timestamp>-<sha>.{md,json} and the klt
 # artifacts under corners/<id>/.
 # Exit codes: 0 ok; 1 a run or the record failed; 2 a bad argument; 3 preflight failed;
@@ -38,6 +40,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # sim/lib/gen_dut_benches.py `psat_bench`, never duplicated here.
 VARIANT=bare
 SUFFIX=""
+WAIT_ARGS=()
 case "${1:-}" in
   "") ;;
   --match)
@@ -46,7 +49,11 @@ case "${1:-}" in
   --candidate)
     [[ $# == 2 && -n "${2:-}" ]] || { echo "--candidate requires a description" >&2; exit 2; }
     VARIANT=match; SUFFIX="-match" ;;
-  *) echo "run_psat_sweep.sh: unknown argument '$1' (want --match, --candidate DESCRIPTION or nothing)" >&2; exit 2 ;;
+  --wait-for-capacity)
+    [[ $# == 2 && "${2:-}" =~ ^[0-9]+$ ]] \
+      || { echo "run_psat_sweep.sh: --wait-for-capacity requires a whole number of seconds" >&2; exit 2; }
+    WAIT_ARGS=(--wait-for-capacity "$2") ;;
+  *) echo "run_psat_sweep.sh: unknown argument '$1' (want --match, --candidate DESCRIPTION, --wait-for-capacity SECONDS or nothing)" >&2; exit 2 ;;
 esac
 BENCH="psat_sweep"
 [[ "${VARIANT}" == bare ]] || BENCH="psat_sweep_match"
@@ -80,7 +87,7 @@ if [[ "${VARIANT}" == match ]]; then
   fi
   sim_run_matrix_bench "${BENCH}" "${SCRIPT_DIR}/psat_sweep_match.pvt-matrix.json" || exit 1
 else
-  sim_run_one "${BENCH}"
+  sim_run_one "${BENCH}" ${WAIT_ARGS[@]+"${WAIT_ARGS[@]}"}
   sim_gate_logs
 fi
 (( failed == 0 )) || exit 1

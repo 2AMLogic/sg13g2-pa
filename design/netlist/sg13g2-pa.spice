@@ -1,5 +1,5 @@
 ** klt-netlist-inputs: {"pdk_variant": "ihp-sg13g2", "rcfile": "xschemrc", "xschem_version": "3.4.7"}
-** sch_path: /home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-39/design/sg13g2-pa.sch
+** sch_path: /home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-202/design/sg13g2-pa.sch
 .subckt sg13g2-pa RFIN RFOUT VCC GND
 *.ipin RFIN
 *.opin RFOUT
@@ -23,6 +23,10 @@ Iref VCC VREF 1m
 XQref VREF VREF GND GND npn13G2 Nx=10
 XRb VB VREF GND rppd w=0.5u l=1.675u m=1 b=0
 Lchoke VCC COLL 100n m=1
+Rdchoke VCC COLL 150 m=1
 XCblock COLL RFOUT cap_cmim w=74.5u l=74.5u m=12
-XCin VB RFIN cap_cmim w=74.5u l=74.5u m=12
+Rsho RFOUT GND 1k m=1
+Rin RFIN INM 33 m=1
+Rshm INM GND 56 m=1
+XCin VB INM cap_cmim w=74.5u l=74.5u m=12
 .ends
