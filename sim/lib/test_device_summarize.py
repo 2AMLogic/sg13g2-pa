@@ -81,3 +81,27 @@ def test_decks_carry_the_nodeset_initial_guess():
     spec.loader.exec_module(gb)
     for deck in (gb.dc_deck(), gb.ft_deck()):
         assert ".nodeset all=0.0" in deck.splitlines()
+
+
+def _meas(values):
+    """A corner as recorded before waveform capture: `artifacts.waveform` is null."""
+    return {"artifacts": {"waveform": None},
+            "measurements": [{"name": n, "value": v} for n, v in values.items()]}
+
+
+def test_dc_reads_archived_meas_corner():
+    assert S.read_dc(_meas({"ic_n4_v82_vce100": 2e-3, "ic_n4_v82_vce200": None})) == {(4, 0.82, 1.0): 2e-3}
+
+
+def test_ft_reads_archived_meas_corner():
+    tg, f = gb.tag(4, 0.82), gb.FT_FREQS[0]
+    ft = S.read_ft(_meas({"icac_%s_f%s" % (tg, f): 3.0, "ibac_%s_f%s" % (tg, f): 1.0}))
+    assert ft[(4, 0.82)][0] == (3.0, 1.0)
+    assert ft[(4, 0.82)][1] == (None, None)
+
+
+@pytest.mark.parametrize("corner", [{"artifacts": {"waveform": None}, "measurements": []}, {}])
+@pytest.mark.parametrize("read", [S.read_dc, S.read_ft])
+def test_corner_with_no_data_fails_as_value_error(read, corner):
+    with pytest.raises(ValueError, match="no captured waveform"):
+        read(corner)

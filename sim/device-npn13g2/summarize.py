@@ -5,10 +5,13 @@ Usage: summarize.py <record-id> <git-sha> <dirty:0|1> <klt-version> <ngspice-ban
                     <provenance.json> <out-dir>
 
 Reads <out-dir>/{dc_family,ft}.report.json. Prints the record on stdout.
+A corner is read from its captured sweep, or from its `.meas` results for runs
+recorded before waveform capture (the committed archive is append-only).
 Exit 1 if a report is missing or any corner is not `pass`. Stdlib only; run with -I.
 """
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,18 +48,37 @@ def _at(axis, target, path, what):
     raise ValueError("%s: %s not on the captured grid" % (path, what))
 
 
+def _waveform(corner):
+    return (corner.get("artifacts") or {}).get("waveform")
+
+
+def _is_meas(corner):
+    """True for a corner of a `.meas`-based run: results in `measurements`, no waveform."""
+    return not _waveform(corner) and bool(corner.get("measurements"))
+
+
 def _sweep(corner):
-    path = corner["artifacts"]["waveform"]
+    path = _waveform(corner)
+    if not path:
+        raise ValueError("corner has no captured waveform")
     with open(path) as waveform:
         doc = json.load(waveform)
     names = [v["name"] for v in doc["variables"]]
     pts = doc["points"]
     cols = {n: [row[k] for row in pts] for k, n in enumerate(names)}
+    # The first variable of an ngspice raw plot is the sweep axis.
     return path, cols[names[0]], cols
 
 
 def read_dc(corner):
     """{(nx, vbe, vce): Ic} from the dc sweep waveform: Ic = +i(Vs_*) (current into the + terminal)."""
+    if _is_meas(corner):
+        out = {}
+        for m in corner["measurements"]:
+            g = re.fullmatch(r"ic_n(\d+)_v(\d+)_vce(\d+)", m["name"])
+            if g and m["value"] is not None:
+                out[(int(g[1]), int(g[2]) / 100.0, int(g[3]) / 100.0)] = m["value"]
+        return out
     path, axis, cols = _sweep(corner)
     out = {}
     for nx in gb.NX:
@@ -69,6 +91,11 @@ def read_dc(corner):
 
 def read_ft(corner):
     """klt's AC waveform stores magnitudes, so h21 needs only the two branch-current columns."""
+    if _is_meas(corner):
+        m = {x["name"]: x["value"] for x in corner["measurements"]}
+        return {(nx, vbe): [(m.get(f"icac_{gb.tag(nx, vbe)}_f{f}"), m.get(f"ibac_{gb.tag(nx, vbe)}_f{f}"))
+                            for f in gb.FT_FREQS]
+                for nx in gb.NX for vbe in gb.VBE}
     path, freq, cols = _sweep(corner)
     indices = [_at(freq, float(f), path, "f=%s Hz" % f) for f in gb.FT_FREQS]
     out = {}
@@ -121,6 +148,13 @@ def main(argv):
     L.append(f"- `sim/lib/provenance.py` `{sha(os.path.join(HERE, '..', 'lib', 'provenance.py'))}`")
     L.append(f"- `sim/lib/bench_gen.py` `{sha(os.path.join(HERE, '..', 'lib', 'bench_gen.py'))}`")
 
+    # Describe the run by how it was actually captured, so an archived `.meas`
+    # run re-renders with its own method text.
+    corners = [c for r in reports.values() for c in (r or {}).get("corners", [])]
+    meas_run = any(map(_is_meas, corners)) and not any(map(_waveform, corners))
+    ac_grid = ("`.ac dec` 10-100 GHz, h21 read at 20 and 50 GHz; " if meas_run else
+               "`.ac lin 3` 20-50 GHz, h21 read at the 20 and 50 GHz grid points; ")
+
     ic = {}   # (process, T, nx, vbe, vce) -> A
     if reports["dc_family"]:
         for c in reports["dc_family"]["corners"]:
@@ -159,7 +193,7 @@ def main(argv):
 
     L += ["## fT vs Ic at Vce = %.1f V (simulated)" % gb.FT_VCE, "",
           "Bench `ft.spice`: small-signal h21 = |Ic_ac / Ib_ac| from a 1 V ac base drive with the "
-          "collector ac-shorted; `.ac lin 3` 20-50 GHz, h21 read at the 20 and 50 GHz grid points; "
+          f"collector ac-shorted; {ac_grid}"
           "fT = |h21| * f0 (single-pole extrapolation, valid while |h21| >> 1 and the -20 dB/dec "
           "slope holds, so the two f0 should agree; where |h21| is near or below 1 the "
           "two estimates disagree and fT is **not** established). Ic is the dc family value at the same Vbe, "
@@ -180,7 +214,7 @@ def main(argv):
             for (nx, vbe), pairs in cur.items():
                 h = []
                 for f, (a, b) in zip(gb.FT_FREQS, pairs):
-                    h.append((a / b, a / b * float(f) / 1e9) if a and b else None)
+                    h.append((a / b, a / b * float(f) / 1e9) if a is not None and b else None)
                 ft[(c["process"], c["temperature_c"], nx, vbe)] = h
     for proc in gb.PROCESS:
         for t in gb.TEMPS:
@@ -208,13 +242,21 @@ def main(argv):
             for d in c.get("diagnostics", []):
                 diags.append(f"- {n} `{c['corner_id']}`: status {c['status']}, {d['severity']} `{d['code']}`")
     L += sorted(set(diags)) or ["- none"]
-    if any("`singular_matrix`" in d for d in diags):
-        L += ["", "A `singular_matrix` warning on a `pass` corner was recovered by ngspice's dynamic gmin "
-              "stepping. A corner with any other status is unresolved."]
-    L += ["", "Both decks set `.nodeset all=0.0` (initial Newton guess only).", ""]
-    L += ["## Capture method", "",
-          "- Currents are read from the captured sweep (`options.waveforms`, `capture_only`): Ic = +i(Vs_*) "
-          "from the dc waveform, and the magnitudes of Ic_ac and Ib_ac from the ac waveform.", ""]
+    if meas_run:
+        L += ["", "A `singular_matrix` warning here was recovered by ngspice's dynamic gmin stepping (the "
+              "corner still reports `pass`); the tables for those corners are monotone in Vbe and Vce.", ""]
+        L += ["## Tool friction", "",
+              "- `klt sim` captures swept curves only as one `.meas` per point; the `par()` 99-call cap and an "
+              "out-of-interval `AT=` both surface as `produced no value`. Worked around with CCVS current probes "
+              "and a `dec` AC sweep. Filed generically as 2AMLogic/klayout-tools#4084.", ""]
+    else:
+        if any("`singular_matrix`" in d for d in diags):
+            L += ["", "A `singular_matrix` warning on a `pass` corner was recovered by ngspice's dynamic gmin "
+                  "stepping. A corner with any other status is unresolved."]
+        L += ["", "Both decks set `.nodeset all=0.0` (initial Newton guess only).", ""]
+        L += ["## Capture method", "",
+              "- Currents are read from the captured sweep (`options.waveforms`, `capture_only`): Ic = +i(Vs_*) "
+              "from the dc waveform, and the magnitudes of Ic_ac and Ib_ac from the ac waveform.", ""]
     print("\n".join(L))
     return 0 if ok else 1
 
