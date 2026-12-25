@@ -63,11 +63,12 @@ pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.
   the PDK and tool pins. The tool pins are a **minimum-version floor**, not an
   exact record of the host that produced the evidence: a pin is satisfied by
   any later version of the same tool, so a worker-image bump does not falsify
-  it — `pins.tools.ngspice: "46"` is satisfied by the ngspice-47 the committed
+  it (**except `klt`**: 0.10.9 requires `pins.tools.klt` to equal the attesting
+  build, see "Regenerate") — `pins.tools.ngspice: "46"` is satisfied by the ngspice-47 the committed
   evidence actually ran on (verified 2026-11-15; see the envelope bullet
-  below). The floor is a documented claim, not an enforced one: `klt` does not
-  compare `pins.tools` against the host — its pin check records the declared
-  value only (upstream gap:
+  below). For the other tools the floor is a documented claim, not an enforced
+  one: `klt` does not compare them against the host — its pin check records the
+  declared value only (upstream gap:
   [`2AMLogic/klayout-tools#5563`](https://github.com/2AMLogic/klayout-tools/issues/5563)).
   The semantics live here rather than in the inventory because editing that
   file at all changes its sha256 and forces a full re-attest (item 9's
@@ -239,12 +240,21 @@ moves.
 
 Item 9 (runs every cold start for real, so it needs `scripts/setup-env.sh`
 done, ngspice, a `python3` with numpy on `PATH`, and the batch fleet for the grid
-benches; several minutes, and it appends a record under each bench's `records/`):
+benches; allow about two hours when the fleet is busy (106 minutes on
+2026-12-25), and it appends a record under each bench's `records/`):
 
 ```console
-uvx --from "klayout-tools==0.10.9" klt signoff \
+uvx --from "klayout-tools==0.10.0" klt signoff \
     --attest 9 --inventory attest/item9.json -o evidence/item9.json
 ```
+
+**The attesting `klt` here is the simulation pin, not the signoff pin**, and it
+must equal `pins.tools.klt` in the inventory: `klt` 0.10.9 fails the attest
+with `pin klt 0.10.0 (running 0.10.9)`. A 0.10.0 envelope grades item 9 `met`
+under the 0.10.9 render below (checked 2026-12-25 with every cold start
+replaced by `true`, which tests the pin and the grading, not the benches).
+The command needs the inventory at 0.10.0; land that change together with the
+regenerated envelope.
 
 Order matters. The item-10 envelope hashes `README.md`, `LICENSE` and the CI
 workflow byte-for-byte, so finish every edit to those first, then attest,
@@ -335,10 +345,14 @@ so every DUT bench request changed: each process corner now loads the paired
 requests preload the resistor's compiled OSDI model. `klt signoff` re-hashes
 the request files the item-9 envelope recorded, finds all ten DUT-bench
 requests changed, and renders the item stale (`artifact_binding.members` names
-them). The envelope is not regenerated here because its attest runs every
-bench cold and the batch fleet had no capacity on 2026-12-22
-(`batch_no_capacity`, 600 s capacity wait exhausted); the cold-start refresh
-is tracked in #351. What the 2026-11-24 attest established stands as a dated
+them). The envelope is not regenerated because its attest runs every bench
+cold and the batch fleet has not had the capacity: on 2026-12-22, and again on
+2026-12-25, when `sim/mc-pilot`, `sim/psat-sweep` and `sim/smoke` failed their
+cold starts on `batch_no_capacity` (600 s capacity wait exhausted). The other
+five cold starts passed in that run, and a separate smoke run the same day
+passed both inverter grids on the fleet with runner and client `klt` 0.10.0
+([record](../sim/smoke/records/20261225-071358-c5acff52.md)). The cold-start
+refresh is tracked in #351. What the 2026-11-24 attest established stands as a dated
 fact: on the pre-0008 DUT the pinned attester passed 32 of 32 checks from a
 submitter with the `batch-runner-submit` profile (the earlier 28/32 run of
 2026-11-21, missing the profile, stays in `sim/mc-pilot/records/`). One

@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "error": {
+    "command": "sim",
+    "message": "request.monte_carlo.instances glob 'x1.xq1' names a hierarchical path; only top-level instances of the request netlist are supported"
+  }
+}

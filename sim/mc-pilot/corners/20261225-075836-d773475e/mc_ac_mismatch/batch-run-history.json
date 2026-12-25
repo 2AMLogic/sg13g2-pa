@@ -1,0 +1,23 @@
+{
+  "closed": false,
+  "declared_hosts": 4,
+  "fingerprint": "73a4113840885f64c78ef908e83be3173fed378aa0594044ad5b0c37128bd16f",
+  "from_start": true,
+  "jobs": [
+    {
+      "job_id": "klt-sim-4f69dacfae73"
+    },
+    {
+      "job_id": "klt-sim-a2d93d68870f"
+    },
+    {
+      "job_id": "klt-sim-c6f7f58ebde0"
+    },
+    {
+      "job_id": "klt-sim-b4cb65492dd1"
+    }
+  ],
+  "observed_rounds": 1,
+  "request_sha256": "33ab1b1c5afbfdddb5b904db3d44310b31a53a84a98585f9853db42dd8f0c7a5",
+  "schema_version": 1
+}

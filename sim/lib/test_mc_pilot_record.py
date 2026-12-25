@@ -504,3 +504,10 @@ def test_conclusions_follow_draws_and_accepted_probe(tmp_path, capsys, offsets, 
     assert stats["n"] == len(offsets)
     if len(offsets) == 1:
         assert stats["stddev_sample"] is None
+
+
+def test_a_shard_that_never_launched_does_not_stop_the_run_summary():
+    """klt reports it as a null `remote.fleet[]` entry (capacity refusal)."""
+    report = {"status": "error",
+              "environment": {"remote": {"fleet": [{"job_id": "job-a"}, None]}}}
+    assert mpr.run_summary(report)[3] == "jobs `job-a`"

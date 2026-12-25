@@ -118,7 +118,8 @@ def run_summary(report):
     n_req = mc.get("n")
     remote = report.get("environment", {}).get("remote") or {}
     # A sharded batch submit reports one entry per shard under remote.fleet[].
-    fleet = remote.get("fleet") or []
+    # A shard klt never launched (capacity refusal) is a `null` entry.
+    fleet = [e for e in remote.get("fleet") or [] if e]
     jobs = [e.get("job_id") for e in fleet if e.get("job_id")]
     if not jobs and remote.get("job_id"):
         jobs = [remote["job_id"]]
@@ -267,7 +268,7 @@ def main(argv):
         if isinstance(backend, dict):
             backend = backend.get("resolved")
         remote = run_env.get("remote") or {}
-        fleet.extend(remote.get("fleet") or ([remote] if remote else []))
+        fleet.extend(e for e in remote.get("fleet") or ([remote] if remote else []) if e)
         _, requested, completed, _, _ = summaries[key]
         if (backend == "batch" and report.get("status") == "pass" and requested
                 and requested == completed == len(report["corners"])

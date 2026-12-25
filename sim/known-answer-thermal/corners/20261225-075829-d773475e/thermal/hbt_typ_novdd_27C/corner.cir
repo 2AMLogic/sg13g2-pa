@@ -1,0 +1,50 @@
+* klt sim -- generated corner deck, do not edit
+.lib /home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerHBT.lib hbt_typ
+.include /home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/known-answer-thermal/thermal.spice
+.temp 27
+.control
+save all
+op 
+echo klt_expr_begin vt5_n1_1m
+let vt5_n1_1m = v(t_n1_1m)
+print vt5_n1_1m
+echo klt_expr_end
+echo klt_expr_begin vt5_n1_10m
+let vt5_n1_10m = v(t_n1_10m)
+print vt5_n1_10m
+echo klt_expr_end
+echo klt_expr_begin vt5_n4_1m
+let vt5_n4_1m = v(t_n4_1m)
+print vt5_n4_1m
+echo klt_expr_end
+echo klt_expr_begin vt5_n4_10m
+let vt5_n4_10m = v(t_n4_10m)
+print vt5_n4_10m
+echo klt_expr_end
+echo klt_expr_begin ic_bias
+let ic_bias = -i(vc5b)
+print ic_bias
+echo klt_expr_end
+echo klt_expr_begin p_bias
+let p_bias = -(v(c5b)*i(vc5b) + v(b5b)*i(vb5b))
+print p_bias
+echo klt_expr_end
+echo klt_expr_begin vt5_bias
+let vt5_bias = v(t5b)
+print vt5_bias
+echo klt_expr_end
+echo klt_expr_begin rth_meas
+let rth_meas = v(t5b)/(-(v(c5b)*i(vc5b) + v(b5b)*i(vb5b)))
+print rth_meas
+echo klt_expr_end
+echo klt_expr_begin vt4_bias
+let vt4_bias = v(x4t.t)
+print vt4_bias
+echo klt_expr_end
+echo klt_expr_begin vt4_minus_vt5
+let vt4_minus_vt5 = v(x4t.t) - v(t5b)
+print vt4_minus_vt5
+echo klt_expr_end
+quit
+.endc
+.end
