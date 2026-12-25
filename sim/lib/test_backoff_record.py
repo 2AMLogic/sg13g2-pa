@@ -110,8 +110,11 @@ def test_the_published_derived_record_names_its_source_by_hash_and_leaves_it_unc
         assert rung not in md
     for c in cells:
         assert pvt_cells.cell_md(c["cell"]) in md
+    detail = md.split("## Per-cell detail", 1)[1]
     for c in refused:
-        assert "No back-off or harmonic figure" in md.split(pvt_cells.cell_md(c["cell"]), 1)[1][:400]
+        block = detail.split("### " + pvt_cells.cell_md(c["cell"]), 1)[1].split("### ", 1)[0]
+        assert "Reduction refused, as in the source record: `SWEEP_STEP_TOO_COARSE`" in block
+        assert "No back-off or harmonic figure" in block
     table = md.split("## Per-cell figures", 1)[1].split("## Per-cell detail", 1)[0]
     rows = [ln for ln in table.splitlines() if ln.startswith("| `hbt_")]
     assert len(rows) == 27 and all(ln.count("|") == 10 for ln in rows)
