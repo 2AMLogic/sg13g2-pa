@@ -3,7 +3,6 @@
   "description": "Loom-managed workspace with AI development orchestration",
   "private": true,
   "scripts": {
-    "worktree:return": "./.loom/scripts/worktree-return.sh",
     "check:ci": "scripts/check-ci.sh",
     "check:all": "scripts/check-ci.sh",
     "test": "python3 -m pytest -q sim/lib"
