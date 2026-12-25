@@ -1,0 +1,24 @@
+klt: batch job klt-sim-cdabd5923423 submitting to s3://<bucket>/jobs/klt-sim-cdabd5923423
+klt: batch job klt-sim-e3ae6f2abea7 submitting to s3://<bucket>/jobs/klt-sim-e3ae6f2abea7
+klt: batch job klt-sim-e57467d11b56 submitting to s3://<bucket>/jobs/klt-sim-e57467d11b56
+klt: batch job klt-sim-f0c2bb6a6ae9 submitting to s3://<bucket>/jobs/klt-sim-f0c2bb6a6ae9
+klt sim: batch job klt-sim-cdabd5923423: submitted
+klt sim: shards 0/4 launched, 1 launching, 3 pending, 0 collected; launch rate unknown, ETA unknown
+klt sim: batch job klt-sim-e57467d11b56: submitted
+klt sim: batch job klt-sim-f0c2bb6a6ae9: submitted
+klt sim: batch job klt-sim-e3ae6f2abea7: submitted
+klt sim: batch job klt-sim-f0c2bb6a6ae9 launched; re-attach with `klt sim <request> --backend batch --attach klt-sim-f0c2bb6a6ae9`
+klt sim: batch job klt-sim-e3ae6f2abea7 launched; re-attach with `klt sim <request> --backend batch --attach klt-sim-e3ae6f2abea7`
+klt sim: batch job klt-sim-f0c2bb6a6ae9: running
+klt sim: batch job klt-sim-f0c2bb6a6ae9 state=running elapsed=4s
+klt sim: batch job klt-sim-e57467d11b56 launched; re-attach with `klt sim <request> --backend batch --attach klt-sim-e57467d11b56`
+klt sim: batch job klt-sim-e3ae6f2abea7: running
+klt sim: batch job klt-sim-e3ae6f2abea7 state=running elapsed=2s
+klt sim: batch job klt-sim-e57467d11b56: done
+klt sim: batch job klt-sim-f0c2bb6a6ae9: done
+klt sim: shards 3/4 launched, 1 launching, 0 pending, 2 collected; launch rate 3.1/min, ETA 1m
+klt sim: batch job klt-sim-e3ae6f2abea7: done
+klt sim: waiting for capacity: 1 of 4 shards pending, 1 waiting on a launch (last refusal: batch_no_capacity)
+klt sim: shard 3 (klt-sim-cdabd5923423): launch refused [batch_no_capacity] -- capacity wait budget of 600s exhausted; shard left submitted, not launched
+klt sim: shards 3/4 launched, 0 launching, 0 pending, 1 never launched, 3 collected
+klt sim: 1 of 4 batch job(s) were submitted but never launched; rerun with --resume and the same outdir to launch them (shard map: /home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/mc-pilot/corners/20261225-075836-d773475e/mc_op_stat/batch-shards.json)

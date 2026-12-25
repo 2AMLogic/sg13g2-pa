@@ -11,6 +11,14 @@
           {
             "lib": "libs.tech/ngspice/models/cornerHBT.lib",
             "section": "hbt_typ"
+          },
+          {
+            "lib": "libs.tech/ngspice/models/cornerCAP.lib",
+            "section": "cap_typ"
+          },
+          {
+            "lib": "libs.tech/ngspice/models/cornerRES.lib",
+            "section": "res_typ"
           }
         ]
       },
@@ -20,6 +28,14 @@
           {
             "lib": "libs.tech/ngspice/models/cornerHBT.lib",
             "section": "hbt_bcs"
+          },
+          {
+            "lib": "libs.tech/ngspice/models/cornerCAP.lib",
+            "section": "cap_bcs"
+          },
+          {
+            "lib": "libs.tech/ngspice/models/cornerRES.lib",
+            "section": "res_bcs"
           }
         ]
       },
@@ -29,6 +45,14 @@
           {
             "lib": "libs.tech/ngspice/models/cornerHBT.lib",
             "section": "hbt_wcs"
+          },
+          {
+            "lib": "libs.tech/ngspice/models/cornerCAP.lib",
+            "section": "cap_wcs"
+          },
+          {
+            "lib": "libs.tech/ngspice/models/cornerRES.lib",
+            "section": "res_wcs"
           }
         ]
       }
@@ -70,6 +94,11 @@
       "v(in2)",
       "v(out2)",
       "v(s2)"
+    ],
+    "osdi_preload": [
+      {
+        "pdk_relative": "libs.tech/ngspice/osdi/r3_cmc.osdi"
+      }
     ]
   },
   "batch": {

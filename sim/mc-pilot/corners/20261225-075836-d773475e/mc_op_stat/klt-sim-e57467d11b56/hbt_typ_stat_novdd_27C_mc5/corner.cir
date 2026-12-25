@@ -1,0 +1,89 @@
+* klt sim -- generated corner deck, do not edit
+.options seed=68849976
+.param mc_sample_index=5
+.param mc_process_seed=764233487
+.param mc_mismatch_seed=695342939
+.lib /opt/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerHBT.lib hbt_typ_stat
+.lib /opt/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerCAP.lib cap_typ
+.lib /opt/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerRES.lib res_typ
+.include /var/tmp/eda-job-klt-sim-e57467d11b56/inputs/netlist.cir
+.temp 27
+.control
+pre_osdi /opt/pdk/ihp-sg13g2/libs.tech/ngspice/osdi/r3_cmc.osdi
+save all
+op 
+echo klt_expr_begin ic1
+let ic1 = @q.x1.xq1.qnpn13g2[ic]
+print ic1
+echo klt_expr_end
+echo klt_expr_begin ic2
+let ic2 = @q.x1.xq2.qnpn13g2[ic]
+print ic2
+echo klt_expr_end
+echo klt_expr_begin ic3
+let ic3 = @q.x1.xq3.qnpn13g2[ic]
+print ic3
+echo klt_expr_end
+echo klt_expr_begin ic4
+let ic4 = @q.x1.xq4.qnpn13g2[ic]
+print ic4
+echo klt_expr_end
+echo klt_expr_begin ic5
+let ic5 = @q.x1.xq5.qnpn13g2[ic]
+print ic5
+echo klt_expr_end
+echo klt_expr_begin ic6
+let ic6 = @q.x1.xq6.qnpn13g2[ic]
+print ic6
+echo klt_expr_end
+echo klt_expr_begin ic7
+let ic7 = @q.x1.xq7.qnpn13g2[ic]
+print ic7
+echo klt_expr_end
+echo klt_expr_begin ic8
+let ic8 = @q.x1.xq8.qnpn13g2[ic]
+print ic8
+echo klt_expr_end
+echo klt_expr_begin ic9
+let ic9 = @q.x1.xq9.qnpn13g2[ic]
+print ic9
+echo klt_expr_end
+echo klt_expr_begin ic10
+let ic10 = @q.x1.xq10.qnpn13g2[ic]
+print ic10
+echo klt_expr_end
+echo klt_expr_begin ic11
+let ic11 = @q.x1.xq11.qnpn13g2[ic]
+print ic11
+echo klt_expr_end
+echo klt_expr_begin ic12
+let ic12 = @q.x1.xq12.qnpn13g2[ic]
+print ic12
+echo klt_expr_end
+echo klt_expr_begin ic13
+let ic13 = @q.x1.xq13.qnpn13g2[ic]
+print ic13
+echo klt_expr_end
+echo klt_expr_begin ic14
+let ic14 = @q.x1.xq14.qnpn13g2[ic]
+print ic14
+echo klt_expr_end
+echo klt_expr_begin ic_total
+let ic_total = @q.x1.xq1.qnpn13g2[ic] + @q.x1.xq2.qnpn13g2[ic] + @q.x1.xq3.qnpn13g2[ic] + @q.x1.xq4.qnpn13g2[ic] + @q.x1.xq5.qnpn13g2[ic] + @q.x1.xq6.qnpn13g2[ic] + @q.x1.xq7.qnpn13g2[ic] + @q.x1.xq8.qnpn13g2[ic] + @q.x1.xq9.qnpn13g2[ic] + @q.x1.xq10.qnpn13g2[ic] + @q.x1.xq11.qnpn13g2[ic] + @q.x1.xq12.qnpn13g2[ic] + @q.x1.xq13.qnpn13g2[ic] + @q.x1.xq14.qnpn13g2[ic]
+print ic_total
+echo klt_expr_end
+echo klt_expr_begin ic_diff_12
+let ic_diff_12 = ic1 - ic2
+print ic_diff_12
+echo klt_expr_end
+echo klt_expr_begin ic_ref
+let ic_ref = @q.x1.xqref.qnpn13g2[ic]
+print ic_ref
+echo klt_expr_end
+echo klt_expr_begin icc_vcc
+let icc_vcc = i(vcc)
+print icc_vcc
+echo klt_expr_end
+quit
+.endc
+.end

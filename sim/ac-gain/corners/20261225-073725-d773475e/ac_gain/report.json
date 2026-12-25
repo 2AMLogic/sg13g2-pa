@@ -1,0 +1,1615 @@
+{
+  "schema_version": 3,
+  "netlist": {
+    "path": "sim/ac-gain/ac_gain.spice",
+    "scope": "repo"
+  },
+  "status": "error",
+  "corner_count": 27,
+  "passed": 26,
+  "failed": 0,
+  "errored": 1,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {
+      "dc_homotopy_recovery": 8,
+      "singular_matrix": 1,
+      "timestep_too_small": 1,
+      "nonconvergence": 1,
+      "measurement": 1,
+      "analysis_aborted": 1
+    },
+    "by_severity": {
+      "info": 8,
+      "error": 5
+    },
+    "corners_with_diagnostics": 9
+  },
+  "metrics": {
+    "sim__corner__count": 27,
+    "sim__corner__passed_count": 26,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 1,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******",
+      "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "absent"
+    },
+    "models_lib_sha256": null,
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "466eedc6592790b67ad7cb980e03cde5610c2483b555abd781716de509ba04ae",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/ac-gain/ac_gain.spice",
+        "scope": "repo",
+        "sha256": "466eedc6592790b67ad7cb980e03cde5610c2483b555abd781716de509ba04ae"
+      }
+    ],
+    "netlist_identity": "sha256:dfdbc509b3e19751b3f1bf9a410be2d20c79fbbb516f9d7936738eb119b6f0fa",
+    "corner_section_libs": [
+      {
+        "name": "cornerHBT.lib",
+        "path": null,
+        "scope": "external",
+        "sha256": "bae3d705445de8d6b8de4aa798a0e3e5e7cab617d6495d9c56473bc5377de462"
+      },
+      {
+        "name": "cornerCAP.lib",
+        "path": null,
+        "scope": "external",
+        "sha256": "4fc4a0f17ca2aef66ca38c2d2e7cead3307b69508d304ed073129565ec1c3e56"
+      },
+      {
+        "name": "cornerRES.lib",
+        "path": null,
+        "scope": "external",
+        "sha256": "2c18502104146804444a567abfe7d00520752bf75426809f9d79f40198fe9c1e"
+      }
+    ],
+    "osdi_preload_runner_resolved": [
+      {
+        "entry": {
+          "pdk_relative": "libs.tech/ngspice/osdi/r3_cmc.osdi"
+        },
+        "index": 0,
+        "reason": "pdk_relative",
+        "sha256": "4fead17bc2e9cbfe3df6f106e9dbd6f2cdcd48c002af9c56c2ca0b0712fce350"
+      }
+    ],
+    "device_multiplier": {
+      "findings": [],
+      "note": "2 instance(s) pass m=/mult= to a subcircuit whose text is not in the scanned include closure (models supplied outside it): XCblock (cap_cmim), XCin (cap_cmim). Their vendor-mult/m= pair was not cross-checked."
+    },
+    "remote": {
+      "fleet": [
+        {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-b26cf2065c10",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-00fd8df26a4e01ba4",
+          "instance_type": "m6i.4xlarge",
+          "availability_zone": "us-east-1f",
+          "ami_id": "ami-001472b34c8e75632",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "failed",
+          "exit_code": "4",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 16,
+          "client_submitted_at": "2026-12-25T07:37:28.660262Z",
+          "client_launched_at": "2026-12-25T07:42:41.171051Z",
+          "client_status_terminal_at": "2026-12-25T07:43:13.163355Z",
+          "client_collected_at": "2026-12-25T07:43:14.958717Z",
+          "runner_netlist_closure": [
+            {
+              "sha256": "466eedc6592790b67ad7cb980e03cde5610c2483b555abd781716de509ba04ae"
+            }
+          ],
+          "netlist_closure_verified_by": "worker",
+          "runner_klt_version": "0.10.0",
+          "client_klt_version": "0.10.0",
+          "runner_compatibility": "match",
+          "runner_request_features": {
+            "required": [
+              "osdi_pdk_relative",
+              "complex_vectors",
+              "corners.process[].sections[]",
+              "options.osdi_preload"
+            ],
+            "missing": [],
+            "status": "supported"
+          },
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+            },
+            "pdk": {
+              "variant": "ihp-sg13g2",
+              "root": "/opt/pdk",
+              "stamp_scheme": null,
+              "stamp_sha256": null,
+              "stamp_text": null,
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": {
+                "sha256": "8427eaebcedbd3eddcd085dd07494bc86557e73e7e3efb8aac12d1ae02e34708",
+                "version": "0.3.0",
+                "via": null,
+                "synced": null
+              },
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [
+              "pdk stamp unreadable: FileNotFoundError"
+            ],
+            "pdk_stamp_comparison": {
+              "status": "not_comparable",
+              "reason": "worker_stamp_unavailable"
+            },
+            "ngspice_init": {
+              "source": "thread_pin",
+              "lines": [
+                "set num_threads=1"
+              ],
+              "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+            },
+            "threads_per_worker": 1,
+            "engine_build_comparison": {
+              "status": "mismatch",
+              "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "exit_reason": {
+            "exit_code": 4,
+            "report_status": "error",
+            "nothing_checked": false,
+            "nothing_checked_reasons": [],
+            "message": "klt sim exited 4 (errored / not_checked / inconclusive): no measurements declared; nothing was checked; the job state is failed because of this verdict exit code, not a runner crash and not the whole-job ceiling (a ceiling kill reports state timeout, exit 124)",
+            "units": {
+              "total": 9,
+              "by_status": {
+                "pass": 8,
+                "error": 1
+              },
+              "first_not_passed": [
+                {
+                  "corner_id": "hbt_typ/0.880V/125C",
+                  "status": "error",
+                  "code": "singular_matrix",
+                  "message": "Warning: singular matrix:  check nodes q.x1.xq13.qnpn13g2#baseBI and q.x1.xq8.qnpn13g2#emitter"
+                }
+              ]
+            }
+          },
+          "runner_models_lib_sha256": null,
+          "runner_corner_section_libs": [
+            {
+              "name": "cornerHBT.lib",
+              "sha256": "bae3d705445de8d6b8de4aa798a0e3e5e7cab617d6495d9c56473bc5377de462"
+            },
+            {
+              "name": "cornerCAP.lib",
+              "sha256": "4fc4a0f17ca2aef66ca38c2d2e7cead3307b69508d304ed073129565ec1c3e56"
+            },
+            {
+              "name": "cornerRES.lib",
+              "sha256": "2c18502104146804444a567abfe7d00520752bf75426809f9d79f40198fe9c1e"
+            }
+          ],
+          "runner_osdi_preload": [
+            {
+              "name": "r3_cmc.osdi",
+              "sha256": "4fead17bc2e9cbfe3df6f106e9dbd6f2cdcd48c002af9c56c2ca0b0712fce350"
+            }
+          ],
+          "resumed": false,
+          "models_lib_comparison": {
+            "status": "not_comparable",
+            "reason": "no_models_lib"
+          },
+          "corner_section_libs_comparison": {
+            "status": "match"
+          }
+        },
+        {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-fedb5403f347",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-097ced16a34ca1561",
+          "instance_type": "m6i.4xlarge",
+          "availability_zone": "us-east-1b",
+          "ami_id": "ami-001472b34c8e75632",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 31,
+          "client_submitted_at": "2026-12-25T07:37:28.661537Z",
+          "client_launched_at": "2026-12-25T07:43:55.867902Z",
+          "client_status_terminal_at": "2026-12-25T07:44:58.185796Z",
+          "client_collected_at": "2026-12-25T07:44:59.310031Z",
+          "runner_netlist_closure": [
+            {
+              "sha256": "466eedc6592790b67ad7cb980e03cde5610c2483b555abd781716de509ba04ae"
+            }
+          ],
+          "netlist_closure_verified_by": "worker",
+          "runner_klt_version": "0.10.0",
+          "client_klt_version": "0.10.0",
+          "runner_compatibility": "match",
+          "runner_request_features": {
+            "required": [
+              "osdi_pdk_relative",
+              "complex_vectors",
+              "corners.process[].sections[]",
+              "options.osdi_preload"
+            ],
+            "missing": [],
+            "status": "supported"
+          },
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+            },
+            "pdk": {
+              "variant": "ihp-sg13g2",
+              "root": "/opt/pdk",
+              "stamp_scheme": null,
+              "stamp_sha256": null,
+              "stamp_text": null,
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": {
+                "sha256": "8427eaebcedbd3eddcd085dd07494bc86557e73e7e3efb8aac12d1ae02e34708",
+                "version": "0.3.0",
+                "via": null,
+                "synced": null
+              },
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [
+              "pdk stamp unreadable: FileNotFoundError"
+            ],
+            "pdk_stamp_comparison": {
+              "status": "not_comparable",
+              "reason": "worker_stamp_unavailable"
+            },
+            "ngspice_init": {
+              "source": "thread_pin",
+              "lines": [
+                "set num_threads=1"
+              ],
+              "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+            },
+            "threads_per_worker": 1,
+            "engine_build_comparison": {
+              "status": "mismatch",
+              "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": null,
+          "runner_corner_section_libs": [
+            {
+              "name": "cornerHBT.lib",
+              "sha256": "bae3d705445de8d6b8de4aa798a0e3e5e7cab617d6495d9c56473bc5377de462"
+            },
+            {
+              "name": "cornerCAP.lib",
+              "sha256": "4fc4a0f17ca2aef66ca38c2d2e7cead3307b69508d304ed073129565ec1c3e56"
+            },
+            {
+              "name": "cornerRES.lib",
+              "sha256": "2c18502104146804444a567abfe7d00520752bf75426809f9d79f40198fe9c1e"
+            }
+          ],
+          "runner_osdi_preload": [
+            {
+              "name": "r3_cmc.osdi",
+              "sha256": "4fead17bc2e9cbfe3df6f106e9dbd6f2cdcd48c002af9c56c2ca0b0712fce350"
+            }
+          ],
+          "resumed": false,
+          "models_lib_comparison": {
+            "status": "not_comparable",
+            "reason": "no_models_lib"
+          },
+          "corner_section_libs_comparison": {
+            "status": "match"
+          }
+        },
+        {
+          "provider": "aws-batch-fleet",
+          "job_id": "klt-sim-1298c231f740",
+          "image_profile": "sim",
+          "region": "us-east-1",
+          "instance_id": "i-05f17ccb30769f7f6",
+          "instance_type": "m6i.4xlarge",
+          "availability_zone": "us-east-1f",
+          "ami_id": "ami-001472b34c8e75632",
+          "lifecycle": "spot",
+          "spot": true,
+          "state": "done",
+          "exit_code": "0",
+          "concurrency": "1",
+          "physical_cores": "8",
+          "elapsed_seconds": 12,
+          "client_submitted_at": "2026-12-25T07:37:28.662117Z",
+          "client_launched_at": "2026-12-25T07:42:35.484706Z",
+          "client_status_terminal_at": "2026-12-25T07:43:07.684821Z",
+          "client_collected_at": "2026-12-25T07:43:08.666959Z",
+          "runner_netlist_closure": [
+            {
+              "sha256": "466eedc6592790b67ad7cb980e03cde5610c2483b555abd781716de509ba04ae"
+            }
+          ],
+          "netlist_closure_verified_by": "worker",
+          "runner_klt_version": "0.10.0",
+          "client_klt_version": "0.10.0",
+          "runner_compatibility": "match",
+          "runner_request_features": {
+            "required": [
+              "osdi_pdk_relative",
+              "complex_vectors",
+              "corners.process[].sections[]",
+              "options.osdi_preload"
+            ],
+            "missing": [],
+            "status": "supported"
+          },
+          "worker_environment": {
+            "capture": "ok",
+            "simulator": {
+              "requested_binary": "ngspice",
+              "binary_source": "PATH",
+              "selected_path": "/usr/local/bin/ngspice",
+              "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Dec  7 11:16:27 UTC 2026\n******\n",
+              "version_probe": "ok",
+              "binary_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e"
+            },
+            "pdk": {
+              "variant": "ihp-sg13g2",
+              "root": "/opt/pdk",
+              "stamp_scheme": null,
+              "stamp_sha256": null,
+              "stamp_text": null,
+              "models_staged": false,
+              "stamp_scope": "executed",
+              "install": {
+                "sha256": "8427eaebcedbd3eddcd085dd07494bc86557e73e7e3efb8aac12d1ae02e34708",
+                "version": "0.3.0",
+                "via": null,
+                "synced": null
+              },
+              "store_layout": "flat"
+            },
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+            "omp_num_threads": null,
+            "image_manifest": null,
+            "model_inputs": null,
+            "diagnostics": [
+              "pdk stamp unreadable: FileNotFoundError"
+            ],
+            "pdk_stamp_comparison": {
+              "status": "not_comparable",
+              "reason": "worker_stamp_unavailable"
+            },
+            "ngspice_init": {
+              "source": "thread_pin",
+              "lines": [
+                "set num_threads=1"
+              ],
+              "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+            },
+            "threads_per_worker": 1,
+            "engine_build_comparison": {
+              "status": "mismatch",
+              "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+              "digest": "mismatch"
+            }
+          },
+          "runner_model_inputs": null,
+          "runner_models_lib_sha256": null,
+          "runner_corner_section_libs": [
+            {
+              "name": "cornerHBT.lib",
+              "sha256": "bae3d705445de8d6b8de4aa798a0e3e5e7cab617d6495d9c56473bc5377de462"
+            },
+            {
+              "name": "cornerCAP.lib",
+              "sha256": "4fc4a0f17ca2aef66ca38c2d2e7cead3307b69508d304ed073129565ec1c3e56"
+            },
+            {
+              "name": "cornerRES.lib",
+              "sha256": "2c18502104146804444a567abfe7d00520752bf75426809f9d79f40198fe9c1e"
+            }
+          ],
+          "runner_osdi_preload": [
+            {
+              "name": "r3_cmc.osdi",
+              "sha256": "4fead17bc2e9cbfe3df6f106e9dbd6f2cdcd48c002af9c56c2ca0b0712fce350"
+            }
+          ],
+          "resumed": false,
+          "models_lib_comparison": {
+            "status": "not_comparable",
+            "reason": "no_models_lib"
+          },
+          "corner_section_libs_comparison": {
+            "status": "match"
+          }
+        }
+      ],
+      "image_profile": "sim",
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 27,
+        "job_unit_count": 9,
+        "per_unit_timeout_s": 300,
+        "overhead_s": 120.0,
+        "job_bound_s": 2820.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 11,
+        "recommended_hosts": 3,
+        "image_profile": "sim",
+        "split": true,
+        "effective_hosts": 3
+      },
+      "run": {
+        "declared_hosts": 3,
+        "rounds": 1,
+        "observed_rounds": 1,
+        "history_coverage": "from_start",
+        "observed_launched_jobs": 3,
+        "first_launch": "2026-12-25T07:42:35.484706+00:00",
+        "last_terminal": "2026-12-25T07:44:58.185796+00:00",
+        "completed_units": 27,
+        "total_units": 27,
+        "complete": true
+      },
+      "job_ids": [
+        "klt-sim-b26cf2065c10",
+        "klt-sim-fedb5403f347",
+        "klt-sim-1298c231f740"
+      ],
+      "runner_compatibility": "match"
+    },
+    "engine_host": "worker",
+    "client_ngspice_binary": "/home/ubuntu/.local/bin/ngspice",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "env",
+      "requested": "batch"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 27,
+    "measurements_declared": 0,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "corner:[0,\"hbt_typ/0.720V/-40C\"]/waveform_capture",
+      "corner:[1,\"hbt_typ/0.720V/27C\"]/waveform_capture",
+      "corner:[10,\"hbt_bcs/0.720V/27C\"]/waveform_capture",
+      "corner:[11,\"hbt_bcs/0.720V/125C\"]/waveform_capture",
+      "corner:[12,\"hbt_bcs/0.800V/-40C\"]/waveform_capture",
+      "corner:[13,\"hbt_bcs/0.800V/27C\"]/waveform_capture",
+      "corner:[14,\"hbt_bcs/0.800V/125C\"]/waveform_capture",
+      "corner:[15,\"hbt_bcs/0.880V/-40C\"]/waveform_capture",
+      "corner:[16,\"hbt_bcs/0.880V/27C\"]/waveform_capture",
+      "corner:[17,\"hbt_bcs/0.880V/125C\"]/waveform_capture",
+      "corner:[18,\"hbt_wcs/0.720V/-40C\"]/waveform_capture",
+      "corner:[19,\"hbt_wcs/0.720V/27C\"]/waveform_capture",
+      "corner:[2,\"hbt_typ/0.720V/125C\"]/waveform_capture",
+      "corner:[20,\"hbt_wcs/0.720V/125C\"]/waveform_capture",
+      "corner:[21,\"hbt_wcs/0.800V/-40C\"]/waveform_capture",
+      "corner:[22,\"hbt_wcs/0.800V/27C\"]/waveform_capture",
+      "corner:[23,\"hbt_wcs/0.800V/125C\"]/waveform_capture",
+      "corner:[24,\"hbt_wcs/0.880V/-40C\"]/waveform_capture",
+      "corner:[25,\"hbt_wcs/0.880V/27C\"]/waveform_capture",
+      "corner:[26,\"hbt_wcs/0.880V/125C\"]/waveform_capture",
+      "corner:[3,\"hbt_typ/0.800V/-40C\"]/waveform_capture",
+      "corner:[4,\"hbt_typ/0.800V/27C\"]/waveform_capture",
+      "corner:[5,\"hbt_typ/0.800V/125C\"]/waveform_capture",
+      "corner:[6,\"hbt_typ/0.880V/-40C\"]/waveform_capture",
+      "corner:[7,\"hbt_typ/0.880V/27C\"]/waveform_capture",
+      "corner:[9,\"hbt_bcs/0.720V/-40C\"]/waveform_capture"
+    ],
+    "skipped": [
+      {
+        "id": "corner:[8,\"hbt_typ/0.880V/125C\"]",
+        "reason": "no_requested_measurements"
+      }
+    ],
+    "inapplicable": [],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": [],
+    "capture_only": true
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "ihp-sg13g2",
+      "source": "PDK_ROOT environment variable",
+      "version": "fetched:0.3.0",
+      "install": {
+        "sha256": "b3943b5757f106b62bf54d3477f76e4ea6deed9ff3e9772dab598e03b9f4b863",
+        "version": "0.3.0",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T07:18:05Z"
+      },
+      "store_layout": "flat"
+    },
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:466eedc6592790b67ad7cb980e03cde5610c2483b555abd781716de509ba04ae",
+      "role": "netlist"
+    }
+  },
+  "measurements": [],
+  "corners": [
+    {
+      "corner_id": "hbt_typ/0.720V/-40C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.72
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.131,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p720V_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p720V_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p720V_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p720V_n40C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p720V_n40C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_typ/0.720V/27C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.72
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.129,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p720V_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p720V_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p720V_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p720V_27C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p720V_27C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_typ/0.720V/125C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.72
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.121,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p720V_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p720V_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p720V_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p720V_125C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p720V_125C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_typ/0.800V/-40C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.8
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.12,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p800V_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p800V_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p800V_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p800V_n40C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p800V_n40C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_typ/0.800V/27C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.8
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.127,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p800V_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p800V_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p800V_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p800V_27C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p800V_27C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_typ/0.800V/125C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.8
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.12,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p800V_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p800V_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p800V_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p800V_125C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p800V_125C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_typ/0.880V/-40C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.88
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.122,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p880V_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p880V_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p880V_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p880V_n40C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p880V_n40C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_typ/0.880V/27C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.88
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.121,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p880V_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p880V_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p880V_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p880V_27C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p880V_27C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_typ/0.880V/125C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vcc": 0.88
+      },
+      "temperature_c": 125.0,
+      "status": "error",
+      "runtime_s": 6.164,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "singular_matrix",
+          "message": "Warning: singular matrix:  check nodes q.x1.xq13.qnpn13g2#baseBI and q.x1.xq8.qnpn13g2#emitter"
+        },
+        {
+          "severity": "error",
+          "code": "timestep_too_small",
+          "message": "ngspice aborted the transient: timestep too small; no results exist past the abort, so measurements beyond it produce no value (engine log: Error: Transient op failed, timestep too small).",
+          "time_s": null,
+          "timestep_s": null,
+          "node": null
+        },
+        {
+          "severity": "error",
+          "code": "nonconvergence",
+          "message": "Warning: Dynamic gmin stepping failed"
+        },
+        {
+          "severity": "error",
+          "code": "measurement",
+          "message": "[complex_vector_missing] complex vector(s) v(s1), v(in1), v(out1), v(in2), v(out2), v(s2) were not written (no rawfile): check the node names and that the AC analysis completed"
+        },
+        {
+          "severity": "error",
+          "code": "analysis_aborted",
+          "message": "analysis aborted by the engine: ac simulation(s) aborted"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p880V_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p880V_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p880V_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-b26cf2065c10/hbt_typ_0p880V_125C/corner.cir",
+        "complex_vectors": null,
+        "raw_bytes": 723
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 0
+      }
+    },
+    {
+      "corner_id": "hbt_bcs/0.720V/-40C",
+      "process": "hbt_bcs",
+      "supply_v": {
+        "vcc": 0.72
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.175,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p720V_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p720V_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p720V_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p720V_n40C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p720V_n40C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_bcs/0.720V/27C",
+      "process": "hbt_bcs",
+      "supply_v": {
+        "vcc": 0.72
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.176,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p720V_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p720V_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p720V_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p720V_27C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p720V_27C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_bcs/0.720V/125C",
+      "process": "hbt_bcs",
+      "supply_v": {
+        "vcc": 0.72
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.176,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p720V_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p720V_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p720V_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p720V_125C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p720V_125C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_bcs/0.800V/-40C",
+      "process": "hbt_bcs",
+      "supply_v": {
+        "vcc": 0.8
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.175,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p800V_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p800V_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p800V_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p800V_n40C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p800V_n40C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_bcs/0.800V/27C",
+      "process": "hbt_bcs",
+      "supply_v": {
+        "vcc": 0.8
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.169,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p800V_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p800V_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p800V_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p800V_27C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p800V_27C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_bcs/0.800V/125C",
+      "process": "hbt_bcs",
+      "supply_v": {
+        "vcc": 0.8
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.174,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p800V_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p800V_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p800V_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p800V_125C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p800V_125C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_bcs/0.880V/-40C",
+      "process": "hbt_bcs",
+      "supply_v": {
+        "vcc": 0.88
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.17,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p880V_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p880V_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p880V_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p880V_n40C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p880V_n40C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_bcs/0.880V/27C",
+      "process": "hbt_bcs",
+      "supply_v": {
+        "vcc": 0.88
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.18,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p880V_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p880V_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p880V_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p880V_27C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p880V_27C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_bcs/0.880V/125C",
+      "process": "hbt_bcs",
+      "supply_v": {
+        "vcc": 0.88
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.071,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p880V_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p880V_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p880V_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p880V_125C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-fedb5403f347/hbt_bcs_0p880V_125C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_wcs/0.720V/-40C",
+      "process": "hbt_wcs",
+      "supply_v": {
+        "vcc": 0.72
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.168,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p720V_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p720V_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p720V_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p720V_n40C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p720V_n40C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_wcs/0.720V/27C",
+      "process": "hbt_wcs",
+      "supply_v": {
+        "vcc": 0.72
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.17,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p720V_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p720V_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p720V_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p720V_27C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p720V_27C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_wcs/0.720V/125C",
+      "process": "hbt_wcs",
+      "supply_v": {
+        "vcc": 0.72
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.17,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p720V_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p720V_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p720V_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p720V_125C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p720V_125C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_wcs/0.800V/-40C",
+      "process": "hbt_wcs",
+      "supply_v": {
+        "vcc": 0.8
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.168,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p800V_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p800V_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p800V_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p800V_n40C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p800V_n40C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_wcs/0.800V/27C",
+      "process": "hbt_wcs",
+      "supply_v": {
+        "vcc": 0.8
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.167,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p800V_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p800V_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p800V_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p800V_27C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p800V_27C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_wcs/0.800V/125C",
+      "process": "hbt_wcs",
+      "supply_v": {
+        "vcc": 0.8
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.166,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p800V_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p800V_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p800V_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p800V_125C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p800V_125C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_wcs/0.880V/-40C",
+      "process": "hbt_wcs",
+      "supply_v": {
+        "vcc": 0.88
+      },
+      "temperature_c": -40.0,
+      "status": "pass",
+      "runtime_s": 0.168,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p880V_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p880V_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p880V_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p880V_n40C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p880V_n40C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_wcs/0.880V/27C",
+      "process": "hbt_wcs",
+      "supply_v": {
+        "vcc": 0.88
+      },
+      "temperature_c": 27.0,
+      "status": "pass",
+      "runtime_s": 0.166,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p880V_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p880V_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p880V_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p880V_27C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p880V_27C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "corner_id": "hbt_wcs/0.880V/125C",
+      "process": "hbt_wcs",
+      "supply_v": {
+        "vcc": 0.88
+      },
+      "temperature_c": 125.0,
+      "status": "pass",
+      "runtime_s": 0.066,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p880V_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p880V_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p880V_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p880V_125C/corner.cir",
+        "complex_vectors": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/corners/20261225-073725-d773475e/ac_gain/klt-sim-1298c231f740/hbt_wcs_0p880V_125C/complex_vectors.json",
+        "raw_bytes": 3894
+      },
+      "monte_carlo": null,
+      "complex_vectors": {
+        "names": [
+          "v(s1)",
+          "v(in1)",
+          "v(out1)",
+          "v(in2)",
+          "v(out2)",
+          "v(s2)"
+        ],
+        "points": 11
+      }
+    }
+  ]
+}

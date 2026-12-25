@@ -1,0 +1,135 @@
+{
+  "dry_run": true,
+  "status": "valid",
+  "engine": "ngspice",
+  "backend": "batch",
+  "hosts": 3,
+  "netlist": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-gain/ac_gain.spice",
+  "models_lib": null,
+  "unit_count": 27,
+  "units": [
+    {
+      "corner_id": "hbt_typ/0.720V/-40C"
+    },
+    {
+      "corner_id": "hbt_typ/0.720V/27C"
+    },
+    {
+      "corner_id": "hbt_typ/0.720V/125C"
+    },
+    {
+      "corner_id": "hbt_typ/0.800V/-40C"
+    },
+    {
+      "corner_id": "hbt_typ/0.800V/27C"
+    },
+    {
+      "corner_id": "hbt_typ/0.800V/125C"
+    },
+    {
+      "corner_id": "hbt_typ/0.880V/-40C"
+    },
+    {
+      "corner_id": "hbt_typ/0.880V/27C"
+    },
+    {
+      "corner_id": "hbt_typ/0.880V/125C"
+    },
+    {
+      "corner_id": "hbt_bcs/0.720V/-40C"
+    },
+    {
+      "corner_id": "hbt_bcs/0.720V/27C"
+    },
+    {
+      "corner_id": "hbt_bcs/0.720V/125C"
+    },
+    {
+      "corner_id": "hbt_bcs/0.800V/-40C"
+    },
+    {
+      "corner_id": "hbt_bcs/0.800V/27C"
+    },
+    {
+      "corner_id": "hbt_bcs/0.800V/125C"
+    },
+    {
+      "corner_id": "hbt_bcs/0.880V/-40C"
+    },
+    {
+      "corner_id": "hbt_bcs/0.880V/27C"
+    },
+    {
+      "corner_id": "hbt_bcs/0.880V/125C"
+    },
+    {
+      "corner_id": "hbt_wcs/0.720V/-40C"
+    },
+    {
+      "corner_id": "hbt_wcs/0.720V/27C"
+    },
+    {
+      "corner_id": "hbt_wcs/0.720V/125C"
+    },
+    {
+      "corner_id": "hbt_wcs/0.800V/-40C"
+    },
+    {
+      "corner_id": "hbt_wcs/0.800V/27C"
+    },
+    {
+      "corner_id": "hbt_wcs/0.800V/125C"
+    },
+    {
+      "corner_id": "hbt_wcs/0.880V/-40C"
+    },
+    {
+      "corner_id": "hbt_wcs/0.880V/27C"
+    },
+    {
+      "corner_id": "hbt_wcs/0.880V/125C"
+    }
+  ],
+  "monte_carlo": null,
+  "staged_files": [],
+  "warnings": [],
+  "job_ceiling": {
+    "basis": "conservative_serial_bound",
+    "unit_count": 27,
+    "job_unit_count": 9,
+    "per_unit_timeout_s": 300,
+    "overhead_s": 120.0,
+    "job_bound_s": 2820.0,
+    "max_job_seconds": 3600.0,
+    "max_job_seconds_source": "fleet_config",
+    "exceeds_ceiling": false,
+    "check": "warn",
+    "max_units_per_job": 11,
+    "recommended_hosts": 3,
+    "image_profile": "sim",
+    "split": true,
+    "effective_hosts": 3
+  },
+  "published_runner": {
+    "status": "match",
+    "client_klt_version": "0.10.0",
+    "images": [
+      {
+        "pdk": "sg13g2",
+        "region": "us-east-1",
+        "ami_id": "ami-001472b34c8e75632",
+        "klt_version": "0.10.0",
+        "klt_ref": null,
+        "pdk_variants": [
+          "sky130A",
+          "gf180mcuD",
+          "gf180mcuC",
+          "ihp-sg13g2"
+        ],
+        "open_pdks_commit": null,
+        "ngspice_version": "47",
+        "pdk_snapshot": null
+      }
+    ]
+  }
+}

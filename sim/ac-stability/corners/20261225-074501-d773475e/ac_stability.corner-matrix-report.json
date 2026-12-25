@@ -1,0 +1,38 @@
+{
+  "matrix": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/pvt-matrix.json",
+  "mode": "report",
+  "source": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-351/sim/ac-stability/corners/20261225-074501-d773475e/ac_stability.report.json",
+  "complete": false,
+  "coverage_complete": true,
+  "matrix_size": 27,
+  "observed_count": 27,
+  "missing": [],
+  "extra": [],
+  "duplicate": [],
+  "not_simulated": [
+    "hbt_typ/0.880V/125C",
+    "hbt_bcs/0.720V/-40C",
+    "hbt_bcs/0.720V/27C",
+    "hbt_bcs/0.720V/125C",
+    "hbt_bcs/0.800V/-40C",
+    "hbt_bcs/0.800V/27C",
+    "hbt_bcs/0.800V/125C",
+    "hbt_bcs/0.880V/-40C",
+    "hbt_bcs/0.880V/27C",
+    "hbt_bcs/0.880V/125C",
+    "hbt_wcs/0.720V/-40C",
+    "hbt_wcs/0.720V/27C",
+    "hbt_wcs/0.720V/125C",
+    "hbt_wcs/0.800V/-40C",
+    "hbt_wcs/0.800V/27C",
+    "hbt_wcs/0.800V/125C",
+    "hbt_wcs/0.880V/-40C",
+    "hbt_wcs/0.880V/27C",
+    "hbt_wcs/0.880V/125C"
+  ],
+  "errored": [
+    "hbt_typ/0.880V/125C"
+  ],
+  "non_finite": [],
+  "out_of_bounds": []
+}

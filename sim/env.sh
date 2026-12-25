@@ -57,7 +57,7 @@ SIM_SCRIPT_NAME=""         # set by sim_require_pdk; prefixes every message
 SIM_PDK_PROVENANCE_JSON="" # set by sim_require_pdk: verified PDK identity + model hashes
 
 sim_require_pdk() {
-  # sim_require_pdk <script-name> [--osdi]
+  # sim_require_pdk <script-name> [--osdi] [--dut-passives]
   #
   # The PDK/ngspice preflight every runner shares. EVERY failure path prints
   # "<script-name>: <NAMED_ERROR>: <what is missing>" on stderr and exits 3.
@@ -69,12 +69,15 @@ sim_require_pdk() {
   # Sets, in the caller: SIM_SCRIPT_NAME, NGSPICE_VERSION, MODELS_LIB and --
   # with --osdi, for benches that instantiate a MOS/PSP103 device --
   # MOS_LIB (the LV corner library), OSDI_DIR and OSDI_FILES, each checked.
-  local want_osdi=0
+  # --dut-passives adds the DR 0008 capacitor and resistor corner libraries
+  # and the resistor's compiled model to the submitting host's provenance.
+  local want_osdi=0 dut_passives=0
   SIM_SCRIPT_NAME="${1:?sim_require_pdk: <script-name> is required}"
   shift
   while (( $# > 0 )); do
     case "$1" in
       --osdi) want_osdi=1 ;;
+      --dut-passives) dut_passives=1 ;;
       *) echo "sim_require_pdk: unknown option '$1'" >&2; exit 2 ;;
     esac
     shift
@@ -129,6 +132,11 @@ sim_require_pdk() {
   local __srp_extra=()
   if (( want_osdi )); then
     __srp_extra=("${MOS_LIB}" "${OSDI_FILES[@]}")
+  fi
+  if (( dut_passives )); then
+    __srp_extra+=("${SG13G2_NGSPICE_MODELS}/cornerCAP.lib"
+                  "${SG13G2_NGSPICE_MODELS}/cornerRES.lib"
+                  "${OSDI_DIR}/r3_cmc.osdi")
   fi
   local __srp_json
   if ! __srp_json="$(python3 -I "${SIM_DIR}/tools/pdk_identity.py" \
@@ -352,16 +360,16 @@ sim_run_one() {
 sim_dry_run_corner_ids() {
   # sim_dry_run_corner_ids <name>
   #
-  # The pre-submit unit screen for a matrix bench (issue #173): run
-  # `klt sim --dry-run` on <name>.request.json (nothing is simulated or
-  # submitted), then fail unless every expanded unit has a DISTINCT
-  # corner_id. klt names a unit and its artifact directory by that id and
-  # formats supply axis values to three decimals, so two close values
-  # collapse onto one unit (2AMLogic/klayout-tools#5870) -- silently, unless
-  # something counts. This is the authoritative screen (the generator holds a
-  # mirror of the format that fails at generation time); both run before any
-  # fleet submit. Writes ${OUT}/<name>.dry-run.json (committed evidence of
-  # the check).
+  # The pre-submit dry run of a matrix bench (issue #173): `klt sim
+  # --dry-run` on <name>.request.json expands the corner grid (nothing is
+  # simulated or submitted) and exits non-zero on a request klt refuses --
+  # among others two declared points that resolve to one corner_id, which
+  # the pinned client (0.10.0) refuses itself during the expansion, since
+  # they would share one artifact directory. Nothing counts the ids a second
+  # time here: a non-zero exit stops the runner before any fleet submit.
+  # Writes ${OUT}/<name>.dry-run.json, the expanded unit list and shard
+  # count (committed evidence of the check; sim/lib/batch_provenance.py
+  # reads its `hosts`).
   #
   # Needs, from the caller: SCRIPT_DIR, OUT, KLT_CMD (sim_resolve_klt), SIM_SCRIPT_NAME.
   local name="$1" rc=0
@@ -371,22 +379,7 @@ sim_dry_run_corner_ids() {
     echo "${SIM_SCRIPT_NAME}: ${name}: klt sim --dry-run exited ${rc} (see ${OUT}/${name}.dry-run.stderr)" >&2
     return 1
   fi
-  python3 -I - "${OUT}/${name}.dry-run.json" "${SIM_SCRIPT_NAME}: ${name}" <<'PY' || return 1
-import collections
-import json
-import sys
-
-doc = json.load(open(sys.argv[1]))
-ids = [u.get("corner_id") for u in (doc.get("units") or [])]
-dups = sorted(i for i, n in collections.Counter(ids).items() if n > 1 or i is None)
-if not ids or dups:
-    print(f"{sys.argv[2]}: DRY_RUN_CORNER_ID_COLLISION: {dups[:5]}"
-          f" ({len(dups)} bad of {len(ids)} units) -- klt collapses close supply"
-          " axis values onto one corner id (klayout-tools#5870); not submitting.",
-          file=sys.stderr)
-    sys.exit(1)
-print(f"{sys.argv[2]}: dry run: {len(ids)} units, corner ids distinct")
-PY
+  echo "${SIM_SCRIPT_NAME}: ${name}: klt sim --dry-run: unit manifest ${OUT}/${name}.dry-run.json"
 }
 
 sim_corner_matrix_check() {
@@ -402,16 +395,15 @@ sim_corner_matrix_check() {
   # What fails the bench is INCOMPLETE COVERAGE, not a failing corner: a
   # characterization sweep that records a failing or errored corner is the
   # run's honest output (the spec forbids narrowing the box to make cells
-  # pass). klt's own `complete` cannot say that: its `not_simulated` list
-  # conflates a tuple that never ran with a tuple whose corner ran and errored,
-  # so a matrix whose cells legitimately fail to converge can never check
-  # clean (2AMLogic/klayout-tools#7008). The gate therefore reads the verdict's
-  # tuple sets itself and accepts exactly the errored-cells case: missing /
-  # extra / duplicate all empty (a non-empty one is the tool finding the
-  # bench's own missing/duplicated-cell failure -- still a hard fail) AND
-  # every not_simulated tuple a corner the REPORT itself grades non-pass
-  # (cross-checked against the report, so a tuple that never ran still fails).
-  # Outcome quality is the record's job either way.
+  # pass). The gate decides on klt's `coverage_complete` alone (no missing,
+  # extra or duplicated tuple); a verdict without it fails. klt's `complete`
+  # is not consulted: it is false whenever a corner errored. Outcome quality
+  # is the record's job.
+  #
+  # A unit the fleet never ran (a capacity refusal, a lost shard) is not an
+  # errored cell: klt lists it in the report with status `error`, so the tuple
+  # sets look complete and klt itself can say `coverage_complete: true`. In
+  # report mode such a report fails before the verdict is read.
   #
   # Needs, from the caller: OUT, KLT_CMD (sim_resolve_klt), SIM_SCRIPT_NAME.
   local matrix="$1" mode="$2" src="$3" dest="$4" rc=0
@@ -421,49 +413,40 @@ sim_corner_matrix_check() {
     echo "${SIM_SCRIPT_NAME}: corner-matrix ${mode} check exited ${rc} (see ${OUT}/${dest}.corner-matrix-${mode}.stderr)" >&2
     return 1
   fi
-  python3 -I - "${OUT}/${dest}.corner-matrix-${mode}.json" "${SIM_SCRIPT_NAME}" "${src}" <<'PY' || return 1
+  python3 -I - "${OUT}/${dest}.corner-matrix-${mode}.json" "${SIM_SCRIPT_NAME}" "${src}" "${mode}" <<'PY' || return 1
 import json
 import sys
 
 doc = json.load(open(sys.argv[1]))
-ok = doc.get("coverage_complete")
-if ok is None:
-    ok = doc.get("complete")
-if ok is True:
+
+
+def unrun_units(path):
+    """How many units of the report the fleet never ran to a result.
+
+    Not `unlaunched_shards`: that counts over the whole shard map and a
+    completed resume can still carry it."""
+    try:
+        rep = json.load(open(path))
+        lost = sum(
+            any(d.get("code") == "lost_shard" for d in c.get("diagnostics") or [])
+            for c in rep.get("corners") or [])
+        remote = (rep.get("environment") or {}).get("remote") or {}
+        return max(lost, remote.get("unrun_units") or 0)
+    except Exception:
+        return 0
+
+
+unrun = unrun_units(sys.argv[3]) if sys.argv[4] == "report" else 0
+if unrun:
+    print(f"{sys.argv[2]}: CORNER_MATRIX_INCOMPLETE: {unrun} unit(s) never ran "
+          "on the fleet (lost or unlaunched shards); they are not errored cells.",
+          file=sys.stderr)
+    sys.exit(1)
+
+if doc.get("coverage_complete") is True:
     print(f"{sys.argv[2]}: corner-matrix {doc.get('mode')} check: covers all "
           f"{doc.get('matrix_size')} declared tuples")
     sys.exit(0)
-
-def report_corner_states(path):
-    try:
-        rep = json.load(open(path))
-    except Exception:
-        return None
-    corners = rep.get("corners")
-    if not isinstance(corners, list):
-        return None
-    return {c.get("corner_id"): c.get("status") for c in corners}
-
-not_simulated = doc.get("not_simulated") or []
-clean_sets = not doc.get("missing") and not doc.get("extra") and not doc.get("duplicate")
-if clean_sets and not_simulated and sys.argv[3]:
-    # The errored-cells case (2AMLogic/klayout-tools#7008): every
-    # not_simulated entry is a matrix tuple, and klt matches report corners to
-    # tuples by corner_id string -- so each one must be a corner the REPORT
-    # itself grades non-pass. An entry with no matching non-pass corner (a
-    # tuple that never ran, or a verdict shape this cross-check cannot
-    # confirm) still fails below.
-    states = report_corner_states(sys.argv[3])
-    if states is not None:
-        observed_non_pass = {cid for cid, st in states.items() if st != "pass"}
-        if set(not_simulated) and set(not_simulated) <= observed_non_pass:
-            print(f"{sys.argv[2]}: corner-matrix {doc.get('mode')} check: all "
-                  f"{doc.get('matrix_size')} declared tuples observed once; "
-                  f"{len(not_simulated)} errored (recorded as cells that did "
-                  "not simulate; klt cannot check this clean, "
-                  "2AMLogic/klayout-tools#7008): "
-                  + ", ".join(sorted(not_simulated)))
-            sys.exit(0)
 print(f"{sys.argv[2]}: CORNER_MATRIX_INCOMPLETE: "
       + json.dumps({k: doc.get(k) for k in ("missing", "extra", "duplicate",
                                             "not_simulated")})
@@ -473,23 +456,72 @@ sys.exit(1)
 PY
 }
 
+sim_run_matrix_bench() {
+  # sim_run_matrix_bench <bench> <matrix.json>
+  #
+  # The gate sequence a declared-matrix bench (issue #173) runs around its one
+  # `klt sim` submit, written once for every such bench: sim_run_ac_bench
+  # (ac_gain, ac_stability on sim/pvt-matrix.json) and
+  # sim/psat-sweep/run_psat_sweep.sh --match (psat_sweep_match on its
+  # drive-crossed matrix). The runners differ only in those two arguments; a
+  # gate applied to one and missed on the other would record one bench's
+  # append-only evidence through a weaker gate, so the gates live here. What
+  # stays with each runner is everything outside the sequence: its deck check,
+  # its record renderer and, for the Psat runner, its inputs/ snapshot, its
+  # waveform cleanup and the bare variant's strict path.
+  #
+  # BEFORE the submit -- a failure exits 1 here, so the backend never sees a
+  # rejected request: dry-run the request (klt expands the grid and refuses a
+  # duplicated corner id itself at the pinned 0.10.0) and check the request
+  # against the declared matrix (`klt corner-matrix` conformance).
+  #
+  # The backend is the host's (KLT_SIM_BACKEND=batch on the dispatch worker:
+  # a 27-cell grid is fleet work); sim_run_one submits once -- the capacity
+  # wait is the request's batch.capacity_wait_s -- and never reruns locally.
+  #
+  # A characterization matrix RECORDS corners that errored (a cell that did
+  # not simulate is a finding, not a reason to narrow the box): klt exit 4 is
+  # waived and exactly the report's errored-corner logs skip the log gate, so
+  # the record carries them as "did not simulate" rows.
+  #
+  # AFTER the run: check the finished report against the matrix
+  # (completeness). sim_run_one and sim_gate_logs set `failed=1` here rather
+  # than exiting, and the report check joins them, so the final gate is what
+  # stops the record.
+  #
+  # Returns 1 if the submit, the log gate or the report check failed; exits 1
+  # if a pre-submit screen failed.
+  #
+  # Needs, from the caller: SCRIPT_DIR (the bench directory), OUT
+  # (sim_begin_record), KLT_CMD (sim_resolve_klt), SIM_SCRIPT_NAME.
+  local bench="$1" matrix="$2" failed=0
+  sim_dry_run_corner_ids "${bench}" || exit 1
+  sim_corner_matrix_check "${matrix}" request "${SCRIPT_DIR}/${bench}.request.json" "${bench}" || exit 1
+  sim_run_one "${bench}" --allow-errored-corners
+  # shellcheck disable=SC2119  # no --tolerate-recovered-gmin: a corner that
+  # needed gmin stepping is not evidence a matrix bench records.
+  sim_gate_logs --skip-errored-from "${OUT}/${bench}.report.json"
+  sim_corner_matrix_check "${matrix}" report "${OUT}/${bench}.report.json" "${bench}" || failed=1
+  (( failed == 0 )) || return 1
+}
+
 sim_run_ac_bench() {
   # sim_run_ac_bench <kind>
   #
   # The whole body of the two AC bench runners, which differ only in the bench
   # name: <kind> is `gain` or `stability`, the klt request is
   # ac_<kind>.request.json and the bench directory is sim/ac-<kind>/. Holds the
-  # deck-staleness gate, the record prelude, the pre-submit matrix screens
-  # (corner-id distinctness, `klt corner-matrix` conformance), the single
-  # `klt sim` submit (fleet work on the dispatch worker), both run gates, the
-  # post-run matrix completeness check and the ac_record.py render, so a
-  # change to any of them reaches both benches at once -- a gate applied to
-  # one runner and missed on the other would record one bench's append-only
-  # evidence through a weaker gate.
+  # deck-staleness gate, the record prelude, the matrix gate sequence
+  # (sim_run_matrix_bench, on sim/pvt-matrix.json) and the ac_record.py
+  # render, so a change to any of them reaches both benches at once -- a gate
+  # applied to one runner and missed on the other would record one bench's
+  # append-only evidence through a weaker gate.
   #
-  # sim/psat-sweep/run_psat_sweep.sh is deliberately NOT a caller: it submits to
-  # the batch backend, renders through its own psat_record.py with a JSON
-  # side-output, and deletes its waveforms afterwards.
+  # sim/psat-sweep/run_psat_sweep.sh --match runs the same matrix gate
+  # sequence through sim_run_matrix_bench, and keeps its own body for
+  # everything around it: its inputs/ snapshot, its psat_record.py render with
+  # a JSON side-output, the bare variant's strict path and its waveform
+  # cleanup.
   #
   # Exits 1 if the run, either gate or the record render failed; 2 on a bad
   # <kind>; 4 on a record-id collision (sim_begin_record).
@@ -513,28 +545,7 @@ sim_run_ac_bench() {
   # Earlier records/corners of this bench are evidence, not inputs: ignore them.
   sim_begin_record --pathspec sim --pathspec design \
     --pathspec ":!sim/${dir}/records" --pathspec ":!sim/${dir}/corners"
-  local failed=0
-  # A matrix bench (27 cells): screen the per-unit corner ids and check the
-  # request against the declared matrix BEFORE the submit, and the finished
-  # report against it after. sim_run_* set failed=1 rather than exiting, so
-  # the gates below are what stop the record.
-  sim_dry_run_corner_ids "${bench}" || failed=1
-  sim_corner_matrix_check "${SIM_DIR}/pvt-matrix.json" request \
-      "${SCRIPT_DIR}/${bench}.request.json" "${bench}" || failed=1
-  # The backend is the host's (KLT_SIM_BACKEND=batch on the dispatch worker:
-  # a 27-cell grid is fleet work); sim_run_one submits once -- the capacity
-  # wait is the request's batch.capacity_wait_s -- and never reruns locally.
-  # A characterization matrix (issue #173) RECORDS corners that errored (a
-  # cell that did not simulate is a finding, not a reason to narrow the box):
-  # exit 4 is waived and exactly the report's errored-corner logs skip the log
-  # gate, so the record carries them as "did not simulate" rows.
-  sim_run_one "${bench}" --allow-errored-corners
-  # shellcheck disable=SC2119  # no --tolerate-recovered-gmin: an AC corner that
-  # needed gmin stepping is not evidence these benches record.
-  sim_gate_logs --skip-errored-from "${OUT}/${bench}.report.json"
-  sim_corner_matrix_check "${SIM_DIR}/pvt-matrix.json" report \
-      "${OUT}/${bench}.report.json" "${bench}" || failed=1
-  (( failed == 0 )) || exit 1
+  sim_run_matrix_bench "${bench}" "${SIM_DIR}/pvt-matrix.json" || exit 1
   local rec="${RECORDS_DIR}/${RECORD_ID}.md"
   python3 -I "${SIM_DIR}/lib/ac_record.py" "${kind}" "${RECORD_ID}" "${REPO_GIT_SHA}" "${DIRTY}" \
     "${KLT_VERSION}" "${NGSPICE_VERSION}" "${OUT}/${bench}.report.json" > "${rec}" || exit 1

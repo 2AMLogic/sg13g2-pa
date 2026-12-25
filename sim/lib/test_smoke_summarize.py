@@ -18,7 +18,6 @@ side of the klt 0.7.0 -> 0.9.0 change in how OSDI objects reach the simulator, s
 the assertions are against real reports, not a hand-written shape.
 """
 import contextlib
-import importlib.util
 import io
 import json
 import os
@@ -29,18 +28,11 @@ import pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 SUMMARIZE_PY = os.path.join(REPO, "sim", "smoke", "summarize.py")
+sys.path.insert(0, HERE)
+from script_loader import load_script  # noqa: E402
 
 
-def _load(name, path):
-    """Import a summarizer by path (they are scripts, not packages)."""
-    spec = importlib.util.spec_from_file_location(name, path)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-SUMMARIZE = _load("_smoke_summarize_record", SUMMARIZE_PY)
+SUMMARIZE = load_script("_smoke_summarize_record", SUMMARIZE_PY)
 
 # The two committed runs. STAGED_RUN shipped its OSDI objects with the request
 # (klt 0.7.0); RUNNER_RUN's batch worker loaded its own (klt 0.9.0).
@@ -202,3 +194,90 @@ def test_report_without_any_model_input_field_renders(tmp_path):
     assert rc == 0
     assert "- model inputs: this bench's report lists none." in result_blocks(
         buf.getvalue())["solo"]
+
+
+# --- runner vs. submitting client (issue #351) ------------------------------
+# A fleet runner refuses a client of another `klt` version before any
+# simulation, so the two versions and the runner's verdict on them are the
+# provenance a smoke record has to carry. They come from `environment.remote`.
+
+COMPAT_KEYS = ("runner_klt_version", "client_klt_version", "runner_compatibility")
+COMPAT_PREFIX = "- `klt` runner vs. submitting client, from this report's `environment.remote`: "
+
+
+def report_remote(rid, bench):
+    path = os.path.join(REPO, "sim", "smoke", "corners", rid, f"{bench}.report.json")
+    return json.load(open(path))["environment"]["remote"]
+
+
+def compat_line(block):
+    lines = [ln for ln in block.splitlines() if ln.startswith(COMPAT_PREFIX)]
+    assert len(lines) == 1, f"expected one runner-vs-client line, got {len(lines)}"
+    return lines[0]
+
+
+def expected_compat_line(rem):
+    def one(k):
+        return f"`{k}` `{rem[k]}`" if rem.get(k) is not None else f"`{k}` unreported"
+    return COMPAT_PREFIX + ", ".join(one(k) for k in COMPAT_KEYS)
+
+
+def render_batch_bench(tmp_path, remote):
+    """Render one synthetic batch bench whose report carries `remote`; its block."""
+    out_dir = tmp_path / "corners"
+    out_dir.mkdir()
+    (out_dir / "grid.report.json").write_text(json.dumps({
+        "status": "pass", "passed": 1, "failed": 0, "errored": 0, "corner_count": 1,
+        "environment": {"engine_version": "47", "remote": remote},
+        "corners": [{"corner_id": "tt", "status": "pass",
+                     "measurements": [{"name": "v", "value": 1.0}]}],
+    }))
+    prov = tmp_path / "prov.json"
+    prov.write_text(json.dumps({
+        "pinned_release_tag": "v0.3.0", "installed_release_raw": "0.3.0",
+        "identity_route": "tarball-marker", "model_inputs": [],
+    }))
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = SUMMARIZE.main([SUMMARIZE_PY, "rid", "abc1234", "0", "klt 9.9.9",
+                             "ngspice-47", str(prov), str(out_dir), "grid"])
+    assert rc == 0
+    return result_blocks(buf.getvalue())["grid"]
+
+
+def test_runner_and_client_versions_are_the_report_s_not_the_launcher_s(rendered):
+    """Both committed runs render with `klt 0.9.0` on the command line; the
+    bullet prints what each report recorded, so the 0.7.0 run says 0.7.0."""
+    for rid in (STAGED_RUN, RUNNER_RUN):
+        for bench in ("inverter_dc", "inverter_tran"):
+            block = result_blocks(rendered[rid][1])[bench]
+            assert compat_line(block) == expected_compat_line(report_remote(rid, bench))
+    line = compat_line(result_blocks(rendered[STAGED_RUN][1])["inverter_dc"])
+    assert "`runner_klt_version` `0.7.0`" in line
+    assert "`client_klt_version` `0.7.0`" in line
+    assert "`runner_compatibility` `match`" in line
+
+
+def test_local_bench_states_no_runner_or_client_version(rendered):
+    """npn_op runs on the local host: there is no runner to compare against."""
+    for rid, (_, text) in rendered.items():
+        assert COMPAT_PREFIX not in result_blocks(text)["npn_op"], rid
+
+
+def test_unreported_version_is_stated_not_filled_from_the_launcher(tmp_path):
+    """A field the report lacks is unreported; the launcher's own version is
+    never copied in, being the very thing the runner compares."""
+    block = render_batch_bench(tmp_path, {
+        "job_id": "klt-sim-0", "state": "done",
+        "runner_klt_version": "0.10.0", "runner_compatibility": "mismatch",
+    })
+    assert compat_line(block) == (COMPAT_PREFIX + "`runner_klt_version` `0.10.0`, "
+                                  "`client_klt_version` unreported, "
+                                  "`runner_compatibility` `mismatch`")
+    assert "9.9.9" not in block
+
+
+def test_remote_block_without_any_version_field_prints_no_compat_line(tmp_path):
+    block = render_batch_bench(tmp_path, {"job_id": "klt-sim-0", "state": "done"})
+    assert COMPAT_PREFIX not in block
+    assert "- batch job id: `klt-sim-0`" in block

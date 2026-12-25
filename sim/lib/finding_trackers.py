@@ -20,18 +20,8 @@ stale number is caught here in review, not by a network call at render time.
 STABILITY_AND_MATCH = 172
 
 # The large-signal power rows -- output P1dB, Psat, peak PAE -- below their
-# rungs: #192.
-POWER_ROWS = 192
-
-
-def ac_error_tracker(corner):
-    """#188 tracks singular-matrix errors for three AC cells at 125 C."""
-    process_vcc = (corner.get("process"), (corner.get("supply_v") or {}).get("vcc"))
-    if (corner.get("status") == "error" and corner.get("temperature_c") == 125
-            and process_vcc in {("hbt_bcs", 0.80), ("hbt_wcs", 0.72), ("hbt_wcs", 0.88)}
-            and any(d.get("code") == "singular_matrix" for d in corner.get("diagnostics") or [])):
-        return 188
-    return None
+# rungs: #251.
+POWER_ROWS = 251
 
 
 def plural(n, word):

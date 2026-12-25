@@ -4,23 +4,27 @@
   "evidence": {
     "1": {
       "file": "evidence/item1.json",
-      "content_hash": "sha256:acbcd09c20624fbe129e724385163066747cd5180fa72eb6aad01ae11ee24299"
+      "content_hash": "sha256:9c60c9954af2da7030b79f1d5ae3d665874f0f8a3815978b902d9a5eaa21c00f"
     },
     "2": {
       "file": "evidence/item2.json",
-      "content_hash": "sha256:630bfca67b12d51f1d422ecf3221252f480e128e33a39c825e9201c4408135ee"
+      "content_hash": "sha256:69cc51cc116ce8d88b7bf3c4d25ebde25e7aeb4dcd3c9a7224c2cf66749b43f8"
     },
     "3": {
-      "file": "layout/reports/drc-klt-0.9.1.json",
-      "content_hash": "sha256:630bfca67b12d51f1d422ecf3221252f480e128e33a39c825e9201c4408135ee"
+      "file": "layout/reports/drc-klt-0.10.9.json",
+      "content_hash": "sha256:69cc51cc116ce8d88b7bf3c4d25ebde25e7aeb4dcd3c9a7224c2cf66749b43f8"
+    },
+    "4": {
+      "file": "layout/reports/lvs-runset-klt-0.10.9.json",
+      "content_hash": "sha256:69cc51cc116ce8d88b7bf3c4d25ebde25e7aeb4dcd3c9a7224c2cf66749b43f8"
     },
     "9": {
       "file": "evidence/item9.json",
-      "content_hash": "sha256:c5ee0ffb9a575add61f4b0ca92ffb574b01ae2e485395944c488cef253bff920"
+      "content_hash": "sha256:250d0859e7b1cb403cfd362f645f279b8be634df181123564dd32c8e25597813"
     },
     "10": {
       "file": "evidence/item10.json",
-      "content_hash": "sha256:062ac88f56b2034ae828ad28ae7e423f97402a6de5da1d8bb76dc1d2ba72cfcc"
+      "content_hash": "sha256:2e22edbe48e98a44909fcd9d8c7e55bd7c321940be98d9c5b95f2667cc2c6661"
     }
   }
 }

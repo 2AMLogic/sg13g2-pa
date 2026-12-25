@@ -19,11 +19,13 @@ waveform deliberately gives every candidate trace a DIFFERENT amplitude, so a re
 reduced through the wrong node produces a different number rather than the same one.
 No simulator or PDK is needed.
 """
-import importlib.util
+import contextlib
+import io
 import json
 import math
 import os
 from pathlib import Path
+import re
 import sys
 
 import numpy as np
@@ -34,19 +36,12 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import gen_dut_benches as gdb  # noqa: E402
 from provenance import sha  # noqa: E402
+from script_loader import load_script  # noqa: E402
 
 MATCH_DECK_HASH = "sha256:" + sha(os.path.join(REPO, "sim/psat-sweep/psat_sweep_match.spice"))
 
 
-def _load(name, relpath):
-    spec = importlib.util.spec_from_file_location(name, os.path.join(REPO, relpath))
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-PSAT = _load("_psat_record_e2e", "sim/psat-sweep/psat_record.py")
+PSAT = load_script("_psat_record_e2e", "sim/psat-sweep/psat_record.py")
 
 # A steady sinusoid, long enough and fine enough for rf_extract (>= 100 periods,
 # step <= T/200). Amplitudes are deliberately all different -- see the module docstring.
@@ -62,15 +57,21 @@ VCC = gdb.VCC_NOM_V
 I_VCC = -0.210         # ngspice sign: delivered = -i(vcc)
 
 
-def _waveform(path):
-    """A settled steady-state trace carrying every node both variants may ask for."""
+def _waveform(path, *, v_out=V_OUT_A, v_outl=V_OUTL_A, v_in=0.1,
+              tj_key="v(xdut.xq1.t)", tj_rise=0.6):
+    """A settled steady-state trace carrying every node both variants may ask for.
+
+    ``tj_key``/``tj_rise`` put the representative device's temperature rise on
+    whatever trace the bench declares (issue #305); the default is the committed
+    DUT's, the first array device's self-heating node.
+    """
     n = N_PER * PER_STEP + 1
     t = np.arange(n) / (F0 * PER_STEP)
     s = np.sin(2 * math.pi * F0 * t)
     traces = {
-        "v(out)": V_OUT_A * s,
-        "v(outl)": V_OUTL_A * s,
-        "v(in)": 0.1 * s,
+        "v(out)": v_out * s,
+        "v(outl)": v_outl * s,
+        "v(in)": v_in * s,
         "v(vcc)": np.full(n, VCC),
         "v(amp)": np.full(n, 1.0),
         "i(vbsense)": I_BOUND_A * s,
@@ -80,7 +81,7 @@ def _waveform(path):
         "i(l.xdut.lchoke)": np.full(n, I_CHOKE),
         "v(xdut.coll)": VCC + 0.5 * s,
         "v(xdut.vb)": np.full(n, 0.85),
-        "v(xdut.xq1.t)": np.full(n, 0.6),
+        tj_key: np.full(n, tj_rise),
     }
     names = ["time"] + list(traces)
     cols = [t] + list(traces.values())
@@ -91,12 +92,25 @@ def _waveform(path):
     return traces
 
 
-def _render(tmp_path, variant, remote="n/a"):
-    """Run psat_record.main for one variant; returns (markdown, json)."""
+def _run_psat(report, rep_path, out_json, variant="match", rid="rid"):
+    """Write ``report`` to ``rep_path`` and run psat_record.main; returns (rc, stdout)."""
+    with open(rep_path, "w") as fh:
+        json.dump(report, fh)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = PSAT.main(["psat_record.py", variant, rid, "deadbee", "0",
+                        "klt 0.9.1", "ngspice-47", rep_path, out_json])
+    return rc, buf.getvalue()
+
+
+def _render(tmp_path, variant, remote="n/a", model_env=None, **wave):
+    """Run psat_record.main for one variant; returns (markdown, json).
+
+    ``**wave`` is forwarded to `_waveform`, so a test can move a trace."""
     wav = os.path.join(tmp_path, "waveform.raw.json")
-    _waveform(wav)
+    _waveform(wav, **wave)
     report = {
-        "environment": {"backend": "test", "remote": remote},
+        "environment": {"backend": "test", "remote": remote, **(model_env or {})},
         "corners": [{
             "corner_id": "hbt_typ/vamp=1.000_vcc=0.800V/27C", "status": "pass",
             "supply_v": {"vamp": 1.0, "vcc": VCC}, "temperature_c": 27,
@@ -105,20 +119,12 @@ def _render(tmp_path, variant, remote="n/a"):
     }
     rep_path = os.path.join(tmp_path, "report.json")
     out_json = os.path.join(tmp_path, f"rec-{variant}.json")
-    with open(rep_path, "w") as fh:
-        json.dump(report, fh)
-
-    import contextlib
-    import io
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        rc = PSAT.main(["psat_record.py", variant, f"id-{variant}", "deadbee", "0",
-                        "klt 0.9.1", "ngspice-47", rep_path, out_json])
+    rc, md = _run_psat(report, rep_path, out_json, variant, f"id-{variant}")
     # One point only, so reduce_sweep cannot find a linear region; the record still
     # renders (with `Reduction refused`) and the per-point and stress tables are what
     # these tests read.
     assert rc == 0
-    return buf.getvalue(), json.load(open(out_json))
+    return md, json.load(open(out_json))
 
 
 # --- the node that carries per-device I_C (AC 10) --------------------------
@@ -201,19 +207,44 @@ def test_the_matched_record_states_the_terminations_and_refuses_the_comparison(t
     assert "different benches, not two measurements of one quantity" in md
 
 
+def test_the_matched_record_names_the_nominal_cell_from_the_bench(tmp_path, monkeypatch):
+    monkeypatch.setattr(gdb, "PROCESS_NOM", "hbt_wcs")
+    monkeypatch.setattr(gdb, "TEMP_NOM_C", -40)
+    monkeypatch.setattr(gdb, "VCC_NOM_V", 0.7)
+    md, _doc = _render(tmp_path, "match")
+    assert "it is one cell (`hbt_wcs`, -40 C, Vcc 0.7 V)" in md
+
+
 def test_the_matched_record_states_the_chip_boundary_and_the_ideality(tmp_path):
     """AC 3 and AC 11."""
-    md, _doc = _render(str(tmp_path), "match")
+    models = {"netlist_sha256": MATCH_DECK_HASH.removeprefix("sha256:"), "corner_section_libs": [
+        {"name": name} for name in ("cornerHBT.lib", "cornerCAP.lib", "cornerRES.lib")]}
+    md, _doc = _render(str(tmp_path), "match", model_env=models)
     assert "chip boundary is `RFOUT`" in md
-    # which elements are on which side
-    assert "`Lchoke`, `Cblock`, `Cin`" in md
+    # which elements are on which side: the choke ideal, the capacitors PDK devices (DR 0008)
+    assert "`Lchoke` (ideal), `Cblock` and `Cin`" in md
+    assert "`cornerCAP.lib`" in md and "`cornerRES.lib`" in md
     assert "`Vbsense`, `Lmatch`" in md
+    assert "decision record 0008" in md and "`cap_cmim`, `rppd`" in md
+    assert "through **ideal passives" not in md
     assert "ideal and lossless" in md.lower()
     assert "no inductor model is used" in md.lower()
     assert "DR 0001 D-1" in md
     assert "Fallback" in md and "unevidenced" in md
     assert "not counted as the chip's" in md
     assert "not a pass/fail claim" in md.lower()
+
+
+@pytest.mark.parametrize("variant,run", [
+    ("bare", "20261124-113714-1e34f506"), ("match", "20261114-034225-54cb27b-match")])
+def test_nominal_psat_replay_describes_the_recorded_ideal_passives(tmp_path, variant, run):
+    report = Path(REPO) / "sim/psat-sweep/corners" / run / (gdb.psat_bench_name(variant) + ".report.json")
+    md, record = _render(tmp_path, variant, model_env=json.loads(report.read_text())["environment"])
+    if variant == "match":
+        assert record["output_network"]["cblock_f"] == pytest.approx(100e-12, abs=1e-18)
+    assert "ideal capacitor and resistor cards" in md
+    assert "`cornerHBT.lib`" in md and "cornerCAP.lib" not in md
+    assert "PDK devices" not in md
 
 
 def test_the_matched_record_derives_ropt_and_cites_the_load_line_row(tmp_path):
@@ -236,51 +267,137 @@ def test_the_matched_record_derives_ropt_and_cites_the_load_line_row(tmp_path):
     assert "+j1534" not in md and "0.12 %" not in md
 
 
+# --- every `Tj max C` column carries DR 0004's label, from one source (issue #237) --
+#
+# `stress()` takes Tj as the max of `ambient + v(x<inst>.t)` over the extraction
+# window on both nominal variants exactly as in the matrix, so all three record
+# paths carry the same scope statement and `_tj_scope_md` is its only source.
+
+TJ_LABEL = "**self-heating unverified (transient peak and settling)**"
+DR_0004 = "spec/decision-records/0004-discharge-q4-thermal-node-check.md"
+NOMINAL_TJ_WHAT = "The `Tj max C` column below"
+MATRIX_TJ_WHAT = ("The `Tj max C` column above and each cell's \"Worst stress\" "
+                  "bullet under Per-cell detail")
+
+
+def _assert_tj_scope(md, what):
+    """The record carries DR 0004's statement once, as `_tj_scope_md` renders it."""
+    assert md.count(TJ_LABEL) == 1
+    assert DR_0004 in md
+    assert "\n".join(PSAT._tj_scope_md(what)) in md
+
+
+def test_the_tj_scope_statement_has_one_source():
+    """The statement is written once, in `_tj_scope_md`; no record path keeps an
+    inline copy that could drift from it (issue #237)."""
+    src = Path(PSAT.__file__).read_text(encoding="utf-8")
+    assert src.count("def _tj_scope_md(") == 1
+    assert src.count("What is **not** checked") == 1
+
+
 def test_the_matched_record_states_the_tj_check_and_its_scope(tmp_path):
-    """AC: the self-heating node is known-answer checked (issue #115), scope stated."""
+    """AC (#115, DR 0004): the node is checked at DC; the transient `Tj` peak is not.
+
+    `Tj max C` is the maximum of a transient waveform, which the known-answer check's
+    `op` analysis cannot cover, so the record must carry DR 0004's successor label for
+    it and must not tell the reader to read the column as checked."""
     md, _doc = _render(str(tmp_path), "match")
+    _assert_tj_scope(md, NOMINAL_TJ_WHAT)
+    stress_block = md.split("## Device stress", 1)[1].split("| Pavail dBm | Vce", 1)[0]
+    assert "\n".join(PSAT._tj_scope_md(NOMINAL_TJ_WHAT)) in stress_block
     assert "#115" in md
     assert "known-answer checked" in md
     assert "`sim/known-answer-thermal/`" in md
     assert "20261114-205927-00b692a" in md   # the record that licensed the wording
     assert "v(x<inst>.t)" in md              # the node this record actually reads
     assert "Tj max C" in md                  # the column it qualifies is still there
-    assert "**not** `cth`" in md             # the verdict's scope
-    assert "as checked within that scope" in md
+    assert "known-answer checked at DC" in md
+    assert "DC `rth` network" in md
+    assert "device-to-node power path" in md
+    assert "is the node the check drove" in md
+    assert "**thermal-node verified (DC)**" in md
+    assert "`cth`" in md
+    assert "peak of a transient" in md
+    assert "settling" in md
+    assert "as checked within that scope" not in md
+    assert "Read the `Tj` column as checked" not in md
+
+
+def test_the_bare_record_carries_the_tj_scope_statement_too(tmp_path):
+    """Issue #237: `stress()` takes Tj the same way on the bare deck, and that deck's
+    thermal node is the same `v(xdut.xq1.t)` the DC check covers (both decks inline
+    one DUT and save that one probe), so its `Tj max C` column carries DR 0004's
+    label. What stays match-only is the `I_C` chip-boundary paragraph, which names
+    a node the bare deck does not have."""
+    md, _doc = _render(str(tmp_path), "bare")
+    _assert_tj_scope(md, NOMINAL_TJ_WHAT)
+    stress_block = md.split("## Device stress", 1)[1].split("| Pavail dBm | Vce", 1)[0]
+    assert "\n".join(PSAT._tj_scope_md(NOMINAL_TJ_WHAT)) in stress_block
+    assert "chip boundary" not in md
+    assert "Vbsense" not in md
+
+
+# --- the thermal trace is the bench's, not a retyped instance name (issue #305) --
+#
+# `stress()` used to look `v(xdut.xq1.t)` up literally -- a third copy of the
+# instance name the two decks spell out in their `.save` lines. The bench now
+# derives that vector from the first name `output_array_devices()` returns, the
+# decks save it, and `stress()` reads the same key. Below, the DUT's first array
+# device is renamed and the waveform carries ONLY the new thermal key: a reducer
+# still on the literal finds no such trace (KeyError) and cannot produce a Tj.
+
+RENAMED_TJ_KEY = "v(xdut.xqouta.t)"
+RENAMED_TJ_RISE = 41.5     # C over ambient -- deliberately not the fixture's 0.6
+
+
+def _renamed_dut(tmp_path):
+    """The committed DUT with ONLY its first array device renamed (issue #305's repro)."""
+    text = gdb.netlist_text().replace("XQ1 COLL VB", "XQoutA COLL VB", 1)
+    alt = tmp_path / "dut-renamed.spice"
+    alt.write_text(text)
+    return alt
+
+
+@pytest.mark.parametrize("variant", ["bare", "match"])
+def test_tj_peak_on_the_committed_dut_is_unchanged(tmp_path, variant):
+    """The committed DUT's derived vector is the probe the fixture has always
+    carried, so the reduced `Tj max C` is the same `ambient + 0.6` it was before
+    issue #305: the decks did not move a byte, and neither does the reading."""
+    _md, doc = _render(tmp_path, variant)
+    assert doc["points"][0]["stress"]["tj_max_c"] == pytest.approx(27 + 0.6)
+
+
+@pytest.mark.parametrize("variant", ["bare", "match"])
+def test_tj_peak_is_read_from_the_benchs_thermal_trace_after_a_rename(tmp_path, monkeypatch,
+                                                                      variant):
+    """Issue #305: `Tj max C` = ambient + the peak of the trace the BENCH names.
+
+    The waveform carries `v(xdut.xqouta.t)` and no `v(xdut.xq1.t)` at all, so the
+    figure can only have come from the renamed device's trace. This is the test
+    that fails while `stress()` keeps a literal instance name of its own."""
+    monkeypatch.setattr(gdb, "NETLIST", _renamed_dut(tmp_path))
+    assert gdb.psat_bench(variant)["tj_rise_v"] == RENAMED_TJ_KEY
+    _md, doc = _render(tmp_path, variant, tj_key=RENAMED_TJ_KEY, tj_rise=RENAMED_TJ_RISE)
+    # The waveform really has only the new thermal key, not both.
+    wav = json.load(open(os.path.join(str(tmp_path), "waveform.raw.json")))
+    names = [v["name"] for v in wav["variables"]]
+    assert RENAMED_TJ_KEY in names and "v(xdut.xq1.t)" not in names
+    st = doc["points"][0]["stress"]
+    assert st["tj_max_c"] == pytest.approx(27 + RENAMED_TJ_RISE)
+    assert st["tj_max_c"] != pytest.approx(27 + 0.6)      # not the committed probe's value
+    assert st["frac_tj_outside"] == 0.0                   # 68.5 C is inside the (M) window
+
+
+@pytest.mark.parametrize("module", [gdb, PSAT], ids=["gen_dut_benches", "psat_record"])
+def test_neither_role_spells_out_the_device_instance_name(module):
+    """The three literals are gone: neither file names a concrete `xdut.<inst>.t`.
+    The generator builds the key from `output_array_devices()` and the reducer
+    reads it off the bench -- the only way the two stay on one device."""
+    src = Path(module.__file__).read_text(encoding="utf-8")
+    assert not re.search(r"xdut\.\w+\.t", src), module.__name__
 
 
 # --- the Conditions bullet must stay readable when the run is sharded ---------
-
-
-def test_a_single_job_remote_block_is_printed_unchanged():
-    """The bare bench does not shard, and its record's wording must not move."""
-    one = {"provider": "aws-batch-fleet", "job_id": "klt-sim-abc", "region": "us-east-1"}
-    assert PSAT._remote_md(one) is one
-    assert PSAT._remote_md("n/a") == "n/a"
-    assert PSAT._remote_md({"fleet": []}) == {"fleet": []}
-
-
-def test_a_sharded_remote_block_is_summarized_not_dumped():
-    """`remote.hosts: 10` returns ten full worker captures -- ~15 kB in one bullet."""
-    shard = {
-        "provider": "aws-batch-fleet", "region": "us-east-1",
-        "instance_type": "m7i.4xlarge", "lifecycle": "spot",
-        "runner_klt_version": "0.9.0", "elapsed_seconds": 34,
-        "worker_environment": {"simulator": {"version_banner": "x" * 2000}},
-    }
-    fleet = [dict(shard, job_id=f"klt-sim-{k:04x}", elapsed_seconds=30 + k)
-             for k in range(10)]
-    out = PSAT._remote_md({"fleet": fleet})
-    assert isinstance(out, str)
-    assert "10 fleet shards" in out
-    assert "elapsed 30-39 s" in out
-    assert "klt-sim-0000" in out and "klt-sim-0009" in out   # every job id is named
-    assert "m7i.4xlarge" in out and "us-east-1" in out
-    # the point: the worker capture is NOT inlined
-    assert "version_banner" not in out and "x" * 100 not in out
-    assert len(out) < 800
-    # and it says where the full capture lives
-    assert "report.json" in out
 
 
 def test_the_matched_record_summarizes_its_sharded_backend(tmp_path):
@@ -312,32 +429,8 @@ def _sweep_waveform(path, pin_w, pout_w):
     Amplitudes come from the powers, so a cell's rungs are set by the spec's
     own arithmetic on numbers the test chooses, not by retyped voltages.
     """
-    n = N_PER * PER_STEP + 1
-    t = np.arange(n) / (F0 * PER_STEP)
-    s = np.sin(2 * math.pi * F0 * t)
-    vin = 2 * pin_w / 0.002          # vin * 0.002 / 2 = pin_w
-    voutl = 2 * pout_w / 0.030       # voutl * 0.030 / 2 = pout_w
-    traces = {
-        "v(out)": 0.5 * s,
-        "v(outl)": voutl * s,
-        "v(in)": vin * s,
-        "v(vcc)": np.full(n, VCC),
-        "v(amp)": np.full(n, 1.0),
-        "i(vbsense)": 0.080 * s,
-        "i(vlsense)": 0.030 * s,
-        "i(vcc)": np.full(n, I_VCC),
-        "i(bs)": -0.002 * s,
-        "i(l.xdut.lchoke)": np.full(n, I_CHOKE),
-        "v(xdut.coll)": VCC + 0.5 * s,
-        "v(xdut.vb)": np.full(n, 0.85),
-        "v(xdut.xq1.t)": np.full(n, 0.6),
-    }
-    names = ["time"] + list(traces)
-    cols = [t] + list(traces.values())
-    doc = {"variables": [{"name": nm} for nm in names],
-           "points": np.column_stack(cols).tolist()}
-    with open(path, "w") as fh:
-        json.dump(doc, fh)
+    _waveform(path, v_out=0.5, v_outl=2 * pout_w / 0.030,   # voutl * 0.030 / 2 = pout_w
+              v_in=2 * pin_w / 0.002)                         # vin * 0.002 / 2 = pin_w
 
 
 def _findings_render(tmp_path, specs, remote="n/a", report_dir=None):
@@ -375,16 +468,9 @@ def _findings_render(tmp_path, specs, remote="n/a", report_dir=None):
     rep_dir = report_dir or str(tmp_path)
     rep_path = os.path.join(rep_dir, "psat_sweep_match.report.json")
     out_json = os.path.join(str(tmp_path), "rec-matrix.json")
-    with open(rep_path, "w") as fh:
-        json.dump(report, fh)
-    import contextlib
-    import io
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        rc = PSAT.main(["psat_record.py", "match", "rid-matrix", "deadbee", "0",
-                        "klt 0.9.1", "ngspice-47", rep_path, out_json])
+    rc, md = _run_psat(report, rep_path, out_json, "match", "rid-matrix")
     assert rc == 0
-    return buf.getvalue(), json.load(open(out_json))
+    return md, json.load(open(out_json))
 
 
 ALL_MET = {"proc": "hbt_typ", "temp": 27.0, "vcc": 0.8,
@@ -417,7 +503,7 @@ def test_the_matrix_record_links_each_finding_to_its_tracker(tmp_path):
             "rung (`missed`) -- design iteration #172." in sec)
     for row in ("Psat", "Output P1dB", "Peak PAE"):
         assert (f"{row}: 1 cell below the Fallback rung (`missed`) "
-                "-- design iteration #192." in sec)
+                "-- design iteration #251." in sec)
     assert ("2 sweep units excluded by klt status (`KLT_STATUS_error`) "
             "-- no design-iteration tracker." in sec)
     assert "#188" not in sec
@@ -436,92 +522,68 @@ def test_an_all_met_matrix_record_links_nothing(tmp_path):
                                          dict(ALL_MET, proc="hbt_wcs", vcc=0.88)])
     sec = md.split("## Findings and their trackers", 1)[1].split("## Per-cell detail", 1)[0]
     assert "No verdict falls below its rung" in sec
-    assert "#172" not in sec and "#188" not in sec and "#192" not in sec
+    assert ("#172" not in sec and "#188" not in sec and "#192" not in sec
+            and "#251" not in sec)
+
+
+# --- the matrix summary names the worst cell in each row's own direction (issue #256)
+#
+# The spec binds the worst cell as each row's figure, and "worst" is not one
+# direction: the `>` rows (Psat, output P1dB, peak PAE) are worst at the
+# minimum, the `<` row (S11) at the maximum. `row_summary` reduced every row
+# with `min`, so it reported the matrix's BEST input match as its worst. The
+# cells below put the worse match on the lower-power cell, so the S11 maximum
+# and the Psat minimum are the same cell: a summary taken in one direction for
+# every row, either direction, names the other cell's figure.
+
+
+def test_the_matrix_summary_takes_the_maximum_s11_and_the_minimum_psat(tmp_path):
+    worse_match = dict(ALL_MET, gains_db=[30] * 4, s11_ratio=0.5)   # S11 -3.01 dB
+    better_match = dict(ALL_MET, proc="hbt_wcs", s11_ratio=0.9)     # S11 -10.00 dB
+    md, doc = _findings_render(tmp_path, [worse_match, better_match])
+    (s11_a, psat_a, pae_a), (s11_b, psat_b, pae_b) = [
+        (c["s11_large_worst_db"], c["reduction"]["psat_dbm"], c["reduction"]["peak_pae"])
+        for c in doc["cells"]]
+    assert s11_a != s11_b and psat_a != psat_b and pae_a != pae_b
+    assert (s11_a > s11_b) == (psat_a < psat_b)      # one cell is worst on both rows
+    summary = doc["row_summary"]
+    assert summary["s11_large_worst_db"] == max(s11_a, s11_b)
+    assert summary["psat_worst_dbm"] == min(psat_a, psat_b)
+    assert summary["pae_worst"] == min(pae_a, pae_b)
+    assert summary["p1db_worst_dbm"] is None         # not reached in either cell
+    # The Markdown's summary line renders those same figures, and not the
+    # better match's S11.
+    line = next(ln for ln in md.splitlines() if "Worst cell over the matrix" in ln)
+    assert f"S11 large {max(s11_a, s11_b):.2f} dB" in line
+    assert f"S11 large {min(s11_a, s11_b):.2f} dB" not in line
+    assert f"Psat {min(psat_a, psat_b):.2f} dBm" in line
+    assert f"peak PAE {100 * min(pae_a, pae_b):.1f} %" in line
+    assert "output P1dB" not in line                 # a null row prints nothing
+
+
+def test_the_matrix_summary_stays_null_when_no_cell_has_a_figure(tmp_path):
+    """Every unit withheld by klt status: no cell has any figure, so every row's
+    worst cell stays null -- never a fabricated figure -- and the Markdown
+    prints no "Worst cell" line. A matrix no cell of which produced a point is
+    the one report that still renders but exits 1, so it cannot go through
+    `_findings_render` (which asserts rc 0)."""
+    corners = [{"corner_id": f"{proc}/pt0", "process": proc, "temperature_c": 27.0,
+                "supply_v": {"vamp": 1.0, "vcc": 0.8}, "status": "error"}
+               for proc in ("hbt_typ", "hbt_wcs")]
+    report = {"provenance": {"input": {"content_hash": MATCH_DECK_HASH}},
+              "environment": {"backend": "test", "remote": "n/a"}, "corners": corners}
+    out_json = os.path.join(str(tmp_path), "rec.json")
+    rc, md = _run_psat(report, os.path.join(str(tmp_path), "report.json"),
+                       out_json, "match", "rid-matrix")
+    assert rc == 1
+    doc = json.load(open(out_json))
+    assert [c["points"] for c in doc["cells"]] == [[], []]
+    assert doc["row_summary"] == {"psat_worst_dbm": None, "p1db_worst_dbm": None,
+                                  "pae_worst": None, "s11_large_worst_db": None}
+    assert "Worst cell over the matrix" not in md
 
 
 # --- a resumed sharded run describes the whole run, not the last round ------
-
-
-def _write_round_stderr(path, submitted, launched=(), resumed=(), mentions=()):
-    """A round's submit stderr: `submitting` lines name what the round sent;
-    bare status mentions name nothing (a mention is not a launch)."""
-    lines = [f"klt: batch job {j} submitting to s3://<bucket>/jobs/{j}" for j in submitted]
-    lines += [f"klt: batch job {j} launched; re-attach with klt" for j in launched]
-    lines += [f"klt: batch job {j} had been submitted but never launched; launched it" for j in resumed]
-    lines += [f"klt: batch job {j} status RUNNING (attempt 2)" for j in mentions]
-    with open(path, "w") as fh:
-        fh.write("\n".join(lines) + "\n")
-
-
-def _write_receipt(run_dir, bench, job, launched, completed=None):
-    """The launch evidence for one shard: a batch receipt."""
-    d = os.path.join(run_dir, bench, job)
-    os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, f"batch-receipt-{job}.json"), "w") as fh:
-        json.dump({"job_id": job, "launched_at": launched, "completed_at": completed,
-                   "state": "done" if completed else None}, fh)
-
-
-def _run_dir(tmp_path, declared=None):
-    run = tmp_path / "corners" / "rid"
-    run.mkdir(parents=True)
-    if declared is not None:
-        (run / "psat_sweep_match.request.json").write_text(json.dumps({"remote": {"hosts": declared}}))
-    return run
-
-
-def test_a_resumed_sharded_run_reports_whole_run_provenance(tmp_path):
-    """One job from the initial submission first launches on resume. A status
-    mention, duplicate launch message and submission without launch add no jobs."""
-    run = _run_dir(tmp_path, declared=10)
-    first = [f"klt-sim-{k:04x}" for k in range(5)]
-    second = [f"klt-sim-{k:04x}" for k in range(5, 10)]
-    _write_round_stderr(run / "psat_sweep_match.stderr", first,
-                        launched=[first[0], first[0]], mentions=[first[1]])
-    _write_round_stderr(run / "psat_sweep_match.resume1.stderr", second,
-                        launched=second[:3], resumed=[first[1]], mentions=[second[4]])
-    _write_receipt(run, "psat_sweep_match", first[0],
-                   "2026-11-21T10:00:00Z", "2026-11-21T10:05:00Z")
-    _write_receipt(run, "psat_sweep_match", first[1],
-                   "2026-11-21T12:00:00Z", "2026-11-21T12:05:00Z")
-    _write_receipt(run, "psat_sweep_match", second[0],
-                   "2026-11-21T12:00:00Z", "2026-11-21T12:05:00Z")
-    _write_receipt(run, "psat_sweep_match", second[1],
-                   "2026-11-21T12:00:05Z", "2026-11-21T12:05:05Z")
-    _write_receipt(run, "psat_sweep_match", second[2],
-                   "2026-11-21T12:00:10Z", None)                  # never completed
-    out = PSAT._sharded_run_md("rid", run, "psat_sweep_match", None,
-                               {"fleet": [{"job_id": second[0]}],
-                                "unlaunched_shards": 65, "resumable": True})
-    assert "declares 10 shards per attempt" in out
-    assert "initial: 5 submitted, 1 launch logged" in out
-    assert "resume1: 5 submitted, 4 launches logged" in out
-    assert "5 distinct launched job IDs" in out
-    assert "first evidenced launch 2026-11-21T10:00:00Z" in out
-    assert "last evidenced completion 2026-11-21T12:05:05Z" in out
-    assert "7505 s" in out                      # 10:00:00 -> 12:05:05, gap included
-    assert "launch-to-completion" in out        # not submit-to-terminal
-    assert "no completion timestamp for 1 receipt-backed job" in out
-    assert "round-local" in out and "`unlaunched_shards`" in out and "`resumable`" in out
-
-
-def test_missing_provenance_evidence_is_named_not_papered_over(tmp_path):
-    run = _run_dir(tmp_path)
-    out = PSAT._sharded_run_md("rid", run, "psat_sweep_match", None,
-                               {"fleet": [{"job_id": "klt-sim-0000"}]})
-    assert "declared shards per attempt unknown" in out
-    assert "no submit stderr found" in out
-    assert "no timestamped launch or completion receipts" in out
-
-
-def test_a_sharded_run_without_resumes_says_so(tmp_path):
-    run = _run_dir(tmp_path, declared=3)
-    _write_round_stderr(run / "psat_sweep_match.stderr", ["klt-sim-0000", "klt-sim-0001"],
-                        launched=["klt-sim-0000"])
-    out = PSAT._sharded_run_md("rid", run, "psat_sweep_match", None, {"fleet": []})
-    assert "only the initial submit log is available" in out
-    assert "initial: 2 submitted, 1 launch logged" in out
-    assert "1 distinct launched job ID" in out
 
 
 @pytest.mark.parametrize(("log", "saved", "dry_run", "expected_hosts", "expected_rounds"), [
@@ -531,18 +593,26 @@ def test_a_sharded_run_without_resumes_says_so(tmp_path):
 ])
 def test_partial_run_evidence_preserves_cell_verdicts(
         tmp_path, log, saved, dry_run, expected_hosts, expected_rounds):
-    run = _run_dir(tmp_path, declared=saved)
+    run = tmp_path / "corners" / "rid"
+    run.mkdir(parents=True)
+    if saved is not None:
+        (run / "psat_sweep_match.request.json").write_text(json.dumps({"remote": {"hosts": saved}}))
     if dry_run is not None:
         (run / "psat_sweep_match.dry-run.json").write_text(json.dumps({"hosts": dry_run}))
     suffix = "" if log == "initial" else f".{log}"
-    _write_round_stderr(run / f"psat_sweep_match{suffix}.stderr", ["klt-sim-0001"])
+    (run / f"psat_sweep_match{suffix}.stderr").write_text("klt: batch job klt-sim-0001 submitting\n")
     # A submit and a receipt exist, but there is no message dating this launch to a round.
-    _write_receipt(run, "psat_sweep_match", "klt-sim-0001",
-                   "2026-11-21T10:00:00Z", "2026-11-21T10:01:00Z")
+    job = run / "psat_sweep_match" / "klt-sim-0001"
+    job.mkdir(parents=True)
+    (job / "batch-receipt-klt-sim-0001.json").write_text(json.dumps({
+        "job_id": job.name, "launched_at": "2026-11-21T10:00:00Z", "completed_at": "2026-11-21T10:01:00Z",
+    }))
     one_point = dict(ALL_MET, pins_dbm=[-17], gains_db=[36])
     cells = [one_point, dict(one_point, proc="hbt_wcs", s11_ratio=0.5)]
-    md, _doc = _findings_render(tmp_path, cells, remote={"fleet": [{"job_id": "klt-sim-0002"}]},
-                                report_dir=run)
+    remote = {"fleet": [{"job_id": "klt-sim-0002"}]}
+    md, _doc = _findings_render(tmp_path, cells, remote=remote, report_dir=run)
+    conditions = md.split("## Conditions\n", 1)[1].split("\n## ", 1)[0]
+    assert f"remote: `{PSAT.remote_md(remote)}`.\n- Sharded run provenance (whole run): " in conditions
     assert expected_hosts in md and "declares 261" not in md
     assert expected_rounds in md and "elapsed n/a" in md
     assert "1 submitted, 0 launches logged" in md
@@ -552,59 +622,44 @@ def test_partial_run_evidence_preserves_cell_verdicts(
     assert "| -- | -- | -- | met |" in md and "| -- | -- | -- | missed |" in md
 
 
-def test_the_round_local_wall_clock_uses_launch_stamps_when_submit_stamps_are_absent():
-    """A fleet block with no `client_submitted_at` still gets a span -- from its
-    launch stamp, labelled as such, never silently narrower (issue #194)."""
-    fleet = [{"provider": "aws-batch-fleet", "job_id": "klt-sim-0000",
-              "client_submitted_at": None,
-              "client_launched_at": "2026-11-21T15:54:31Z",
-              "client_status_terminal_at": "2026-11-21T16:00:31Z",
-              "elapsed_seconds": 30}]
-    out = PSAT._remote_md({"fleet": fleet})
-    assert "360 s" in out
-    assert "first evidenced submit or launch" in out
-    assert "round-local" in out
-
-
-# The #193 run's own committed evidence, re-derived (issue #194 test plan):
-# the dry-run manifest, eight stderr logs, 747 receipts and the final report
-# are all in-tree, so the provenance statements below are checkable forever.
-COMMITTED_MATCH_RUN = os.path.join(
-    REPO, "sim/psat-sweep/corners/20261121-003533-b2746d0-match")
+def test_a_round_that_lost_shards_to_a_capacity_refusal_still_renders(tmp_path):
+    """klt pads a shard with no fleet block in `remote.fleet` with null. A
+    shared-fleet `batch_no_capacity` refusal produces exactly that report (a
+    matched run on the DR 0008 DUT, 2026-12-23, lost 257 of 261 shards), and the
+    record must still be written -- it is the evidence a resume continues from."""
+    run = tmp_path / "corners" / "rid"
+    run.mkdir(parents=True)
+    (run / "psat_sweep_match.stderr").write_text(
+        "klt: batch job klt-sim-0001 submitting\n")
+    remote = {"fleet": [None, {"job_id": "klt-sim-0001",
+                               "client_submitted_at": "2026-12-23T22:11:38Z"},
+                        None, None],
+              "unlaunched_shards": 3, "resumable": True}
+    cells = [dict(ALL_MET), dict(ALL_MET, proc="hbt_wcs")]   # two cells: the matrix path
+    md, _doc = _findings_render(tmp_path, cells, remote=remote, report_dir=run)
+    conditions = md.split("## Conditions\n", 1)[1].split("\n## ", 1)[0]
+    assert "1 of 4 fleet shards in this report's final round (round-local)" in conditions
+    assert "klt's shard map counts 3 shards submitted but never launched" in conditions
+    assert ("1 of 4 final-fleet entries carry `client_submitted_at`, "
+            "3 of them null (no fleet block)") in conditions
+    assert "`resumable`" in conditions           # the round-local caveat still reads
 
 
 def test_the_committed_matched_run_separates_fallback_from_missed():
-    record = Path(COMMITTED_MATCH_RUN).name
-    sidecar = Path(REPO, "sim/psat-sweep/records", f"{record}.json")
+    sidecar = Path(REPO, "sim/psat-sweep/records/20261121-003533-b2746d0-match.json")
     findings = PSAT._findings_md(json.loads(sidecar.read_text())["cells"])
     assert ("- Psat: 4 cells below the Fallback rung (`missed`), "
-            "15 cells at the Fallback rung (`fallback`) -- design iteration #192." in findings)
+            "15 cells at the Fallback rung (`fallback`) -- design iteration #251." in findings)
+    assert ("- Output P1dB: 25 cells below the Fallback rung (`missed`) "
+            "-- design iteration #251." in findings)
     assert ("- Peak PAE: 1 cell below the Fallback rung (`missed`), "
-            "13 cells at the Fallback rung (`fallback`) -- design iteration #192." in findings)
-
-
-def test_the_committed_matched_run_provenance_matches_its_artifacts():
-    rep = json.load(open(os.path.join(COMMITTED_MATCH_RUN, "psat_sweep_match.report.json")))
-    remote = rep["environment"]["remote"]
-    out = PSAT._sharded_run_md("20261121-003533-b2746d0-match", COMMITTED_MATCH_RUN,
-                               "psat_sweep_match",
-                               Path(REPO, "sim/psat-sweep/psat_sweep_match.request.json"), remote)
-    assert "dry-run manifest (`hosts`) declares 261 shards per attempt" in out
-    assert "8 identified attempts" in out
-    counts = [(293, 91), (261, 99), (261, 83), (261, 64), (261, 102), (261, 165),
-              (174, 135), (38, 39)]
-    for i, (submitted, launched) in enumerate(counts):
-        label = f"resume{i}" if i else "initial"
-        assert f"{label}: {submitted} submitted, {launched} launches logged" in out
-    assert "778 distinct launched job IDs" in out
-    assert "778 in launch messages, 747 with timed receipts, 39 in final fleet" in out
-    assert "2026-11-21T00:37:50Z" in out and "2026-11-21T16:02:07Z" in out
-    assert "55457 s" in out and "no completion timestamp for 34 receipt-backed jobs" in out
-    assert "38 of 39 final-fleet entries carry `client_submitted_at`" in out
-    assert "launch-to-completion" in out
-    loc = PSAT._remote_md(remote)
-    assert "39 fleet shards in this report's final round (round-local)" in loc
-    assert "478 s" in loc
+            "13 cells at the Fallback rung (`fallback`) -- design iteration #251." in findings)
+    assert ("- Input match (large-signal S11, worst drive): 27 cells below the Fallback "
+            "rung (`missed`) -- design iteration #172." in findings)
+    assert ("- 2 cells refused a reduction (`SWEEP_STEP_TOO_COARSE`) "
+            "-- no design-iteration tracker." in findings)
+    assert ("- 10 sweep units could not be extracted (`UNSETTLED`); excluded from "
+            "their cells' reductions -- no design-iteration tracker." in findings)
 
 
 # --- the two facts this record used to retype (issue #119) -----------------
@@ -638,6 +693,29 @@ def test_the_record_shares_the_watts_to_dbm_conversion_with_the_reducer(tmp_path
     assert f"| {rx.dbm(p_in_w):.2f} |" in md
 
 
+# --- the cell label and the rung are the shared ones (issue #221) ------------
+
+
+def test_the_cell_helpers_are_the_shared_ones():
+    """Not a private copy: the same three function objects every record uses."""
+    import pvt_cells
+    assert PSAT.cell_of is pvt_cells.cell_of
+    assert PSAT.cell_md is pvt_cells.cell_md
+    assert PSAT.rung is pvt_cells.rung
+
+
+def test_an_errored_corner_with_a_null_supply_carries_its_cell():
+    """The null-tolerant extraction the shared helper keeps (issue #221): a
+    corner whose `supply_v` is an explicit null is still named, at the nominal."""
+    rep = {"corners": [{"corner_id": "c0", "status": "error", "process": "hbt_wcs",
+                        "temperature_c": 125, "supply_v": None}]}
+    points, failures = PSAT.extract_corners(rep, gdb.psat_bench("match"))
+    assert points == []
+    assert failures == [{"corner_id": "c0", "code": "KLT_STATUS_error",
+                         "cell": {"process": "hbt_wcs", "temperature_c": 125.0,
+                                  "vcc": gdb.VCC_NOM_V}}]
+
+
 # --- the PVT matrix record (issue #173) ------------------------------------
 #
 # A multi-cell report renders per cell: one reduction per cell (never one over
@@ -648,7 +726,7 @@ def test_the_record_shares_the_watts_to_dbm_conversion_with_the_reducer(tmp_path
 # enough to exercise the grouping and the grading.
 
 
-def _matrix_render(tmp_path):
+def _matrix_render(tmp_path, model_report=None):
     tmp = str(tmp_path)
     wav = os.path.join(tmp, "waveform.raw.json")
     _waveform(wav)
@@ -664,17 +742,13 @@ def _matrix_render(tmp_path):
             })
     report = {"provenance": {"input": {"content_hash": MATCH_DECK_HASH}},
               "environment": {"backend": "test", "remote": "n/a"}, "corners": corners}
+    if model_report:
+        report["provenance"] = model_report["provenance"]
+        report["environment"] = model_report["environment"]
     rep_path = os.path.join(tmp, "report.json")
     out_json = os.path.join(tmp, "rec.json")
-    with open(rep_path, "w") as fh:
-        json.dump(report, fh)
-    import contextlib
-    import io
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        rc = PSAT.main(["psat_record.py", "match", "rid", "deadbee", "0",
-                        "klt 0.9.1", "ngspice-47", rep_path, out_json])
-    return rc, buf.getvalue(), json.load(open(out_json))
+    rc, md = _run_psat(report, rep_path, out_json)
+    return rc, md, json.load(open(out_json))
 
 
 def test_a_matrix_report_reduces_per_cell_and_labels_it_provisional(tmp_path):
@@ -693,6 +767,17 @@ def test_a_matrix_report_reduces_per_cell_and_labels_it_provisional(tmp_path):
     # The 27 C cell and the 125 C cell are separate detail blocks.
     assert "`hbt_typ` / 27 C / 0.8 V" in md
     assert "`hbt_wcs` / 125 C / 0.72 V" in md
+
+
+def test_archived_psat_matrix_describes_the_models_in_its_snapshot(tmp_path):
+    run = Path(REPO) / "sim/psat-sweep/corners/20261122-020117-8062a122-match"
+    (tmp_path / "inputs").symlink_to(run / "inputs", target_is_directory=True)
+    report = json.loads((run / "psat_sweep_match.report.json").read_text())
+    rc, md, doc = _matrix_render(tmp_path, model_report=report)
+    assert rc == 0
+    assert doc["output_network"]["cblock_f"] == pytest.approx(100e-12, abs=1e-18)
+    assert "ideal capacitor and resistor cards" in md and "cornerCAP.lib" not in md
+    assert "`cornerHBT.lib`" in md
 
 
 def test_candidate_matrix_identifies_and_links_its_archived_input(tmp_path):
@@ -736,5 +821,81 @@ def test_a_matrix_report_grades_ratified_rows_per_cell(tmp_path):
     figures = md.split("## Per-cell figures")[1].split("## Per-cell detail")[0]
     assert figures.count("| fallback |") >= 2      # the Psat column, both cells
     for rung in ("met", "fallback", "missed"):
-        pass  # rungs are from _rung(); the fallback count above pins the grading
+        pass  # rungs are from rung(); the fallback count above pins the grading
     assert "worst cell over the matrix" in md.lower()
+
+
+# --- the matrix record's Tj figures carry DR 0004's label (issue #234) --------
+#
+# `stress()` takes Tj as the max of `ambient + v(x<inst>.t)` over the extraction
+# window, so the matrix's `Tj max C` column and each cell's "Worst stress" bullet
+# are transient-extracted figures. The known-answer-thermal check's `op` analysis
+# cannot cover those (DR 0004), so the record must label them rather than leave the
+# column unqualified.
+
+
+def test_the_matrix_record_labels_its_tj_figures_self_heating_unverified(tmp_path):
+    _rc, md, _doc = _matrix_render(tmp_path)
+    _assert_tj_scope(md, MATRIX_TJ_WHAT)
+    assert "`cth`" in md
+    assert "peak of a transient" in md
+    # what IS checked, stated with its scope: the node at DC, never the column
+    assert "known-answer checked at DC" in md
+    assert "DC `rth` network" in md
+    assert "device-to-node power path" in md
+    assert "is the node the check drove" in md
+    assert "checked within that scope" not in md
+    assert "Read the `Tj` column as checked" not in md
+    # one statement, beside the per-cell table, naming both figures it covers
+    table_block = md.split("## Per-cell figures", 1)[1].split("Rungs are against", 1)[0]
+    assert "\n".join(PSAT._tj_scope_md(MATRIX_TJ_WHAT)) in table_block
+
+
+def test_the_nominal_cell_records_carry_no_matrix_tj_scope_statement(tmp_path):
+    """The statement qualifies the per-cell table and "Worst stress" bullets, which
+    only the matrix record has; the nominal-cell paths stay as they were."""
+    for variant in ("bare", "match"):
+        md, _doc = _render(str(tmp_path), variant)
+        assert '"Worst stress" bullet' not in md
+        assert "Per-cell detail" not in md
+
+
+def test_matrix_preserves_first_seen_cell_order_with_failure_only_cells_last(tmp_path):
+    """Cells appear in first-seen order: extracted cells first, then failure-only cells."""
+    wav = str(tmp_path / "wav.json")
+    _waveform(wav)
+    corners = [
+        {"corner_id": "hbt_bcs/fail0", "process": "hbt_bcs", "temperature_c": 125.0,
+         "supply_v": {"vamp": 1.0, "vcc": 0.72}, "status": "error"},
+        {"corner_id": "hbt_wcs/pt0", "process": "hbt_wcs", "temperature_c": 27.0,
+         "supply_v": {"vamp": 0.01, "vcc": 0.88}, "status": "pass",
+         "artifacts": {"waveform": wav}},
+        {"corner_id": "hbt_typ/pt0", "process": "hbt_typ", "temperature_c": -40.0,
+         "supply_v": {"vamp": 0.01, "vcc": 0.8}, "status": "pass",
+         "artifacts": {"waveform": wav}},
+        {"corner_id": "hbt_bcs/fail1", "process": "hbt_bcs", "temperature_c": -40.0,
+         "supply_v": {"vamp": 1.0, "vcc": 0.88}, "status": "error"},
+    ]
+    report = {"provenance": {"input": {"content_hash": MATCH_DECK_HASH}},
+              "environment": {"backend": "test", "remote": "n/a"}, "corners": corners}
+    out_json = tmp_path / "rec.json"
+    rc, md = _run_psat(report, str(tmp_path / "report.json"), str(out_json), "match", "rid-order")
+    assert rc == 0
+    doc = json.loads(out_json.read_text())
+    expected = [
+        {"process": "hbt_wcs", "temperature_c": 27.0, "vcc": 0.88},
+        {"process": "hbt_typ", "temperature_c": -40.0, "vcc": 0.8},
+        {"process": "hbt_bcs", "temperature_c": 125.0, "vcc": 0.72},
+        {"process": "hbt_bcs", "temperature_c": -40.0, "vcc": 0.88},
+    ]
+    assert [c["cell"] for c in doc["cells"]] == expected
+    assert [len(c["points"]) for c in doc["cells"]] == [1, 1, 0, 0]
+    assert [len(c["failures"]) for c in doc["cells"]] == [0, 0, 1, 1]
+    table_rows = [ln for ln in md.split("## Per-cell figures", 1)[1].split("## Per-cell detail", 1)[0].splitlines()
+                  if ln.startswith("| `hbt_")]
+    assert [r.split("|")[1].strip() for r in table_rows] == [
+        "`hbt_wcs` / 27 C / 0.88 V",
+        "`hbt_typ` / -40 C / 0.8 V",
+        "`hbt_bcs` / 125 C / 0.72 V",
+        "`hbt_bcs` / -40 C / 0.88 V",
+    ]

@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Render the npn13G2 device record (Markdown) and its machine-readable DC data.
+"""Render the npn13G2 device record (Markdown).
 
 Usage: summarize.py <record-id> <git-sha> <dirty:0|1> <klt-version> <ngspice-banner>
-                    <provenance.json> <out-dir> <dc-json-out>
+                    <provenance.json> <out-dir>
 
-Reads <out-dir>/{dc_family,ft}.report.json. Prints the record on stdout, writes
-<dc-json-out> (Ic cells for loadline.py). Exit 1 if a report is missing or any
-corner is not `pass`. Stdlib only; run with -I.
+Reads <out-dir>/{dc_family,ft}.report.json. Prints the record on stdout.
+Exit 1 if a report is missing or any corner is not `pass`. Stdlib only; run with -I.
 """
 import json
 import os
@@ -83,7 +82,7 @@ def read_ft(corner):
 
 
 def main(argv):
-    rid, git_sha, dirty, klt_ver, ng, prov_path, out_dir, dc_out = argv[1:9]
+    rid, git_sha, dirty, klt_ver, ng, prov_path, out_dir = argv[1:8]
     prov = json.load(open(prov_path))
     ok = True
     reports = {n: load(out_dir, n) for n in ("dc_family", "ft")}
@@ -122,7 +121,6 @@ def main(argv):
     L.append(f"- `sim/lib/provenance.py` `{sha(os.path.join(HERE, '..', 'lib', 'provenance.py'))}`")
     L.append(f"- `sim/lib/bench_gen.py` `{sha(os.path.join(HERE, '..', 'lib', 'bench_gen.py'))}`")
 
-    dc_cells = []
     ic = {}   # (process, T, nx, vbe, vce) -> A
     if reports["dc_family"]:
         for c in reports["dc_family"]["corners"]:
@@ -136,12 +134,6 @@ def main(argv):
                 continue
             for (nx, vbe, vce), v in cells.items():
                 ic[(c["process"], c["temperature_c"], nx, vbe, vce)] = v
-                dc_cells.append({"process": c["process"], "temperature_c": c["temperature_c"],
-                                 "nx": nx, "vbe": vbe, "vce": vce, "ic_a": v})
-    with open(dc_out, "w") as fh:
-        json.dump({"record": rid, "note": "simulated Ic (A) from sim/device-npn13g2/dc_family",
-                   "cells": dc_cells}, fh)
-        fh.write("\n")
 
     L += ["", "## Ic-Vce family (simulated, mA)", "",
           "Bench `dc_family.spice`: 4-terminal `npn13G2`, self-heating on (card default `selft=1`), "

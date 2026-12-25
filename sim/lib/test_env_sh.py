@@ -15,7 +15,9 @@ resubmit to exercise here.
 """
 
 import json
+import pytest
 import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -222,6 +224,15 @@ def test_an_error_pattern_fails_the_point_and_names_it():
     assert "ngspice.log" in err
 
 
+def test_bad_log_in_one_batch_shard_fails_the_gate():
+    failed, err = gate({
+        "mc_op_stat/job-a/mc0": CLEAN_LOG,
+        "mc_op_stat/job-b/mc1": CLEAN_LOG + "Timestep too small\n",
+    })
+    assert failed == 1
+    assert "FAILED mc_op_stat/job-b/mc1" in err
+
+
 def test_every_error_pattern_fails_a_point():
     for needle in ("Unable to find definition of model npn13G2",
                    "osdi file couldn't be loaded",
@@ -347,8 +358,7 @@ def test_skip_errored_from_needs_a_value():
 #
 # The `klt corner-matrix` gate: the stub IS klt (its stdout is the verdict the
 # test chooses), so what is under test is the gate's own reading of the
-# verdict -- and, for the errored-cells case, its cross-check of the verdict
-# against the report klt graded (issue #173, 2AMLogic/klayout-tools#7008).
+# verdict (issue #173) and its refusal of units the fleet never ran.
 
 CM_KLT_STUB = """#!/usr/bin/env bash
 cat "${VERDICT_JSON}"
@@ -397,73 +407,64 @@ ERRORED_CELL = {"corner_id": "hbt_wcs/0.800V/125C", "status": "error"}
 PASS_CELL = {"corner_id": "hbt_typ/0.800V/27C", "status": "pass"}
 
 
-def test_a_complete_verdict_passes():
-    failed, out = cm_check("report", {"mode": "report", "matrix_size": 2,
-                                      "coverage_complete": True, "complete": True,
-                                      "missing": [], "extra": [], "duplicate": []},
-                           report=_report([PASS_CELL, ERRORED_CELL]))
+def test_a_covered_matrix_with_errored_cells_passes():
+    # klt 0.10.0: an errored corner leaves `complete` false and exits 3, while
+    # `coverage_complete` stays true.
+    failed, out = cm_check(
+        "report",
+        {"mode": "report", "matrix_size": 2, "coverage_complete": True,
+         "complete": False, "missing": [], "extra": [], "duplicate": [],
+         "not_simulated": ["hbt_wcs/0.800V/125C"]},
+        report=_report([PASS_CELL, ERRORED_CELL]),
+        verdict_rc=3)
     assert failed == 0, out
     assert "covers all 2 declared tuples" in out
 
 
-def test_the_errored_cells_case_passes_and_cites_the_upstream_gap():
-    # klt cannot check a matrix whose cells legitimately fail clean
-    # (klayout-tools#7008): not_simulated conflates never-ran with
-    # ran-and-errored. The gate accepts the errored-cells case -- missing /
-    # extra / duplicate empty AND every not_simulated tuple a corner the
-    # report itself grades non-pass -- and says so.
-    failed, out = cm_check(
-        "report",
-        {"mode": "report", "matrix_size": 2, "coverage_complete": False,
-         "complete": False, "missing": [], "extra": [], "duplicate": [],
-         "not_simulated": ["hbt_wcs/0.800V/125C"]},
-        report=_report([PASS_CELL, ERRORED_CELL]),
-        verdict_rc=3)
-    assert failed == 0, out
-    assert "2 declared tuples observed once" in out
-    assert "1 errored" in out and "klayout-tools#7008" in out
-
-
-def test_a_not_simulated_tuple_that_never_ran_still_fails():
-    # The cross-check is the whole waiver: a not_simulated entry with no
-    # matching non-pass corner in the report is a coverage hole, not an
-    # errored cell.
-    failed, out = cm_check(
-        "report",
-        {"mode": "report", "matrix_size": 2, "coverage_complete": False,
-         "complete": False, "missing": [], "extra": [], "duplicate": [],
-         "not_simulated": ["hbt_wcs/0.800V/125C", "hbt_typ/0.720V/-40C"]},
-        report=_report([PASS_CELL, ERRORED_CELL]),
-        verdict_rc=3)
+@pytest.mark.parametrize("hole", ["missing", "extra", "duplicate"])
+def test_a_missing_extra_or_duplicated_tuple_fails(hole):
+    verdict = {"mode": "report", "matrix_size": 2, "coverage_complete": False,
+               "complete": False, "missing": [], "extra": [], "duplicate": []}
+    verdict[hole] = ["hbt_typ/0.720V/-40C"]
+    failed, out = cm_check("report", verdict,
+                           report=_report([PASS_CELL, ERRORED_CELL]),
+                           verdict_rc=3)
     assert failed == 1, out
-    assert "CORNER_MATRIX_INCOMPLETE" not in out  # the failure is on stderr
 
 
-def test_a_missing_or_duplicated_tuple_fails_even_with_errored_cells():
-    for verdict in (
-        {"mode": "report", "matrix_size": 3, "coverage_complete": False,
-         "complete": False, "missing": ["hbt_typ/0.720V/-40C"], "extra": [],
-         "duplicate": [], "not_simulated": ["hbt_wcs/0.800V/125C"]},
-        {"mode": "report", "matrix_size": 2, "coverage_complete": False,
-         "complete": False, "missing": [], "extra": [],
-         "duplicate": ["hbt_typ/0.800V/27C"], "not_simulated": []},
-    ):
-        failed, _ = cm_check("report", verdict,
-                             report=_report([PASS_CELL, ERRORED_CELL]),
-                             verdict_rc=3)
-        assert failed == 1, verdict
+def test_a_verdict_without_coverage_complete_fails():
+    # `complete` is no substitute for it.
+    failed, out = cm_check("report", {"mode": "report", "matrix_size": 2,
+                                      "complete": True, "missing": [],
+                                      "extra": [], "duplicate": []},
+                           report=_report([PASS_CELL, PASS_CELL]))
+    assert failed == 1, out
 
 
-def test_request_mode_has_no_errored_cells_waiver():
-    # A not-complete request verdict fails; the waiver reads the REPORT's own
-    # corner statuses and a request has none.
-    failed, _ = cm_check(
-        "request",
-        {"mode": "request", "matrix_size": 2, "coverage_complete": None,
-         "complete": False, "missing": [], "extra": [], "duplicate": [],
-         "not_simulated": ["hbt_wcs/0.800V/125C"]},
-        verdict_rc=3)
-    assert failed == 1
+def test_a_unit_the_fleet_never_ran_fails_whatever_klt_says():
+    # A lost shard's units are listed with status `error`, so klt 0.10.0 can
+    # call the coverage complete.
+    lost = dict(ERRORED_CELL, diagnostics=[{"code": "lost_shard"}])
+    failed, out = cm_check(
+        "report",
+        {"mode": "report", "matrix_size": 2, "coverage_complete": True,
+         "missing": [], "extra": [], "duplicate": []},
+        report=_report([PASS_CELL, lost]))
+    assert failed == 1, out
+    assert "covers all" not in out
+
+
+@pytest.mark.parametrize(("report", "expected"), [
+    ("ac-stability/corners/20261225-074501-d773475e/ac_stability.report.json", 1),
+    ("ac-gain/corners/20261225-073725-d773475e/ac_gain.report.json", 0),
+])
+def test_the_archived_reports_split_on_unrun_units(report, expected):
+    # Stability lost two shards (18 units); gain ran all 27, one errored.
+    archived = json.loads((Path(__file__).resolve().parents[1] / report).read_text())
+    failed, out = cm_check("report", {"mode": "report", "matrix_size": 27,
+                                      "coverage_complete": True},
+                           report=archived)
+    assert failed == expected, out
 
 
 # --- sim_run_ac_bench -----------------------------------------------------
@@ -483,7 +484,10 @@ AC_KLT_STUB = """#!/usr/bin/env bash
 # Stands in for `klt` for the AC driver: records its argv, writes a per-corner
 # ngspice.log under its -o directory, answers the three call shapes the driver
 # makes (a --dry-run unit expansion, a corner-matrix verdict, a sim report),
-# exits STUB_RC.
+# exits STUB_RC for the full submit; the two preflight calls (dry run, matrix
+# check) exit 0 unless STUB_DRY_DUP (a duplicated corner id, which the pinned
+# klt refuses at the dry run) / STUB_MATRIX_MISSING (request lacks a tuple) ask
+# them to fail.
 out=""
 prev=""
 dry=0
@@ -498,9 +502,19 @@ if [[ -n "${out}" && -n "${STUB_LOG:-}" ]]; then
   printf '%s' "${STUB_LOG}" > "${out}/tt/ngspice.log"
 fi
 if [[ "${1:-}" == "corner-matrix" ]]; then
+  if [[ -n "${STUB_MATRIX_MISSING:-}" ]]; then
+    printf '{"mode": "request", "matrix_size": 2, "observed_count": 1, "coverage_complete": false, "complete": false, "missing": ["stub/0.720V/-40C"], "extra": [], "duplicate": []}\\n'
+    exit 3
+  fi
   printf '{"mode": "stub", "matrix_size": 2, "observed_count": 2, "coverage_complete": true, "complete": true, "missing": [], "extra": [], "duplicate": []}\\n'
+  exit 0
 elif (( dry )); then
+  if [[ -n "${STUB_DRY_DUP:-}" ]]; then
+    printf '{"error": {"command": "sim", "message": "corner point 6 duplicates point 3 (both resolve to corner_id stub/0.800V/27C)"}}\\n' >&2
+    exit 1
+  fi
   printf '{"status": "valid", "units": [{"corner_id": "stub/0.800V/27C"}, {"corner_id": "stub/0.720V/-40C"}]}\\n'
+  exit 0
 else
   printf '{"status": "stub"}\\n'
 fi
@@ -533,7 +547,7 @@ class AcRun:
     gone by the time a test reads this.
     """
 
-    def __init__(self, proc, argv, record_argv, records, corners):
+    def __init__(self, proc, argv, record_argv, records, corners, dry_run):
         self.returncode = proc.returncode
         self.stdout = proc.stdout
         self.stderr = proc.stderr
@@ -541,6 +555,7 @@ class AcRun:
         self.record_argv = record_argv  # what ac_record.py was called with
         self._records = records         # {kind: [record file names]}
         self._corners = corners         # {kind: [corner dir names]}
+        self._dry_run = dry_run         # {kind: the run's <bench>.dry-run.json}
 
     def records(self, kind):
         return self._records[kind]
@@ -548,8 +563,12 @@ class AcRun:
     def corners(self, kind):
         return self._corners[kind]
 
+    def dry_run(self, kind):
+        return self._dry_run[kind]
 
-def run_ac(args, dir_kind="gain", rc=0, log=None, stale=False, record_rc=0):
+
+def run_ac(args, dir_kind="gain", rc=0, log=None, stale=False, record_rc=0,
+           extra_env=None):
     """Run `sim_run_ac_bench <args>` from sim/ac-<dir_kind>/ against the stubs.
 
     rc is the klt stub's exit status (0, what a clean `capture_only` run exits);
@@ -593,6 +612,7 @@ sim_run_ac_bench __ARGS__
                    ARGV_LOG=str(argv_log), RECORD_ARGV_LOG=str(record_argv_log),
                    STUB_RECORD_RC=str(record_rc))
         env.pop("STUB_DECK_STALE", None)
+        env.update(extra_env or {})
         if stale:
             env["STUB_DECK_STALE"] = "1"
         proc = _run_env(body, env)
@@ -604,8 +624,16 @@ sim_run_ac_bench __ARGS__
         corners = {k: sorted(p.name for p in (d / "corners").glob("*")
                              if p.is_dir())
                    for k, d in bench_dirs.items()}
+        dry_run = {}
+        for k, d in bench_dirs.items():
+            manifests = list((d / "corners").glob(f"*/ac_{k}.dry-run.json"))
+            try:
+                dry_run[k] = (json.loads(manifests[0].read_text())
+                              if len(manifests) == 1 else None)
+            except ValueError:          # a dry run klt refused writes no manifest
+                dry_run[k] = None
         return AcRun(proc, argv_log.read_text().splitlines(), record_argv,
-                     records, corners)
+                     records, corners, dry_run)
 
 
 def test_a_clean_ac_run_writes_one_record():
@@ -642,6 +670,10 @@ def test_the_ac_submit_is_one_fleet_run_with_matrix_screens():
     # Exactly one submit of the request (the dry run expands, it does not run).
     submits = sum(1 for a in r.argv if a == "sim") - 1  # one `sim` is the dry run
     assert submits == 1, f"re-submitted: {r.argv}"
+    # The dry run's manifest -- klt's own unit list -- is the run's committed
+    # evidence of the check (sim/lib/batch_provenance.py reads its `hosts`).
+    assert r.dry_run("gain") == {"status": "valid", "units": [
+        {"corner_id": "stub/0.800V/27C"}, {"corner_id": "stub/0.720V/-40C"}]}
 
 
 def test_a_failing_corner_log_stops_the_record():
@@ -656,11 +688,42 @@ def test_a_failing_corner_log_stops_the_record():
 
 
 def test_a_failed_submit_stops_the_record():
+    # The preflight calls succeed; only the full submit exits 1.
     r = run_ac("gain", rc=1)
     assert r.returncode == 1, (r.stdout, r.stderr)
+    assert _full_submits(r.argv) == 1, r.argv
     assert r.records("gain") == []
     assert r.record_argv == []
     assert "klt sim exited 1" in r.stderr
+
+
+def _full_submits(argv):
+    # `sim` appears once per klt sim call (dry run included).
+    return sum(1 for a in argv if a == "sim") - argv.count("--dry-run")
+
+
+def test_a_preflight_rejection_stops_the_runner_before_any_submit():
+    # A dry run klt refuses (a duplicated corner id: the pinned client's own
+    # check, exited non-zero) or a request missing a matrix tuple
+    # (corner-matrix request check) must exit 1 with no full submit and no
+    # record render: the backend never sees a rejected request.
+    for kind in ("gain", "stability"):
+        for knob in ("STUB_DRY_DUP", "STUB_MATRIX_MISSING"):
+            r = run_ac(kind, dir_kind=kind, extra_env={knob: "1"})
+            assert r.returncode == 1, (kind, knob, r.stdout, r.stderr)
+            assert _full_submits(r.argv) == 0, (kind, knob, r.argv)
+            assert r.records(kind) == [] and r.record_argv == [], (kind, knob)
+            if knob == "STUB_DRY_DUP":
+                assert "klt sim --dry-run exited 1" in r.stderr, (kind, r.stderr)
+                assert r.dry_run(kind) is None, (kind, knob)
+            else:
+                assert r.dry_run(kind)["status"] == "valid", (kind, knob)
+
+
+def test_a_valid_matrix_submits_exactly_once():
+    r = run_ac("gain")
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    assert _full_submits(r.argv) == 1, r.argv
 
 
 def test_a_stale_deck_stops_the_bench_before_it_submits():
@@ -700,3 +763,85 @@ def test_a_missing_kind_is_a_usage_error():
     assert r.returncode == 2, (r.stdout, r.stderr)
     assert "is required" in r.stderr
     assert r.argv == []
+
+
+# --- run_psat_sweep.sh --match ----------------------------------------------
+#
+# The matched Psat runner defers nothing before the submit either: a failed
+# preflight (duplicate corner id, request missing a matrix tuple) exits 1 with
+# no full `klt sim`. The real script runs in a temporary tree whose sim/env.sh
+# sources the real one and then replaces only the PDK/numpy/klt-resolution
+# preflights, so the real dry-run and matrix-check functions are exercised.
+
+PSAT_SH = ENV_SH.parent / "psat-sweep" / "run_psat_sweep.sh"
+
+
+def run_psat_match(extra_env=None):
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        bench = tmp / "sim" / "psat-sweep"
+        (tmp / "sim" / "lib").mkdir(parents=True)
+        (tmp / "design" / "netlist").mkdir(parents=True)
+        bench.mkdir()
+        (tmp / "sim" / "lib" / "gen_dut_benches.py").write_text(GEN_DECK_STUB)
+        (tmp / "design" / "netlist" / "sg13g2-pa.spice").write_text("* dut\n")
+        for name in ("psat_sweep_match.spice", "psat_sweep_match.request.json",
+                     "psat_sweep_match.pvt-matrix.json"):
+            (bench / name).write_text("{}\n")
+        (tmp / "sim" / "pvt-matrix.json").write_text("{}\n")
+        shutil.copy(PSAT_SH, bench / "run_psat_sweep.sh")
+        _write_stub(tmp / "klt-stub", AC_KLT_STUB)
+        (tmp / "sim" / "env.sh").write_text(
+            f'''source "{ENV_SH}"
+SIM_DIR="{tmp}/sim"; REPO_ROOT="{tmp}"; SIM_PDK_PROVENANCE_JSON=""
+sim_require_pdk() {{ SIM_SCRIPT_NAME="$1"; NGSPICE_VERSION=stub; }}
+sim_require_numpy() {{ :; }}
+sim_resolve_klt() {{ KLT_CMD=("{tmp}/klt-stub"); KLT_VERSION=klt-stub; }}
+''')
+        argv_log = tmp / "argv.log"
+        argv_log.touch()
+        env = dict(os.environ, ARGV_LOG=str(argv_log), STUB_LOG=CLEAN_LOG,
+                   RECORD_ARGV_LOG=str(tmp / "rec.log"))
+        env.update(extra_env or {})
+        proc = subprocess.run(["bash", str(bench / "run_psat_sweep.sh"), "--match"],
+                              capture_output=True, text=True, env=env, timeout=120)
+        records = sorted(p.name for p in (bench / "records").glob("*.md")) \
+            if (bench / "records").exists() else []
+        return proc, argv_log.read_text().splitlines(), records
+
+
+def test_a_psat_match_preflight_rejection_stops_before_any_submit():
+    for knob in ("STUB_DRY_DUP", "STUB_MATRIX_MISSING"):
+        proc, argv, records = run_psat_match({knob: "1"})
+        assert proc.returncode == 1, (knob, proc.stdout, proc.stderr)
+        assert _full_submits(argv) == 0, (knob, argv)
+        assert records == [], knob
+
+
+def test_a_valid_psat_match_matrix_submits_exactly_once():
+    proc, argv, _ = run_psat_match()
+    # The renderer (psat_record.py) is not stubbed, so the run may fail at the
+    # record step; the claim here is the submit count and that it got that far.
+    assert _full_submits(argv) == 1, (argv, proc.stderr)
+
+
+def _klt_gate_order(argv):
+    # Where each matrix-bench gate sits in the flat klt argv log: the dry run,
+    # the request check, the single full submit, the report check.
+    submits = [i for i in range(len(argv) - 1)
+               if argv[i] == "sim" and argv[i + 1] != "--dry-run"]
+    assert len(submits) == 1, argv
+    return argv.index("--dry-run"), argv.index("--request"), submits[0], argv.index("--report")
+
+
+def test_both_matrix_runners_issue_the_shared_gate_sequence_in_order():
+    # sim_run_matrix_bench is the one sequence behind the AC benches and the
+    # matched Psat bench: dry-run screen, request check, the single submit,
+    # report check -- in that order whichever runner enters it -- and each
+    # runner's own declared matrix is the one both checks read.
+    for runner, argv, matrix in (
+            ("ac", run_ac("gain").argv, "pvt-matrix.json"),
+            ("psat", run_psat_match()[1], "psat_sweep_match.pvt-matrix.json")):
+        order = _klt_gate_order(argv)
+        assert order == tuple(sorted(order)), (runner, order, argv)
+        assert sum(1 for a in argv if a.endswith("/" + matrix)) == 2, (runner, argv)

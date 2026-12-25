@@ -17,7 +17,7 @@
         "role": "hygiene",
         "path": ".github/workflows/signoff.yml",
         "passed": true,
-        "content_hash": "sha256:f1313ca67806830f58734fa9d6a470c1b5c487036159b77e45264e502eb1ea71"
+        "content_hash": "sha256:168a69bfe2b1073a793a06dd782ace8096dad1bf5f57bd2bf51fed297da53859"
       },
       {
         "check": "present",
@@ -31,7 +31,7 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:9eb775300d13a3ac1f9da9e55e97ca2e34f9497f447e4cc4b0888b7f4cd411d1"
+        "content_hash": "sha256:1be7cb693cd276229477d4eb5d61381fdab904158b2c1c070d0e475d253a9be7"
       },
       {
         "check": "command",
@@ -42,7 +42,8 @@
           "-m",
           "pytest",
           "-q",
-          "sim/lib"
+          "sim/lib",
+          "layout"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -96,11 +97,14 @@
         "exit_status": 0,
         "passed": true
       }
-    ]
+    ],
+    "description": "Repo hygiene: README, LICENSE and CI workflow present; checks that run on a stock runner without the PDK."
   },
   "provenance": {
-    "klt_version": "0.9.1",
-    "klayout_version": null,
+    "klt_version": "0.10.9",
+    "klt_git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+    "klt_reinstall_spec": "klayout-tools==0.10.9",
+    "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
     "input": {
@@ -108,7 +112,7 @@
         "path": "attest/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:062ac88f56b2034ae828ad28ae7e423f97402a6de5da1d8bb76dc1d2ba72cfcc"
+      "content_hash": "sha256:2e22edbe48e98a44909fcd9d8c7e55bd7c321940be98d9c5b95f2667cc2c6661"
     }
   }
 }

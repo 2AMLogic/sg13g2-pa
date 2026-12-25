@@ -8,7 +8,6 @@ importing it, which is how `sim/psat-sweep/psat_record.py` came to grade against
 own copy (issue #71).
 """
 import glob
-import importlib.util
 import json
 import os
 import sys
@@ -18,24 +17,16 @@ import pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+import ac_record as AC  # noqa: E402
 import device_limits as dl  # noqa: E402
 import gen_dut_benches as gdb  # noqa: E402
-
-
-def _load(name, relpath):
-    """Import a summarizer by path (they are scripts, not packages)."""
-    spec = importlib.util.spec_from_file_location(name, os.path.join(REPO, relpath))
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
+from script_loader import load_script as _load  # noqa: E402
 
 
 LOADLINE = _load("_loadline", "sim/device-npn13g2/loadline.py")
 SUMMARIZE = _load("_summarize", "sim/device-npn13g2/summarize.py")
 PSAT = _load("_psat_record", "sim/psat-sweep/psat_record.py")
 SMOKE = _load("_smoke_summarize", "sim/smoke/summarize.py")
-AC = _load("_ac_record", "sim/lib/ac_record.py")
 
 # (module, attribute) pairs that must be the shared object, not a local copy.
 CONSUMERS = [(LOADLINE, n) for n in ("BVCEO_MIN", "BVCBO_MIN", "VCE_WIN", "VBE_WIN",
@@ -183,6 +174,51 @@ def test_ac_record_renders_the_committed_conditions_unchanged(record, tmp_path, 
             == _conditions_line(committed, "- Source and load:"))
 
 
+def _nx_labels(text):
+    """The rendered lines that name the device size: both table headings and the recommendation."""
+    return [ln for ln in text.splitlines()
+            if ln.startswith(("| Vcc nom", "- Supply nominal:"))]
+
+
+def test_loadline_labels_follow_the_recorded_device_size(tmp_path):
+    """A study run with `--nx-dev 5` must not be labelled with the default size (issue #242).
+
+    The study records the selected size in `assumptions.nx_dev` and counts devices at
+    that size; the renderer must read it back, or the record describes an array of a
+    different size than the one computed (22 devices "of Nx=10" for a 106-Nx need that
+    22 devices of Nx=5 satisfy).
+    """
+    study = tmp_path / "study.json"
+    assert LOADLINE.main(["--nx-dev", "5", "--out", str(study)]) == 0
+    with open(study) as fh:
+        d = json.load(fh)
+    assert d["assumptions"]["nx_dev"] == 5
+    assert (d["recommendation"]["nx_total"], d["recommendation"]["devices_at_nx_dev"]) == (106, 22)
+    text = LOADLINE.render(d)
+    labels = _nx_labels(text)
+    assert len(labels) == 3
+    assert all(h.endswith("| Nx=5 devices | Tj @125C amb |") for h in labels[:2])
+    assert "(22 devices of Nx=5)" in labels[2]
+    assert "Nx=10" not in text
+
+
+@pytest.mark.parametrize("record", sorted(glob.glob(os.path.join(
+    REPO, "sim/device-npn13g2/records/*.loadline.json"))), ids=os.path.basename)
+def test_loadline_renders_the_committed_device_size_labels_unchanged(record):
+    """At the default Nx=10 the labels render byte-identically to the append-only records.
+
+    Reading the size from `assumptions.nx_dev` must change how the labels are built and
+    not what they say at the default size. Only the label lines are compared: the
+    oldest record carries a later "Tool friction" section that no renderer writes.
+    """
+    with open(record) as fh:
+        rendered = _nx_labels(LOADLINE.render(json.load(fh)))
+    with open(record.replace(".loadline.json", ".md")) as fh:
+        committed = _nx_labels(fh.read())
+    assert len(committed) == 3
+    assert rendered == committed
+
+
 def test_window_bounds_are_ordered_and_minima_ranked():
     assert dl.VCE_WIN[0] < dl.VCE_WIN[1]
     assert dl.VBE_WIN[0] < dl.VBE_WIN[1]
@@ -215,6 +251,24 @@ def test_output_array_rejects_a_mixed_nx_array():
             "XQ2 COLL VB GND GND npn13G2 Nx=4\n")
     with pytest.raises(ValueError, match="mixes Nx"):
         gdb.output_array(text)
+
+
+@pytest.mark.parametrize("card", [
+    pytest.param("XQ1 COLL VB GND GND npn13G2 Nx=1.0", id="decimal_size"),
+    pytest.param("XQ1 COLL VB GND GND npn13G2", id="no_size"),
+    pytest.param("XQ1 COLL VB GND GND npn13G2 Nx=0", id="zero_size"),
+    pytest.param("XQ1 COLL VB GND GND npn13G2 Nx=10 m=2", id="second_parameter"),
+    pytest.param("XQ1 COLL VB E1 GND npn13G2 Nx=10", id="other_emitter_node"),
+    pytest.param(" XQ1 COLL VB GND GND npn13G2 Nx=10", id="indented"),
+])
+def test_output_array_rejects_an_array_card_it_cannot_read(card):
+    """One unreadable card used to be dropped: the 14-device netlist with XQ1 at
+    `Nx=1.0` read as (13, 10), a smaller divisor and total Nx, with nothing raised."""
+    text = gdb.netlist_text().replace("XQ1 COLL VB GND GND npn13G2 Nx=10", card)
+    assert text != gdb.netlist_text()
+    with pytest.raises(ValueError, match="cannot read the size of 1 output-array card") as raised:
+        gdb.output_array(text)
+    assert repr(card.strip()) in str(raised.value)
 
 
 def test_output_array_rejects_a_netlist_with_no_array():

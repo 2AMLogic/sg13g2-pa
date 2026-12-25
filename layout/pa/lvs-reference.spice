@@ -1,0 +1,26 @@
+** klt-netlist-inputs: {"pdk_variant": "ihp-sg13g2", "rcfile": "xschemrc", "xschem_version": "3.4.7"}
+** sch_path: /home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-39/design/sg13g2-pa.sch
+.subckt sg13g2-pa RFIN RFOUT VCC GND COLL VREF
+*.ipin RFIN
+*.opin RFOUT
+*.iopin VCC
+*.iopin GND
+XQ1 COLL VB GND GND npn13G2 Nx=10
+XQ2 COLL VB GND GND npn13G2 Nx=10
+XQ3 COLL VB GND GND npn13G2 Nx=10
+XQ4 COLL VB GND GND npn13G2 Nx=10
+XQ5 COLL VB GND GND npn13G2 Nx=10
+XQ6 COLL VB GND GND npn13G2 Nx=10
+XQ7 COLL VB GND GND npn13G2 Nx=10
+XQ8 COLL VB GND GND npn13G2 Nx=10
+XQ9 COLL VB GND GND npn13G2 Nx=10
+XQ10 COLL VB GND GND npn13G2 Nx=10
+XQ11 COLL VB GND GND npn13G2 Nx=10
+XQ12 COLL VB GND GND npn13G2 Nx=10
+XQ13 COLL VB GND GND npn13G2 Nx=10
+XQ14 COLL VB GND GND npn13G2 Nx=10
+XQref VREF VREF GND GND npn13G2 Nx=10
+XRb VB VREF GND rppd w=0.5u l=1.675u m=1 b=0
+XCblock COLL RFOUT cap_cmim w=74.5u l=74.5u m=12
+XCin VB RFIN cap_cmim w=74.5u l=74.5u m=12
+.ends

@@ -42,10 +42,11 @@ def model_input_lines(env):
     - `staged_model_inputs[]`  files the client shipped with the request;
     - `corner_section_libs[]`  the corner `.lib` the deck sections into;
     - `osdi_preload_runner_resolved[]`  objects the runner resolved from its own
-      install. At the pinned klt these carry `entry` and `reason` only -- no
+      install. The klt 0.9.0 reports carry `entry` and `reason` only -- no
       digest is obtainable from the report (2AMLogic/klayout-tools#5562) -- so
       the record states the absence rather than printing a client-side hash
-      that did not describe the run.
+      that did not describe the run. A report that does carry a `sha256` (the
+      0.10.0 ones do) has it printed.
     """
     staged = env.get("staged_model_inputs") or []
     libs = [c for c in (env.get("corner_section_libs") or []) if c.get("sha256")]
@@ -64,6 +65,26 @@ def model_input_lines(env):
         out.append(f"  - OSDI object resolved on the runner, from its own install "
                    f"(reason `{o.get('reason')}`): `{o.get('entry')}` — {_digest(o)}")
     return out
+
+
+def runner_compat_line(rem):
+    """The runner-vs-client `klt` bullet of a batch bench, from its own report.
+
+    A fleet runner refuses a client of a different `klt` version before any
+    simulation (issue #351), so the record states the two versions and the
+    runner's verdict on them. All three come from `environment.remote`; one the
+    report does not carry is said to be unreported, never filled in from the
+    client's own version -- which is the very thing the runner is comparing.
+    """
+    keys = ("runner_klt_version", "client_klt_version", "runner_compatibility")
+    if not any(rem.get(k) is not None for k in keys):
+        return None
+    vals = []
+    for k in keys:
+        v = rem.get(k)
+        vals.append(f"`{k}` `{v}`" if v is not None else f"`{k}` unreported")
+    return ("- `klt` runner vs. submitting client, from this report's `environment.remote`: "
+            + ", ".join(vals))
 
 
 def main(argv):
@@ -131,6 +152,9 @@ def main(argv):
         if rem:
             lines.append(f"- batch job id: `{rem.get('job_id')}` (state `{rem.get('state')}`, "
                          f"`{rem.get('instance_type')}` {rem.get('lifecycle')})")
+            compat = runner_compat_line(rem)
+            if compat:
+                lines.append(compat)
         lines += model_input_lines(env)
         lines.append("")
         meas = [m["name"] for m in r["corners"][0]["measurements"]]

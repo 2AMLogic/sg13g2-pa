@@ -31,10 +31,16 @@ def test_ac_decks_carry_the_gmin_convergence_aid(build):
     cells' operating-point stepping free of the singular-matrix warning klt
     grades `error` on, so the deck line and the constant must not diverge --
     and neither may drift back to the default, which re-breaks the three cells.
+    Nor may it rise past 1e-10: that is the smallest decade clearing all three
+    125 C cells (`gen_dut_benches.py`, issue #188) and the only value whose
+    numerical inertness was measured (S-parameters within 5e-4 dB,
+    operating-point currents within 6e-5 relative), so anything higher needs
+    new equivalence evidence, not a silent edit (issue #205).
     """
     deck = build()
     assert f".options gmin={gdb.AC_GMIN:g}\n" in deck
     assert gdb.AC_GMIN > 1e-12
+    assert gdb.AC_GMIN <= 1e-10
 
 
 @pytest.mark.parametrize("build", AC_BUILDERS, ids=AC_BUILDER_IDS)
@@ -110,12 +116,13 @@ _LL_CELL = {
 }
 
 
-def _array(n_units, nx, cblock="100p"):
-    """A minimal DUT netlist: an n_units x Nx array, the bias reference, and Cblock."""
+def _array(n_units, nx, tiles=12):
+    """A minimal DUT netlist: an n_units x Nx array, the bias reference, and Cblock as
+    the committed PDK cap_cmim card (`tiles` 74.5 um unit cells, decision record 0008)."""
     return ("".join(f"XQ{i} COLL VB GND GND npn13G2 Nx={nx}\n"
                     for i in range(1, n_units + 1))
             + "XQref VREF VREF GND GND npn13G2 Nx=10\n"
-            + f"Cblock RFOUT COLL {cblock} m=1\n")
+            + f"XCblock COLL RFOUT cap_cmim w=74.5u l=74.5u m={tiles}\n")
 
 
 def test_match_network_reproduces_the_committed_derivation():
@@ -177,30 +184,40 @@ def test_match_network_absorbs_cblock_so_the_collector_sees_a_real_load():
         assert abs(rows[lab][1] - 50.0) > 20.0
 
 
+def test_cblock_nominal_is_the_cmim_model_figure():
+    """12 x 74.5 um tiles: CJ x area + CJSW x perimeter from capacitors_mod.lib, typical."""
+    assert gdb.cblock_farads(_array(14, 10)) == pytest.approx(1.0004754e-10, rel=1e-6)
+
+
 def test_match_network_reads_cblock_from_the_netlist(tmp_path, monkeypatch):
-    """A changed Cblock must move the series branch, not be assumed 100p."""
+    """A changed Cblock must move the series branch, not be assumed 100 pF."""
     base = gdb.match_network(text=_array(14, 10), cell=_LL_CELL)
-    half = gdb.match_network(text=_array(14, 10, cblock="50p"), cell=_LL_CELL)
-    assert base["cblock_f"] == pytest.approx(100e-12, rel=1e-12)
-    assert half["cblock_f"] == pytest.approx(50e-12, rel=1e-12)
+    half = gdb.match_network(text=_array(14, 10, tiles=6), cell=_LL_CELL)
+    assert base["cblock_f"] == pytest.approx(100.0475e-12, rel=1e-6)
+    assert half["cblock_f"] == pytest.approx(base["cblock_f"] / 2, rel=1e-12)
     # Same Ropt, so the plain L-section is identical and only the absorption moves.
     assert half["ls_plain_h"] == pytest.approx(base["ls_plain_h"], rel=1e-12)
     assert half["ls_h"] > base["ls_h"]
     # The deck must agree with itself: the header diagram and the embedded DUT
     # read the same netlist, so both carry the changed value -- a hand-copied
     # `100p` in the diagram would stay behind while the DUT moved (issue #187).
-    alt = tmp_path / "dut-50p.spice"
-    alt.write_text(_array(14, 10, cblock="50p"))
+    alt = tmp_path / "dut-6-tiles.spice"
+    alt.write_text(_array(14, 10, tiles=6))
     monkeypatch.setattr(gdb, "NETLIST", alt)
     header, embedded = gdb.psat_deck("match").split("* ---- DUT", 1)
-    assert "Cblock 50p, ON CHIP" in header
-    assert "Cblock 100p" not in header
-    assert "Cblock RFOUT COLL 50p m=1" in embedded
-    assert "Cblock RFOUT COLL 100p" not in embedded
+    assert f"Cblock {half['cblock_f'] * 1e12:g}p, ON CHIP" in header
+    assert f"Cblock {base['cblock_f'] * 1e12:g}p" not in header
+    assert "XCblock COLL RFOUT cap_cmim w=74.5u l=74.5u m=6" in embedded
+    assert "m=12" not in embedded
+
+
+def test_cblock_farads_refuses_a_card_without_its_geometry():
+    with pytest.raises(ValueError, match="states no l="):
+        gdb.cblock_farads(_array(14, 10).replace(" l=74.5u", ""))
 
 
 @pytest.mark.parametrize("text,count", [(_array(14, 10) * 2, 2), (_array(14, 10).replace(
-    "Cblock RFOUT COLL 100p m=1\n", ""), 0)])
+    "XCblock COLL RFOUT cap_cmim w=74.5u l=74.5u m=12\n", ""), 0)])
 def test_cblock_farads_refuses_anything_but_one_cblock_line(text, count):
     with pytest.raises(ValueError, match=f"found {count}"):
         gdb.cblock_farads(text)
@@ -269,7 +286,7 @@ def test_the_matched_deck_saves_both_the_boundary_and_the_load_nodes():
     """
     bare, match = gdb.psat_bench("bare"), gdb.psat_bench("match")
     saved = _save_set(gdb.psat_deck("match"))
-    for key in ("p_out_v", "p_out_i", "ic_sense_i"):
+    for key in ("p_out_v", "p_out_i", "ic_sense_i", "tj_rise_v"):
         assert match[key] in saved, f"{match[key]} ({key}) missing from the matched .save"
     # The two senses really are different traces here, and the same one in the bare deck.
     assert match["ic_sense_i"] != match["p_out_i"]
@@ -346,6 +363,63 @@ def test_outputs_carries_both_psat_variants():
     assert "sim/psat-sweep/psat_sweep.request.json" in paths
     assert "sim/psat-sweep/psat_sweep_match.spice" in paths
     assert "sim/psat-sweep/psat_sweep_match.request.json" in paths
+
+
+# --- the thermal vector follows the first output-array device (issue #305) ---
+#
+# Both decks save the self-heating temperature node of ONE representative array
+# device, and `psat_record.stress()` looks the same trace up again. The instance
+# name used to be typed three times; it is now derived once from the first name
+# `output_array_devices()` returns and declared on the bench as `tj_rise_v`, so
+# the `.save` lines and the reducer's lookup cannot name different devices. The
+# committed DUT's first device is XQ1, so its decks do not move a byte (the
+# byte-identity test above and `--check`); a renamed first device must move both.
+
+
+def _renamed_dut(tmp_path, first="XQoutA"):
+    """The committed DUT with ONLY its first array device renamed (issue #305's repro)."""
+    text = gdb.netlist_text().replace("XQ1 COLL VB", f"{first} COLL VB", 1)
+    alt = tmp_path / f"dut-{first.lower()}.spice"
+    alt.write_text(text)
+    return alt
+
+
+def test_tj_rise_v_is_the_first_output_array_device_in_netlist_order():
+    assert gdb.tj_rise_v(_array(3, 8)) == "v(xdut.xq1.t)"
+    # Netlist order, not alphabetical -- and never the bias reference.
+    text = ("XQz COLL VB GND GND npn13G2 Nx=10\n"
+            "XQa COLL VB GND GND npn13G2 Nx=10\n"
+            "XQref VREF VREF GND GND npn13G2 Nx=10\n")
+    assert gdb.tj_rise_v(text) == "v(xdut.xqz.t)"
+    assert "xqref" not in gdb.tj_rise_v(text)
+
+
+@pytest.mark.parametrize("variant", list(gdb.PSAT_VARIANTS))
+def test_each_deck_saves_the_benchs_thermal_vector(variant):
+    """The committed DUT's first device is XQ1, so the vector is the probe both
+    committed decks already save, and it is in each deck's `.save` set."""
+    bench = gdb.psat_bench(variant)
+    assert bench["tj_rise_v"] == gdb.tj_rise_v() == "v(xdut.xq1.t)"
+    assert bench["tj_rise_v"] in _save_set(gdb.psat_deck(variant))
+
+
+@pytest.mark.parametrize("variant", list(gdb.PSAT_VARIANTS))
+def test_a_renamed_first_device_moves_each_decks_saved_thermal_vector(tmp_path, monkeypatch,
+                                                                      variant):
+    """Issue #305: with the first array device renamed, each deck inlines no XQ1
+    instance at all, so a `.save` line still asking for `v(xdut.xq1.t)` names a
+    device the deck does not have. The bench declares the vector and the `.save`
+    line is built from it."""
+    monkeypatch.setattr(gdb, "NETLIST", _renamed_dut(tmp_path))
+    bench = gdb.psat_bench(variant)
+    deck = gdb.psat_deck(variant)
+    assert bench["tj_rise_v"] == "v(xdut.xqouta.t)"
+    saved = _save_set(deck)
+    assert bench["tj_rise_v"] in saved
+    assert "v(xdut.xq1.t)" not in saved
+    # The saved probe names a device the inlined DUT really has.
+    assert "XQoutA COLL VB GND GND npn13G2 Nx=10" in deck.split("* ---- DUT", 1)[1]
+    assert "\nXQ1 " not in deck
 
 
 # --- The matched drive grid and its batch sharding ---
@@ -437,6 +511,20 @@ def test_batch_hosts_refuses_a_timeout_no_sharding_can_rescue():
         gdb.batch_hosts(10, gdb.BATCH_MAX_JOB_S)
 
 
+def test_batch_hosts_fits_a_bound_equal_to_the_ceiling_in_one_job():
+    """The ceiling is inclusive: two units whose bound equals it share one host."""
+    timeout = (gdb.BATCH_MAX_JOB_S - gdb.BATCH_JOB_OVERHEAD_S) / 2
+    assert gdb.batch_hosts(2, timeout) == 1
+    assert gdb.batch_hosts(3, timeout) == 2
+
+
+@pytest.mark.parametrize("timeout", [0, -60])
+def test_batch_hosts_refuses_a_nonpositive_timeout(timeout):
+    """Zero or negative seconds per unit gives a job no finite capacity (issue #279)."""
+    with pytest.raises(ValueError, match="per_unit_timeout_s must be positive"):
+        gdb.batch_hosts(10, timeout)
+
+
 def test_the_matched_request_carries_the_matrix_and_the_bare_one_stays_nominal():
     """The matched bench is the PVT-matrix bench (issue #173); the bare deck's
     figures are not comparable with it (its harmonic terminations differ), so it
@@ -475,18 +563,11 @@ def test_the_matched_request_carries_the_matrix_and_the_bare_one_stays_nominal()
 # The matrix is THE declaration: the requests' axes, the two committed
 # `klt corner-matrix` files and the records' cell counts all derive from
 # PVT_PROCESS_SECTIONS x PVT_TEMP_C x PVT_VCC_V. These tests pin the cell
-# count, the crossing, and -- the reason klt_corner_id exists at all -- that
-# every (cell, drive) pair stays a distinct unit at the three decimals klt
-# rounds supply axis values to (klayout-tools#5870). No simulator or PDK.
-
-def _load_psat_record():
-    spec = importlib.util.spec_from_file_location(
-        "_psat_record_matrix", os.path.join(REPO, "sim/psat-sweep/psat_record.py"))
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
+# count, the crossing, and the crossed unit count each drive-crossed request's
+# sharding is derived from. Distinct corner ids are klt's own invariant at the
+# pinned 0.10.0: it spells supply values losslessly and refuses a duplicated id
+# at the runners' `--dry-run`, and the generator holds no screen for it. No
+# simulator or PDK.
 
 def test_the_declared_matrix_is_27_cells_at_nominal_plus_minus_10pct():
     assert gdb.PVT_PROCESS_SECTIONS == ("hbt_typ", "hbt_bcs", "hbt_wcs")
@@ -525,65 +606,58 @@ def test_the_ac_requests_declare_the_same_matrix():
         assert req["batch"]["capacity_wait_s"] == 600
 
 
-def test_the_matrix_corner_ids_are_distinct_at_three_decimals():
-    """Every (cell, drive) pair is one unit: 2862 units, 2862 distinct ids.
-
-    klt formats each supply value to three decimals in the corner id (and in
-    the artifact-directory slug), so two vamp values inside one millivolt
-    would collapse onto one unit (klayout-tools#5870). The drive grids step
-    0.8/0.4 dB, whose worst case (~1 me-ohm... ~0.96 mV at the -36 dBm floor)
-    is one bucket wide but never two points deep; this pins that.
-    """
-    # the units a submit would dispatch, expanded from the emitted request's
-    # own axis -- the same single axis the builder screened and submitted.
-    units = gdb._crossed_units(gdb.psat_request("match")["corners"]["supply_v"])
-    assert len(units) == gdb.pvt_cell_count() * len(gdb.drive_grid_match_dbm()) == 2862
-    assert gdb.assert_pvt_corner_ids_distinct(units) == 2862
+def test_the_matched_request_shards_every_crossed_unit():
+    """One unit per (cell, drive) pair -- 27 x 106 = 2862 -- and `remote.hosts`
+    follows that count through `batch_hosts`, it is never typed."""
+    grid = gdb.drive_grid_match_dbm()
+    assert len(grid) == 106
+    assert gdb.psat_request("match")["remote"]["hosts"] == gdb.batch_hosts(
+        gdb.pvt_cell_count() * len(grid), gdb.PSAT_MATCH_TIMEOUT_S)
 
 
 def test_the_corner_id_mirror_matches_klts_format():
-    """The mirror is load-bearing: it is what screens units pre-submit."""
+    """The mirror follows the pinned 0.10.0 spelling (klayout-tools#5870): a
+    supply value is `.3f` when that spelling round-trips and at full precision
+    otherwise, so two values inside one millivolt keep distinct ids. The first
+    id is the one `klt sim --dry-run` gives the committed request's first unit."""
     assert gdb.klt_corner_id("hbt_typ", {"vamp": 0.010023745, "vcc": 0.8}, 27) \
-        == "hbt_typ/vamp=0.010_vcc=0.800V/27C"
+        == "hbt_typ/vamp=0.010023745_vcc=0.800V/27C"
     assert gdb.klt_corner_id("hbt_typ", {"vamp": 2.0, "vcc": 0.88}, -40) \
         == "hbt_typ/vamp=2.000_vcc=0.880V/-40C"
     assert gdb.klt_corner_id("hbt_typ", {"vcc": 0.72}, 125) == "hbt_typ/0.720V/125C"
     assert gdb.klt_corner_id("hbt_typ", {}, 27) == "hbt_typ/novdd/27C"
+    close = {gdb.klt_corner_id("hbt_typ", {"vamp": v, "vcc": 0.8}, 27)
+             for v in (0.01001, 0.01002)}
+    assert close == {"hbt_typ/vamp=0.01001_vcc=0.800V/27C",
+                     "hbt_typ/vamp=0.01002_vcc=0.800V/27C"}
 
 
-def test_close_supply_values_are_refused_not_merged():
-    """Two drive points inside one 3-decimal bucket must fail, not collapse."""
-    units = [{"process": "hbt_typ", "temperature_c": 27,
-              "supply_v": {"vamp": v, "vcc": 0.8}} for v in (0.01001, 0.01002)]
-    with pytest.raises(ValueError, match="klayout-tools#5870"):
-        gdb.assert_pvt_corner_ids_distinct(units)
+def test_the_committed_grids_repeat_no_supply_point():
+    """With lossless spelling two units share a corner id only when their
+    supply values are equal -- the one collision the pinned klt still refuses,
+    at `--dry-run`. Neither committed drive-crossed axis repeats a (vamp, vcc)
+    pair, so both dry runs expand every declared unit."""
+    for req in (gdb.psat_request("match"), gdb.p1dbref_probe_request()):
+        axis = req["corners"]["supply_v"]
+        pairs = list(zip(axis["vamp"], axis["vcc"]))
+        assert len(set(pairs)) == len(pairs)
 
 
-def test_outputs_emits_the_matrix_files_and_refuses_a_colliding_grid(monkeypatch):
+def test_outputs_emits_the_matrix_files():
     assert gdb.PVT_MATRIX_REL in gdb.outputs()
     assert gdb.PSAT_MATCH_MATRIX_REL in gdb.outputs()
-    # A drive grid fine enough to collide at three decimals fails generation
-    # itself, so a drifting grid cannot silently merge two units.
-    real = gdb.drive_grid_match_dbm
-
-    def too_fine():
-        pts = real()
-        pts[1] = pts[0] + 1e-6          # inside one millivolt bucket
-        return pts
-
-    monkeypatch.setattr(gdb, "drive_grid_match_dbm", too_fine)
-    with pytest.raises(ValueError, match="klayout-tools#5870"):
-        gdb.outputs()
 
 
 # --- The P1dB linear-reference probe (issue #192) ---------------------------
 #
 # The spec's Output P1dB row takes its reference gain from "the linear region of
 # the same sweep (drive >= 20 dB below the compressing level)". The committed
-# matched grid cannot reach that region: its bottom (-36.0 dBm available) sits at
-# the floor klt's 3-decimal corner-id encoding allows for <= 1 dB spaced drive
-# points, and every cell's compression is only ~8-16 dB above that bottom. The
-# probe is the separate bench that measures the region the grid cannot.
+# matched grid does not reach that region: its bottom (-36.0 dBm available) was
+# set by the 3-decimal corner-id encoding of the klt 0.9.0 client it was built
+# on (the pinned 0.10.0 spells supply values losslessly; extending the grid is
+# a separate decision), and every cell's compression is only ~8-16 dB above
+# that bottom. The probe is the separate bench that measures the region the
+# grid does not.
 
 
 def test_the_reference_probe_grid_reaches_below_the_20dB_reference_line():
@@ -592,8 +666,8 @@ def test_the_reference_probe_grid_reaches_below_the_20dB_reference_line():
     the reference measurement must go for EVERY cell."""
     grid = gdb.P1DBREF_PROBE_GRID_DBM
     assert grid[0] <= gdb.PSAT_MATCH_COARSE_TOP_DBM - 20.0
-    # uniform 4 dB spacing: the finest tested that stays corner-id-distinct down to
-    # the encoding's floor (2 dB collides below -44 dBm available)
+    # uniform 4 dB spacing: the probe's committed grid, set while 2 dB still
+    # collided below -44 dBm available at the 0.9.0 encoding
     steps = {round(b - a, 6) for a, b in zip(grid, grid[1:])}
     assert steps == {4.0}
     # the top probe point IS the committed grid's bottom: the probe bridges the
@@ -601,28 +675,12 @@ def test_the_reference_probe_grid_reaches_below_the_20dB_reference_line():
     assert grid[-1] == gdb.drive_grid_match_dbm()[0]
 
 
-def test_the_reference_probe_amplitudes_stay_one_bucket_apart():
-    """Each consecutive probe amplitude rounds to a different 3-decimal bucket:
-    the encoding constraint that sets the 4 dB spacing, pinned as arithmetic."""
-    amps = [gdb.amp_v(p) for p in gdb.P1DBREF_PROBE_GRID_DBM]
-    buckets = [f"{a:.3f}" for a in amps]
-    assert len(set(buckets)) == len(buckets)
-
-
-def test_the_reference_probe_covers_every_declared_cell_with_distinct_ids():
-    # units expanded from the emitted request's own axis -- the same single
-    # axis the builder screened and submitted.
-    units = gdb._crossed_units(gdb.p1dbref_probe_request()["corners"]["supply_v"])
-    assert len(units) == gdb.pvt_cell_count() * len(gdb.P1DBREF_PROBE_GRID_DBM)
-    assert gdb.assert_pvt_corner_ids_distinct(units) == len(units)
-    # every declared cell is probed at every probe drive
-    cells = {(u["process"], u["temperature_c"], round(u["supply_v"]["vcc"], 3)) for u in units}
-    assert len(cells) == gdb.pvt_cell_count()
-
-
 def test_the_reference_probe_request_rides_the_committed_matched_deck():
     req = gdb.p1dbref_probe_request()
+    # 27 cells x 6 probe drives: every declared cell is probed at every probe
+    # drive, and the sharding follows that crossed count
     n_units = gdb.pvt_cell_count() * len(gdb.P1DBREF_PROBE_GRID_DBM)
+    assert n_units == 162
     # same committed deck the matrix bench uses (the probe changes NO bench
     # fact: load, terminations and extraction nodes are the matched bench's)
     assert req["netlist"] == "psat_sweep_match.spice"
@@ -641,13 +699,49 @@ def test_the_reference_probe_request_rides_the_committed_matched_deck():
         assert have == got
 
 
-def test_outputs_emits_the_reference_probe_request_and_refuses_a_colliding_one(monkeypatch):
+def test_outputs_emits_the_reference_probe_request():
     assert gdb.P1DBREF_PROBE_REQUEST_REL in gdb.outputs()
-    real = gdb.P1DBREF_PROBE_GRID_DBM
 
-    def colliding():
-        return list(real[:2]) + [real[1] + 1e-6]      # inside one millivolt bucket
 
-    monkeypatch.setattr(gdb, "P1DBREF_PROBE_GRID_DBM", colliding())
-    with pytest.raises(ValueError, match="klayout-tools#5870"):
-        gdb.outputs()
+# --- The public deck helpers the Monte Carlo pilot shares (issue #267) -----
+
+
+def test_dut_header_stamps_the_requested_generator():
+    """`dut_header(generator=...)` names the file that really writes the deck.
+
+    `sim/mc-pilot/mc_op.spice` is written by `gen_mc_pilot.py` out of this
+    module's header and DUT block. Before the `generator` argument the pilot
+    spliced its own name into line 2 by index, one line above the DUT sha256
+    line, so a line inserted in the header would have been clobbered instead.
+    """
+    default = gdb.dut_header("A title", ["a line"])
+    assert default.splitlines()[1] == \
+        "* GENERATED by sim/lib/gen_dut_benches.py -- do not edit; rerun it."
+    pilot = gdb.dut_header("A title", ["a line"],
+                           generator="sim/mc-pilot/gen_mc_pilot.py")
+    assert pilot.splitlines()[1] == \
+        "* GENERATED by sim/mc-pilot/gen_mc_pilot.py -- do not edit; rerun it."
+    assert pilot.splitlines()[0] == default.splitlines()[0]
+    assert pilot.splitlines()[2:] == default.splitlines()[2:]
+    assert pilot.endswith("\n")
+
+
+def test_ac_options_take_the_timeout_and_keep_the_committed_key_order():
+    """The pilot overrides only `timeout_s`; the key order is the committed JSON's."""
+    keys = ["timeout_s", "keep_artifacts", "waveforms", "capture_only",
+            "complex_vectors", "save_vectors"]
+    assert list(gdb.ac_options()) == keys
+    assert gdb.ac_options()["timeout_s"] == gdb.AC_TIMEOUT_S
+    pilot = gdb.ac_options(timeout_s=120)
+    assert list(pilot) == keys
+    assert pilot["timeout_s"] == 120
+    without_timeout = {k: v for k, v in gdb.ac_options().items() if k != "timeout_s"}
+    assert {k: v for k, v in pilot.items() if k != "timeout_s"} == without_timeout
+
+
+def test_ac_gain_request_is_built_from_ac_gain_analysis(monkeypatch):
+    """`ac_gain_analysis()` is the one definition of the AC-gain sweep."""
+    sentinel = {"kind": "ac", "args": "lin 3 1e9 2e9"}
+    monkeypatch.setattr(gdb, "ac_gain_analysis", lambda: dict(sentinel))
+    assert gdb.ac_gain_request()["analysis"] == sentinel
+    assert gdb.ac_stability_request()["analysis"] != sentinel

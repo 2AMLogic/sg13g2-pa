@@ -30,9 +30,7 @@
 set -euo pipefail
 
 # --------------------------------------------------------------------------
-# Pins. These are the single source of truth; sim/pdk.json's
-# "osdi_toolchain" block restates them as a greppable fact sheet (that file
-# is documentation, not consumed by tooling). Keep the two in sync.
+# Pins. Single source of truth for the OpenVAF compiler and OSDI build.
 # --------------------------------------------------------------------------
 OPENVAF_REPO="OpenVAF/OpenVAF-Reloaded"
 OPENVAF_TAG="v24.0.1mob"
@@ -167,7 +165,7 @@ EOF
 # actually loadable by the ngspice on PATH. Cheap enough to call from a
 # run_*.sh preflight.
 # --------------------------------------------------------------------------
-# ngspice-44 is the first release that accepts OSDI >= 0.4 (see sim/toolchain.json).
+# ngspice-44 is the first release that accepts OSDI >= 0.4.
 NGSPICE_OSDI_MIN_MAJOR=44
 REQUIRED_OSDI=(psp103.osdi psp103_nqs.osdi r3_cmc.osdi mosvar.osdi)
 

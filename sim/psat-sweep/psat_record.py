@@ -28,9 +28,7 @@ import hashlib
 import json
 import math
 import os
-import re
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -39,8 +37,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import gen_dut_benches as gdb  # noqa: E402
 import rf_extract as rx  # noqa: E402
 import spec_rows as sr  # noqa: E402
-from finding_trackers import POWER_ROWS, STABILITY_AND_MATCH, line_md, plural, units_md  # noqa: E402
+from batch_provenance import remote_md, sharded_run_md  # noqa: E402
+from deck_provenance import measured_deck, model_summary, reported_digest
+from finding_trackers import POWER_ROWS, STABILITY_AND_MATCH, line_md, units_md  # noqa: E402
 from provenance import commit_line  # noqa: E402
+from pvt_cells import cell_md, cell_of, rung  # noqa: E402
 # The (P) breakdown minima and the (M) model window live once, in sim/lib/device_limits.py
 # (provenance marked there); the bench facts live once in gen_dut_benches.py, which
 # generates this bench's deck. Nothing below is a retyped number, and the record prose
@@ -57,7 +58,7 @@ N_UNITS, NX = gdb.output_array()   # output-array devices sharing COLL/VB, and t
 IC_MAX_PER_DEVICE = IC_WIN_PER_NX * NX
 
 
-def stress(t, s, ex, ambient_c, ic_sense):
+def stress(t, s, ex, ambient_c, ic_sense, tj_sense):
     """Peaks and window fractions over the extraction's integer-period window.
 
     ``ic_sense`` names the trace carrying the current leaving RFOUT into whatever is
@@ -66,6 +67,12 @@ def stress(t, s, ex, ambient_c, ic_sense):
     that current; through an output network it is not (a shunt branch takes part of it),
     so the bench declares the node and this never guesses it. Getting it wrong would
     move every `Ic pk mA` and `frac_ic_outside` with nothing raised.
+
+    ``tj_sense`` names the trace carrying the representative array device's
+    self-heating temperature rise -- the bench's ``tj_rise_v``, derived from the first
+    name `output_array_devices()` returns and the same key the deck's `.save` line is
+    built from (issue #305). Keeping a literal instance name here would ask the
+    waveform for a device a renamed DUT no longer has.
     """
     t0 = ex["window_start_s"]
     t1 = t0 + ex["window_periods"] / F0
@@ -73,7 +80,7 @@ def stress(t, s, ex, ambient_c, ic_sense):
     vc = s["v(xdut.coll)"][m]
     vb = s["v(xdut.vb)"][m]
     ic = (s["i(l.xdut.lchoke)"][m] - s[ic_sense][m]) / N_UNITS
-    tj_rise = s["v(xdut.xq1.t)"][m]
+    tj_rise = s[tj_sense][m]
     vcb = vc - vb
     tj = ambient_c + tj_rise
     frac = lambda mask: float(np.mean(mask))   # noqa: E731  (uniform-ish step; reported as sample fraction)
@@ -92,230 +99,28 @@ def stress(t, s, ex, ambient_c, ic_sense):
     return out
 
 
-def _remote_md(remote):
-    """The `remote` block for the record's Conditions bullet.
-
-    A single-job submit is printed whole, as it always has been. A **sharded** one
-    (`request.remote.hosts > 1`, which the matched bench sets) comes back as
-    `{"fleet": [... one full block per shard ...]}`, and each block carries the worker's
-    whole environment capture -- ten of them is some 15 kB of JSON in one bullet, which
-    buries the record it is supposed to annotate. Summarize those to the identity a
-    record actually needs: how many shards, which jobs, and the instance/region/engine
-    they agreed on. The full blocks stay in the committed
-    `corners/<id>/psat_sweep_match.report.json`, which is where someone auditing the run
-    would look anyway.
-
-    The summary is **round-local**: after a `--resume` run this report's fleet is the
-    LAST round's launched set, not the whole run's (issue #194) -- the whole-run
-    picture is `_sharded_run_md`'s to state, next to this line.
-    """
-    if not isinstance(remote, dict):
-        return remote
-    fleet = remote.get("fleet")
-    if not isinstance(fleet, list) or not fleet:
-        return remote
-    def uniq(key):
-        vals = sorted({str(s.get(key)) for s in fleet if s.get(key) is not None})
-        return ", ".join(vals) if vals else "n/a"
-    ids = ", ".join(str(s.get("job_id", "?")) for s in fleet)
-    if len(fleet) > 20:
-        ids = ", ".join(str(s.get("job_id", "?")) for s in fleet[:20]) \
-            + f", ... (+{len(fleet) - 20} more)"
-    elapsed = [s.get("elapsed_seconds") for s in fleet if s.get("elapsed_seconds") is not None]
-    elapsed_range = f"{min(elapsed)}-{max(elapsed)} s" if elapsed else "n/a"
-    # Round-local wall clock from the fleet blocks' own client timestamps: first
-    # submit (launch stamp where a block carries no submit stamp -- that happens
-    # on resumed shards) to last terminal state, within THIS round only.
-    wall = "n/a"
-    starts = [_ts(s.get("client_submitted_at")) or _ts(s.get("client_launched_at"))
-              for s in fleet]
-    starts = [t for t in starts if t is not None]
-    ends = [t for s in fleet if (t := _ts(s.get("client_status_terminal_at"))) is not None]
-    if starts and ends:
-        wall = f"{(max(ends) - min(starts)).total_seconds():.0f} s"
-    return (f"{len(fleet)} fleet shards in this report's final round (round-local); "
-            f"provider {uniq('provider')}; "
-            f"region {uniq('region')}; instance_type {uniq('instance_type')}; "
-            f"lifecycle {uniq('lifecycle')}; runner klt {uniq('runner_klt_version')}; "
-            f"elapsed {elapsed_range}; round-local wall clock (first evidenced "
-            f"submit or launch to last evidenced terminal) {wall}; "
-            f"job ids: {ids}"
-            + "  -- full per-shard environment capture in corners/<id>/*.report.json")
-
-
-def _ts(x):
-    """Read an offset-aware artifact timestamp in UTC, if present and usable."""
-    if not isinstance(x, str):
-        return None
-    try:
-        timestamp = datetime.fromisoformat(x.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return timestamp.astimezone(timezone.utc) if timestamp.tzinfo else None
-
-
-# Only these messages establish the action. A status mention, capacity refusal
-# or submission in an earlier attempt does not date a job's launch.
-_JOB_EVENT = re.compile(
-    r"batch job (klt-sim-[0-9a-f]+) "
-    r"(submitting\b|launched; re-attach\b|had been submitted but never launched; launched it\b)"
-)
-
-
-def _rounds_md(run, bench):
-    """Group distinct submissions and launches by the log that records the event."""
-    numbered = {}
-    unnumbered = []
-    initial = run / f"{bench}.stderr"
-    if initial.is_file():
-        numbered[0] = [initial]
-    for path in sorted(run.glob(f"{bench}.resume*.stderr")):
-        match = re.fullmatch(r"resume([1-9][0-9]*)(?:\..+)?\.stderr",
-                             path.name[len(bench) + 1:])
-        if match:
-            numbered.setdefault(int(match[1]), []).append(path)
-        else:
-            unnumbered.append(path)
-
-    def label(i):
-        return f"resume{i}" if i else "initial"
-
-    groups = [(label(i), numbered[i]) for i in sorted(numbered)]
-    groups.extend((f"unnumbered resume (`{p.name}`)", [p]) for p in unnumbered)
-    if not groups:
-        return ["no submit stderr found for the initial or resume rounds"], set()
-
-    lines = []
-    all_launched = set()
-    for name, paths in groups:
-        submitted, launched = set(), set()
-        for path in paths:
-            with path.open(errors="replace") as fh:
-                for line in fh:
-                    event = _JOB_EVENT.search(line)
-                    if event:
-                        ids = submitted if event[2] == "submitting" else launched
-                        ids.add(event[1])
-        launch_word = "launch" if len(launched) == 1 else "launches"
-        lines.append(f"{name}: {len(submitted)} submitted, {len(launched)} {launch_word} logged")
-        all_launched.update(launched)
-
-    summary = [f"{plural(len(numbered), 'identified attempt')} evidenced by stderr ({'; '.join(lines)})"]
-    missing = []
-    if 0 not in numbered:
-        missing.append("initial")
-    previous = 0
-    for i in sorted(numbered):
-        if i > previous + 1:
-            first, last = label(previous + 1), label(i - 1)
-            missing.append(first if first == last else f"{first} through {last}")
-        previous = i
-    if missing:
-        summary.append(f"missing round logs: {', '.join(missing)}")
-    if unnumbered:
-        summary.append("the unnumbered resume logs do not establish their round numbers")
-    elif len(numbered) == 1 and 0 in numbered:
-        summary.append("only the initial submit log is available")
-    return summary, all_launched
-
-
-def _artifact(path):
-    try:
-        with path.open() as fh:
-            record = json.load(fh)
-    except (OSError, ValueError):
-        return {}
-    return record if isinstance(record, dict) else {}
-
-
-def _sharded_run_md(rid, run_dir, bench, request_path, remote):
-    """Describe the run using only the artifacts saved alongside its report."""
-    run = Path(run_dir)
-    saved_request = run / f"{bench}.request.json"
-    if request_path and Path(request_path).resolve().parent == run.resolve():
-        saved_request = Path(request_path)
-    request_remote = _artifact(saved_request).get("remote")
-    declared = request_remote.get("hosts") if isinstance(request_remote, dict) else None
-    source = "saved request (`remote.hosts`)"
-    if declared is None:
-        declared = _artifact(run / f"{bench}.dry-run.json").get("hosts")
-        source = "run's dry-run manifest (`hosts`)"
-    if declared is None:
-        o = ["declared shards per attempt unknown (no host count in the saved request or dry-run manifest)"]
-    else:
-        o = [f"the {source} declares {declared} shards per attempt"]
-
-    rounds, logged_ids = _rounds_md(run, bench)
-    o.extend(rounds)
-    receipts, launches, completions = set(), [], {}
-    for path in (run / bench).glob("*/batch-receipt-*.json"):
-        receipt = _artifact(path)
-        job = receipt.get("job_id")
-        start, end = _ts(receipt.get("launched_at")), _ts(receipt.get("completed_at"))
-        if job and (start or end):
-            receipts.add(job)
-            if start:
-                launches.append(start)
-            if end:
-                completions[job] = max(end, completions.get(job, end))
-
-    fleet = remote.get("fleet", [])
-    fleet_ids = {s["job_id"] for s in fleet if s.get("job_id")}
-    distinct = logged_ids | receipts | fleet_ids
-    o.append(f"{plural(len(distinct), 'distinct launched job ID')} evidenced across round logs, "
-             f"timed receipts and final fleet ({len(logged_ids)} in launch messages, "
-             f"{len(receipts)} with timed receipts, {len(fleet_ids)} in final fleet)")
-    if receipts - logged_ids:
-        o.append(f"no round launch message for {plural(len(receipts - logged_ids), 'receipt-backed job ID')}")
-    if not receipts:
-        o.append(f"no timestamped launch or completion receipts found under `corners/{rid}/{bench}/`")
-
-    if launches and completions:
-        start, end = min(launches), max(completions.values())
-        o.append(f"receipt interval, first evidenced launch {start:%Y-%m-%dT%H:%M:%SZ} "
-                 f"to last evidenced completion {end:%Y-%m-%dT%H:%M:%SZ} = "
-                 f"{(end - start).total_seconds():.0f} s (launch-to-completion, "
-                 f"idle gaps included)")
-    else:
-        o.append("the launch-to-completion span is unknown without both receipt endpoints")
-    incomplete = len(receipts - completions.keys())
-    if incomplete:
-        o.append(f"no completion timestamp for {plural(incomplete, 'receipt-backed job')}")
-    submitted = sum(_ts(s.get("client_submitted_at")) is not None for s in fleet)
-    o.append(f"{submitted} of {len(fleet)} final-fleet entries carry `client_submitted_at`; "
-             "final-round stamps alone cannot date the whole run's first submission")
-    # -- the stale tail flags the final report can carry after a resume -------
-    if remote.get("resumable") or remote.get("unlaunched_shards"):
-        o.append("the final report's fleet line above is round-local -- the LAST "
-                 "round's launched set -- and its `unlaunched_shards` / "
-                 "`resumable` fields describe that round's tail, not the whole "
-                 "run -- whole-run completion is the committed corner-matrix "
-                 "report verdict")
-    return "Sharded run provenance (whole run): " + "; ".join(o) + "."
-
-
 def _rung_psat(red):
     if red is None or red.get("psat_dbm") is None:
         return None
-    return _rung(red["psat_dbm"] > sr.PSAT_TARGET_DBM, red["psat_dbm"] > sr.PSAT_FALLBACK_DBM)
+    return rung(red["psat_dbm"] > sr.PSAT_TARGET_DBM, red["psat_dbm"] > sr.PSAT_FALLBACK_DBM)
 
 
 def _rung_p1db(red):
     if red is None or red.get("p1db_out_dbm") is None:
         return None
-    return _rung(red["p1db_out_dbm"] > sr.P1DB_TARGET_DBM, red["p1db_out_dbm"] > sr.P1DB_FALLBACK_DBM)
+    return rung(red["p1db_out_dbm"] > sr.P1DB_TARGET_DBM, red["p1db_out_dbm"] > sr.P1DB_FALLBACK_DBM)
 
 
 def _rung_pae(red):
     if red is None or red.get("peak_pae") is None:
         return None
-    return _rung(red["peak_pae"] > sr.PAE_TARGET, red["peak_pae"] > sr.PAE_FALLBACK)
+    return rung(red["peak_pae"] > sr.PAE_TARGET, red["peak_pae"] > sr.PAE_FALLBACK)
 
 
 def _rung_s11(s11_db):
     if s11_db is None:
         return None
-    return _rung(s11_db < sr.S11_TARGET_DB, s11_db < sr.S11_FALLBACK_DB)
+    return rung(s11_db < sr.S11_TARGET_DB, s11_db < sr.S11_FALLBACK_DB)
 
 
 def _findings_md(cells):
@@ -379,15 +184,6 @@ def label(st):
     return "; ".join(tags) if tags else "inside window, within breakdown minima"
 
 
-def _cell_md(cell):
-    return f"`{cell['process']}` / {cell['temperature_c']:g} C / {cell['vcc']:g} V"
-
-
-def _rung(ok_target, ok_fallback):
-    """A row verdict rung: met (Target), fallback, or missed (below Fallback)."""
-    return "met" if ok_target else ("fallback" if ok_fallback else "missed")
-
-
 def _worst_stress(pts):
     """The worst per-device stress over a cell's whole sweep, and where it sits."""
     worst_pt = max(pts, key=lambda p: p["stress"]["vce_pk_v"])
@@ -402,12 +198,42 @@ def _worst_stress(pts):
     return out
 
 
+def _tj_scope_md(what):
+    """DR 0004's scope statement for the `Tj` figures ``what`` names.
+
+    Every `Tj` this record quotes is a transient peak (`stress()` takes the max of
+    `ambient + v(x<inst>.t)` over the extraction window), and DR 0004 rules that
+    such a figure stays labelled **self-heating unverified (transient peak and
+    settling)** until a time-domain known-answer check exists: the
+    known-answer-thermal check runs an `op` analysis, which sets `cth` to zero and
+    so cannot see the peak's value or its settling. One function, so the
+    nominal-cell and PVT-matrix records cannot word it differently (issues #203,
+    #234).
+    """
+    return [
+        (f"{what}: **self-heating unverified (transient peak and settling)** per "
+         "DR 0004 (`spec/decision-records/0004-discharge-q4-thermal-node-check.md`). "
+         "What is checked: the self-heating thermal node every `Tj` figure here comes "
+         "from is **known-answer checked at DC** in `sim/known-answer-thermal/` "
+         "(issue #115; record `20261114-205927-00b692a`) -- the DC `rth` network, the "
+         "device-to-node power path, and that the 4-terminal node probed as "
+         "`v(x<inst>.t)` is the node the check drove -- DR 0004's **thermal-node "
+         "verified (DC)**."),
+        "",
+        ("What is **not** checked: `cth` or a thermal time constant, and with them "
+         "the figures' own values and their settling -- `Tj max C` is the peak of a "
+         "transient waveform, and through `cth·dΔT/dt + ΔT/rth = P(t)` both depend "
+         "on `cth`, which the check's `op` analysis sets to zero, so a wrong `cth` "
+         "would pass every check in the record."),
+    ]
+
+
 def verified_dut(rep, deck, netlist):
     """Tie the DUT bytes to the generated deck klt actually simulated."""
     content = deck.read_bytes()
     deck_hash = "sha256:" + hashlib.sha256(content).hexdigest()
     reported = rep.get("provenance", {}).get("input", {}).get("content_hash")
-    if reported != deck_hash:
+    if reported != deck_hash or reported_digest(rep) != deck_hash.removeprefix("sha256:"):
         raise ValueError(f"{deck}: deck hash {deck_hash} differs from klt input {reported!r}")
     net_bytes = netlist.read_bytes()
     net_hash = hashlib.sha256(net_bytes).hexdigest()
@@ -418,7 +244,7 @@ def verified_dut(rep, deck, netlist):
 
 
 def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
-                  cell_order, by_cell, out_json, run_dir=None, request_path=None):
+                  by_cell, out_json, run_dir=None):
     """The PVT-matrix record (issue #173): one reduction per cell, per-cell
     ratified-row verdicts, per-cell breakdown/window labels -- all provisional
     while the Supply row is DRAFT. ``run_dir`` (issue #194)
@@ -447,8 +273,7 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
     netlist_link = os.path.relpath(netlist, record_dir)
     n_cells_declared = gdb.pvt_cell_count()
     cells = []
-    for key in cell_order:
-        grp = by_cell[key]
+    for grp in by_cell.values():
         grp["points"].sort(key=lambda p: p["p_in_w"])
         red, red_err = None, None
         try:
@@ -463,21 +288,24 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
                       "worst_stress": _worst_stress(grp["points"]) if grp["points"] else None})
 
     # The row summary the README's failing-row list is drawn from: every row's
-    # worst cell (the spec binds the worst cell as the figure).
+    # worst cell (the spec binds the worst cell as the figure). Each row names
+    # its own worst-case direction: the `>` rows (Psat, output P1dB, peak PAE)
+    # are worst at the minimum, the `<` row (S11, in dB) at the maximum; a row
+    # no cell has a figure for stays null.
     def _fig(cell, key):
         return cell["reduction"] and cell["reduction"].get(key)
 
-    def _worst(key, agg):
+    def _worst(agg, pick):
         vals = [agg(c) for c in cells if agg(c) is not None]
-        return min(vals) if vals else None
+        return pick(vals) if vals else None
 
     row_summary = {}
     if cells:
         row_summary = {
-            "psat_worst_dbm": _worst("psat_dbm", lambda c: _fig(c, "psat_dbm")),
-            "p1db_worst_dbm": _worst("p1db_out_dbm", lambda c: _fig(c, "p1db_out_dbm")),
-            "pae_worst": _worst("peak_pae", lambda c: _fig(c, "peak_pae")),
-            "s11_large_worst_db": _worst(None, lambda c: c["s11_large_worst_db"]),
+            "psat_worst_dbm": _worst(lambda c: _fig(c, "psat_dbm"), min),
+            "p1db_worst_dbm": _worst(lambda c: _fig(c, "p1db_out_dbm"), min),
+            "pae_worst": _worst(lambda c: _fig(c, "peak_pae"), min),
+            "s11_large_worst_db": _worst(lambda c: c["s11_large_worst_db"], max),
         }
 
     json.dump({"record_id": rid, "variant": variant, "bench": bench["name"],
@@ -504,11 +332,11 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
       "finding about where the design stands.")
     w("")
     if net is not None:
-        w("**Simulated** (ngspice transient) through **ideal passives, off-chip match**: "
-          "the DUT's own `Lchoke`, `Cblock`, `Cin` and every element of the off-chip "
-          "L-section are lossless with no self-resonance; **no inductor model is used** "
-          "(DR 0001 D-1 still deferred), so P_Out/PAE are not quotable as an on-chip "
-          "output-network result. The bench evidences the spec's **Fallback** "
+        w("**Simulated** (ngspice transient), **ideal choke, off-chip match**: the DUT's "
+          "own `Lchoke` and every element of the off-chip L-section are lossless with no "
+          "self-resonance; **no inductor model is used** (DR 0001 D-1 still deferred), so "
+          "P_Out/PAE are not quotable as an on-chip output-network result. "
+          "The bench evidences the spec's **Fallback** "
           "Output-port cell's boundary convention only; the Target (on-chip match) cell "
           "stays unevidenced. Its harmonic terminations are set by the network, so its "
           "figures are **not compared** with the bare-50-ohm bench's.")
@@ -528,11 +356,7 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
       "`klt corner-matrix` checked the request before submit and the report after "
       f"(committed verdicts: `corners/{rid}/{bench['name']}.corner-matrix-{{request,report}}.json`); "
       f"this report covers {len(cells)} of {n_cells_declared} declared cells.")
-    w("- **R/C process sections**: the spec pairs `res_*` / `cap_*` sections with the HBT "
-      "corner of the same name, but the DUT's `Rb`, `Cin`, `Cblock` and `Lchoke` are "
-      f"ideal ngspice elements in the [DUT netlist]({netlist_link}), so **no R/C corner "
-      "applies to them**; only the HBT section moves. When real passive models land, "
-      "the matrix gains the paired sections.")
+    w("- " + model_summary(rep, deck))
     w("- **The bare deck stays nominal-only** (`psat_sweep.request.json`, one cell): the "
       "ratified rows are judged on this matched bench, and the bare deck's flat-50-ohm "
       "harmonic terminations make its P_Out/PAE not comparable with it, so a 27-cell "
@@ -548,11 +372,11 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
     w(commit_line(git_sha, dirty))
     w(f"- klt {klt_v}; {ng_v}; PDK per `sim/pdk.json`.")
     w(f"- Backend: `{rep.get('environment', {}).get('backend', 'see report')}`; "
-      f"remote: `{_remote_md(rep.get('environment', {}).get('remote', 'n/a'))}`.")
+      f"remote: `{remote_md(rep.get('environment', {}).get('remote', 'n/a'))}`.")
     _remote = rep.get("environment", {}).get("remote")
     if (run_dir and isinstance(_remote, dict)
             and isinstance(_remote.get("fleet"), list)):
-        w(f"- {_sharded_run_md(rid, run_dir, bench['name'], request_path, _remote)}")
+        w(f"- {sharded_run_md(rid, run_dir, bench['name'], _remote)}")
     w("")
     w("## Per-cell figures and ratified-row verdicts")
     w("")
@@ -577,11 +401,15 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
         stress_md = "-- | -- | -- | --" if st is None else (
             f"{st['vce_pk_v']:.3f} | {st['vcb_pk_v']:.3f} | {st['tj_max_c']:.1f} "
             f"| {label(st)}")
-        w(f"| {_cell_md(c['cell'])} "
+        w(f"| {cell_md(c['cell'])} "
           f"| {fig('psat_dbm', '{:.2f}')} | {fig('p1db_out_dbm', '{:.2f}')} "
           f"| {pae_pct} | {s11} "
           f"| {stress_md} | {_rung_psat(red) or '--'} | {_rung_p1db(red) or '--'} "
           f"| {_rung_pae(red) or '--'} | {_rung_s11(c['s11_large_worst_db']) or '--'} |")
+    w("")
+    for ln in _tj_scope_md("The `Tj max C` column above and each cell's \"Worst stress\" "
+                           "bullet under Per-cell detail"):
+        w(ln)
     w("")
     w(f"Rungs are against the RATIFIED rows (Target / Fallback): Psat > "
       f"{sr.PSAT_TARGET_DBM:g} / > {sr.PSAT_FALLBACK_DBM:g} dBm; output P1dB > "
@@ -611,7 +439,7 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
     w("")
     for c in cells:
         red, st, fl = c["reduction"], c["worst_stress"], c["failures"]
-        head = _cell_md(c["cell"])
+        head = cell_md(c["cell"])
         w(f"### {head}")
         w("")
         if red:
@@ -654,31 +482,24 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
     return 0 if any(c["points"] for c in cells) else 1
 
 
-def main(argv):
-    variant, rid, git_sha, dirty, klt_v, ng_v, report_path, out_json = argv[1:9]
-    bench = gdb.psat_bench(variant)       # raises ValueError on an unknown variant
-    net = bench["network"]
-    rep = json.load(open(report_path))
-    run_dir = os.path.dirname(os.path.abspath(report_path))
+def extract_corners(rep, bench):
+    """Per-corner extraction shared by the Psat matrix and P1dB-probe reducers.
+
+    Returns (points, failures). The cell is carried on every failure (the report
+    names process/temperature/supply even for an errored corner), so a cell none of
+    whose units produced figures still appears -- as a finding, never as a silent
+    absence.
+    """
     points, failures = [], []
-    for c in rep["corners"]:
+    for c in rep.get("corners", []):
         cid = c.get("corner_id", "?")
+        cell = cell_of(c)
         if c.get("status") != "pass":
-            # The cell is carried on the failure (the report names process/
-            # temperature/supply even for an errored corner), so a cell none of
-            # whose units produced figures still appears below -- as a finding, never
-            # as a silent absence.
             failures.append({"corner_id": cid, "code": f"KLT_STATUS_{c.get('status')}",
-                             "cell": {"process": c.get("process", "?"),
-                                      "temperature_c": float(c.get("temperature_c", 27)),
-                                      "vcc": float((c.get("supply_v") or {}).get(
-                                          "vcc", gdb.VCC_NOM_V))}})
+                             "cell": cell})
             continue
         amp = c["supply_v"]["vamp"]
         pav = amp * amp / (8 * RS)
-        cell = {"process": c.get("process", "?"),
-                "temperature_c": float(c.get("temperature_c", 27)),
-                "vcc": float(c["supply_v"].get("vcc", gdb.VCC_NOM_V))}
         try:
             t, s = rx.load_klt_waveform(c["artifacts"]["waveform"])
             # P_out and the harmonics from the LOAD's own V and I (spec: "DFT of the
@@ -689,34 +510,45 @@ def main(argv):
             ex = {k: (float(v) if isinstance(v, (np.floating,)) else v) for k, v in ex.items()}
             ex["p_avail_dbm"] = rx.dbm(pav)
             ex["s11_large_db"] = 10 * math.log10(max(1 - ex["p_in_w"] / pav, 1e-12))
-            ex["stress"] = stress(t, s, ex, c.get("temperature_c", 27), bench["ic_sense_i"])
+            ex["stress"] = stress(t, s, ex, c.get("temperature_c", 27), bench["ic_sense_i"],
+                                  bench["tj_rise_v"])
             ex["corner_id"] = cid
             ex["cell"] = cell
             points.append(ex)
         except rx.ExtractError as e:
             failures.append({"corner_id": cid, "p_avail_dbm": rx.dbm(pav),
                              "code": e.code, "message": str(e), "cell": cell})
+    return points, failures
+
+
+def main(argv):
+    variant, rid, git_sha, dirty, klt_v, ng_v, report_path, out_json = argv[1:9]
+    path = Path(__file__).with_name(gdb.psat_bench_name(variant) + ".spice")
+    rep = json.load(open(report_path))
+    run_dir = Path(report_path).resolve().parent
+    deck = measured_deck(path, reported_digest(rep), run_dir)
+    bench = gdb.psat_bench(variant, text=deck.read_text() if deck else None)
+    net = bench["network"]
+    points, failures = extract_corners(rep, bench)
     # Group by PVT cell. One cell -> the nominal-cell record this bench has
     # always written; several -> the matrix record (issue #173): one reduction
     # per cell, never one reduction over the whole report (points from
     # different cells are not one drive sweep).
-    cell_order, by_cell = [], {}
+    by_cell = {}
     for p in points:
         key = (p["cell"]["process"], p["cell"]["temperature_c"], p["cell"]["vcc"])
         if key not in by_cell:
             by_cell[key] = {"cell": p["cell"], "points": [], "failures": []}
-            cell_order.append(key)
         by_cell[key]["points"].append(p)
     for f in failures:
         key = (f["cell"]["process"], f["cell"]["temperature_c"], f["cell"]["vcc"])
         if key not in by_cell:
             by_cell[key] = {"cell": f["cell"], "points": [], "failures": []}
-            cell_order.append(key)
         by_cell[key]["failures"].append(f)
 
-    if len(cell_order) > 1:
+    if len(by_cell) > 1:
         return render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
-                             cell_order, by_cell, out_json,
+                             by_cell, out_json,
                              run_dir=run_dir)
 
     points.sort(key=lambda p: p["p_in_w"])
@@ -733,20 +565,21 @@ def main(argv):
 
     o = []
     w = o.append
+    models = model_summary(rep, deck)
     w(f"# psat-sweep record {rid}")
     w("")
     if net is None:
-        w("**Simulated** (ngspice transient), nominal cell only, **through ideal passives** "
-          "(`Lchoke`, `Cblock`, `Cin` of the DUT are lossless with no self-resonance; no inductor model "
-          "is used). P_out, PAE and the harmonics below are not quotable as an on-chip output-network "
+        w("**Simulated** (ngspice transient), nominal cell only. `Lchoke` of the DUT is **ideal** "
+          f"(lossless, no self-resonance; no inductor model is used). {models} "
+          "P_out, PAE and the harmonics below are not quotable as an on-chip output-network "
           "result (spec: Output port / match, Inductor / passive models). Not a pass/fail claim; this "
           "record shows the bench runs cold. Topology DR 0003 is PROPOSED, Supply is DRAFT.")
     else:
-        w("**Simulated** (ngspice transient), nominal cell only, **through ideal passives, "
-          "off-chip match**. The DUT's own `Lchoke`, `Cblock` and `Cin` are lossless with no "
-          "self-resonance, and so is every element of the off-chip matching network below: it is "
-          "an **ideal, lossless** L-section with no Q and no self-resonance, and **no inductor "
-          "model is used** (DR 0001 D-1, the inductor-model source, is still deferred). "
+        w("**Simulated** (ngspice transient), nominal cell only, **ideal choke, "
+          "off-chip match**. The DUT's own `Lchoke` is lossless with no self-resonance, and "
+          "so is every element of the off-chip matching network below: it is an **ideal, "
+          "lossless** L-section with no Q and no self-resonance, and **no inductor model is "
+          f"used** (DR 0001 D-1, the inductor-model source, is still deferred). {models} "
           "P_out, PAE and the harmonics below are therefore **not** quotable as an on-chip "
           "output-network result (spec: Output port / match, Inductor / passive models).")
         w("")
@@ -756,7 +589,8 @@ def main(argv):
           "and by that same spec row a real off-chip network's loss is **not counted as the "
           "chip's**, so none is modelled here. The **Target** cell (50 ohm, *on-chip* output "
           "match) stays **unevidenced** while DR 0001 D-1 is open. **This is not a pass/fail "
-          "claim** for any row: it is one cell (`hbt_typ`, 27 C, Vcc 0.8 V), and Psat, P1dB and "
+          f"claim** for any row: it is one cell (`{gdb.PROCESS_NOM}`, {gdb.TEMP_NOM_C:g} C, "
+          f"Vcc {gdb.VCC_NOM_V:g} V), and Psat, P1dB and "
           "Peak PAE bind every PVT cell with the worst cell as the figure (T1 item 5). "
           "Topology DR 0003 is PROPOSED, Supply is DRAFT.")
     w("")
@@ -779,7 +613,7 @@ def main(argv):
     w(f"- klt {klt_v}; {ng_v}; PDK per `sim/pdk.json`; "
       "known-answer check of the extractor: `sim/known-answer/` (run before DUT records).")
     w(f"- Backend: `{rep.get('environment', {}).get('backend', 'see report')}`; "
-      f"remote job: `{_remote_md(rep.get('environment', {}).get('remote', 'n/a'))}`.")
+      f"remote job: `{remote_md(rep.get('environment', {}).get('remote', 'n/a'))}`.")
     w("")
     if net is not None:
         ll = net["loadline_cell"]
@@ -787,7 +621,7 @@ def main(argv):
         w("")
         w("**The chip boundary is `RFOUT`** (`design/README.md`: \"`RFOUT` is the off-chip "
           "match boundary\"). On the **chip** side: the DUT only -- its output array and "
-          f"`Lchoke`, `Cblock`, `Cin`. **Off** chip: the sense source `Vbsense`, `Lmatch`, "
+          "`Lchoke` (ideal), `Cblock` and `Cin`. **Off** chip: the sense source `Vbsense`, `Lmatch`, "
           f"`Cmatch`, `Vlsense` and the {gdb.RL_OHM:g} ohm load. Every off-chip element is "
           "ideal and lossless.")
         w("")
@@ -823,7 +657,7 @@ def main(argv):
           "**collector**, not `RFOUT`, sees a real Ropt. That impedance includes the "
           "series `Cblock` but not the DUT's shunt `Lchoke` at `COLL`; the numerical "
           "case for leaving `Lchoke` alone, at the original design point, is issue "
-          "#116. Both are ideal, so neither has a self-resonance.")
+          "#116. The impedance calculation uses nominal reactances.")
         w(f"- Analytic ceiling for this load line: {net['nx_total']} Nx x "
           f"{ll['pout_per_nx_w']:g} W = {net['pout_ceiling_w']:g} W = "
           f"**{rx.dbm(net['pout_ceiling_w']):.2f} dBm**. Hand arithmetic over the load-line "
@@ -840,7 +674,7 @@ def main(argv):
         w("")
         w("**The harmonic terminations are therefore no longer the labelled ideal-50-ohm "
           "default** -- the collector sees "
-          f"{gdb._z_md(net, '2 f0')} at 2 f0 and {gdb._z_md(net, '3 f0')} at 3 f0. "
+          f"{gdb.z_md(net, '2 f0')} at 2 f0 and {gdb.z_md(net, '3 f0')} at 3 f0. "
           "`spec/target-spec.md` (\"Harmonic terminations\") permits a bench to change them "
           "provided it says so, and then binds the record: **P_out and PAE under different "
           "terminations are not compared.** So the Psat, P1dB, PAE, H2 and H3 below are "
@@ -892,17 +726,9 @@ def main(argv):
           "It is deliberately **not** the load-branch current: `Cmatch` shunts part of that, so "
           "the load current would under-report every `I_C` below with nothing raised.")
         w("")
-        w("**The self-heating thermal node this `Tj max C` column comes from is "
-          "known-answer checked** in `sim/known-answer-thermal/` (issue #115; record "
-          "`20261114-205927-00b692a`): injected and device-driven power read back through "
-          "the card's `rth` within 0.01 % / 0.1 %, the 4-terminal node this bench probes "
-          "hierarchically (`v(x<inst>.t)`) agrees with the 5-terminal one to 1e-14 V, and "
-          "a `selft=0` control fails its grading as designed. The check's verdict is "
-          "scoped to the DC `rth` network and the device-to-node power path -- **not** "
-          "`cth` or a thermal time constant; `sim/known-answer/` separately validates the "
-          "large-signal extractor (power, P_DC, harmonics). Read the `Tj` column as "
-          "checked within that scope.")
-        w("")
+    for ln in _tj_scope_md("The `Tj max C` column below"):
+        w(ln)
+    w("")
     w("| Pavail dBm | Vce pk V | Vce min V | Vcb pk V | Vbe pk V | Ic pk mA | Tj max C | outside window (Vce / Vbe / Ic / Tj) | label |")
     w("|---|---|---|---|---|---|---|---|---|")
     for p in points:
