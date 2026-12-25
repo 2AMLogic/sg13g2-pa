@@ -30,7 +30,7 @@
   "pins": {
     "pdk": {"name": "ihp-sg13g2", "revision": "v0.3.0"},
     "tools": {
-      "klt": "0.9.0",
+      "klt": "0.10.0",
       "ngspice": "46",
       "openvaf-reloaded": "v24.0.1mob"
     }
