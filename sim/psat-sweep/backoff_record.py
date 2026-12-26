@@ -42,7 +42,8 @@ import rf_extract as rx  # noqa: E402
 from finding_trackers import plural  # noqa: E402
 from provenance import commit_line  # noqa: E402
 from pvt_cells import cell_md  # noqa: E402
-from psat_record import BACKOFF_KEYS, PSAT_HARMONIC_KEYS, draft_rows_md, range_md  # noqa: E402
+from psat_record import (BACKOFF_KEYS, PSAT_HARMONIC_KEYS, backoff_bracket_md,
+                         draft_rows_md, range_md)  # noqa: E402
 
 # What a re-reduction owes the source record: every figure the stored
 # reduction carries must come out of `reduce_sweep` again, unchanged.
@@ -66,8 +67,8 @@ def derive_cell(cell_entry):
 
     ``reduction`` is None and ``error`` the refusal when `reduce_sweep` raises.
     A result the source record does not agree with raises ``ValueError``.
-    ``bracket_p_in_dbm`` is the drive pair the back-off figures were
-    interpolated between, None where there is none.
+    ``bracket_p_in_dbm`` holds the two bracketing drives, repeats the drive
+    for an exact hit, and is None when back-off was not reached.
     """
     if (cell_entry["reduction"] is None) == (cell_entry["reduction_error"] is None):
         raise ValueError(f"{cell_md(cell_entry['cell'])}: the source record must hold "
@@ -238,10 +239,10 @@ def render(rid, git_sha, dirty, source, source_name, source_sha256, cells, range
             w(f"- Harmonics at Psat ({red['psat_dbm']:.2f} dBm): H2 "
               f"{_dbc(red['h2_dbc_at_psat'])}, H3 {_dbc(red['h3_dbc_at_psat'])}.")
             if red["backoff_status"] == "reached":
-                lo, hi = red["backoff_bracket"]
-                how = ("the lowest-drive point itself, which sits on that level" if lo == hi else
-                       f"interpolated between P_in {bracket[0]:.2f} and {bracket[1]:.2f} dBm, a "
-                       f"{bracket[1] - bracket[0]:.2f} dB drive step")
+                indices = red["backoff_bracket"]
+                how = backoff_bracket_md(indices, bracket)
+                if indices[0] != indices[1]:
+                    how += f", a {bracket[1] - bracket[0]:.2f} dB drive step"
                 w(f"- At {bo} (P_out {red['backoff_p_out_dbm']:.2f} dBm, P_in "
                   f"{red['backoff_p_in_dbm']:.2f} dBm): PAE {_num(red['pae_at_backoff'], 100.0)} %, H2 "
                   f"{_dbc(red['h2_dbc_at_backoff'])}, H3 {_dbc(red['h3_dbc_at_backoff'])}; "

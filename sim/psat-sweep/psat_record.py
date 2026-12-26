@@ -238,9 +238,10 @@ def draft_rows_md(bench):
          f"and \"Harmonics (2nd, 3rd)\" are reported at Psat - {rx.BACKOFF_DB:g} dB, the "
          "harmonics also at Psat (`spec/target-spec.md`; thresholds deferred, record "
          "0001, D-2). The back-off point is the first crossing of Psat - "
-         f"{rx.BACKOFF_DB:g} dB on the rising side of the sweep; PAE and both harmonics "
-         "there are interpolated linearly in P_out (dB) between the two bracketing "
-         "drive points, and are `None` when either point has no value. `not reached` "
+         f"{rx.BACKOFF_DB:g} dB on the rising side of the sweep. A sample on that "
+         "level supplies its own PAE and harmonics. Between samples, each figure "
+         "is interpolated linearly in P_out (dB) and is `None` when either "
+         "bracketing point has no value. `not reached` "
          "means the sweep's lowest drive already sits above that level: nothing is "
          "extrapolated."),
         "",
@@ -262,6 +263,13 @@ def _backoff_cell(red, key, scale=1.0):
     return "None" if red[key] is None else f"{scale * red[key]:.1f}"
 
 
+def backoff_bracket_md(indices, drives):
+    """Describe where the back-off figures came from, using the measured drives."""
+    if indices[0] == indices[1]:
+        return f"measured at P_in {drives[0]:.2f} dBm"
+    return f"interpolated between P_in {drives[0]:.2f} and {drives[1]:.2f} dBm"
+
+
 def _backoff_detail_md(red, points):
     """The per-cell bullet: the back-off PAE and the harmonics, with their bracket."""
     def dbc(v):
@@ -274,14 +282,13 @@ def _backoff_detail_md(red, points):
     if red["backoff_status"] != "reached":
         return head + (f"PAE and harmonics at Psat - {rx.BACKOFF_DB:g} dB: not reached "
                        "(lowest drive already above it; no extrapolation).")
-    lo, hi = red["backoff_bracket"]
-    pin = [rx.dbm(points[k]["p_in_w"]) for k in (lo, hi)]
+    bracket = red["backoff_bracket"]
+    pin = [rx.dbm(points[k]["p_in_w"]) for k in bracket]
     return head + (f"at Psat - {rx.BACKOFF_DB:g} dB ({red['backoff_p_out_dbm']:.2f} dBm, "
                    f"P_in {red['backoff_p_in_dbm']:.2f} dBm): PAE "
                    f"{pct(red['pae_at_backoff'])}, "
                    f"H2 {dbc(red['h2_dbc_at_backoff'])}, H3 {dbc(red['h3_dbc_at_backoff'])} "
-                   + ("(the lowest-drive point itself, which sits on that level)." if lo == hi
-                      else f"(interpolated between P_in {pin[0]:.2f} and {pin[1]:.2f} dBm)."))
+                   f"({backoff_bracket_md(bracket, pin)}).")
 
 
 def range_md(name, rng, scale=1.0, unit=""):
@@ -812,8 +819,7 @@ def main(argv):
               f"| {z_coll.real:.3f} {z_coll.imag:+.3f}j ohm |")
         w("")
         w("**The harmonic terminations are therefore no longer the labelled ideal-50-ohm "
-          "default** -- the collector sees "
-          f"{gdb.z_md(net, '2 f0')} at 2 f0 and {gdb.z_md(net, '3 f0')} at 3 f0. "
+          "default**. "
           "`spec/target-spec.md` (\"Harmonic terminations\") permits a bench to change them "
           "provided it says so, and then binds the record: **P_out and PAE under different "
           "terminations are not compared.** So the Psat, P1dB, PAE, H2 and H3 below are "

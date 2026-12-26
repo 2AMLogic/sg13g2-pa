@@ -47,7 +47,7 @@ STEP_SAT_DB = 1.0
 # Back-off level (spec, "PAE at back-off" and "Harmonics (2nd, 3rd)" rows, both
 # DRAFT): reported at Psat minus this many dB of output power.
 BACKOFF_DB = 6.0
-# Float tolerance for "the lowest drive sits on the back-off level".
+# Allow for roundoff when a measured output sits on the back-off level.
 BACKOFF_EQUAL_DB = 1e-9
 # Rawfile times are printed to ~7 digits; allow that much slack on window
 # and step checks.
@@ -289,9 +289,9 @@ def _backoff_figures(pts, pin, pout, i_sat, psat_dbm):
     the axis the level is stated in -- and the drive there is interpolated by
     the same fraction. If the sweep's lowest drive is already above the level,
     the result is ``backoff_status == 'not_reached'`` with no extrapolation
-    (the P1dB rule), even if a later point dips below it. If the lowest drive
-    sits on the level (within ``BACKOFF_EQUAL_DB``) that measured point is the
-    back-off point: its own figures, bracket ``[0, 0]``.
+    (the P1dB rule), even if a later point dips below it. If the first crossing
+    lands on sample k (within ``BACKOFF_EQUAL_DB``), use its measured figures
+    and the bracket ``[k, k]``.
     The harmonics at Psat are the Psat point's own values.
     A point that does not carry ``pae`` / ``h2_dbc`` / ``h3_dbc`` reads None.
     """
@@ -308,23 +308,28 @@ def _backoff_figures(pts, pin, pout, i_sat, psat_dbm):
         "h2_dbc_at_psat": pts[i_sat].get("h2_dbc"),
         "h3_dbc_at_psat": pts[i_sat].get("h3_dbc"),
     }
-    if abs(pout[0] - target) <= BACKOFF_EQUAL_DB:
-        lo, hi, frac = 0, 0, 0.0
-    elif pout[0] > target:
-        return out
+    # Psat is above the target, so at least one sample reaches this level.
+    hi = next(k for k in range(i_sat + 1) if pout[k] >= target - BACKOFF_EQUAL_DB)
+    if pout[hi] <= target + BACKOFF_EQUAL_DB:
+        lo = hi
+        drive = pin[hi]
+        figures = pts[hi]
+    elif hi == 0:
+        return out  # The lowest drive already exceeds the target.
     else:
-        # P_out starts below the level and reaches Psat above it, so it crosses.
-        hi = next(k for k in range(1, i_sat + 1) if pout[k] >= target)
         lo = hi - 1
         frac = (target - pout[lo]) / (pout[hi] - pout[lo])
+        drive = pin[lo] + frac * (pin[hi] - pin[lo])
+        figures = {key: _interp(key, pts[lo], pts[hi], frac)
+                   for key in ("pae", "h2_dbc", "h3_dbc")}
     out.update(
         backoff_status="reached",
         backoff_bracket=[lo, hi],
-        backoff_p_in_dbm=float(pin[lo] + frac * (pin[hi] - pin[lo])),
+        backoff_p_in_dbm=float(drive),
         backoff_p_out_dbm=float(target),
-        pae_at_backoff=_interp("pae", pts[lo], pts[hi], frac),
-        h2_dbc_at_backoff=_interp("h2_dbc", pts[lo], pts[hi], frac),
-        h3_dbc_at_backoff=_interp("h3_dbc", pts[lo], pts[hi], frac),
+        pae_at_backoff=figures.get("pae"),
+        h2_dbc_at_backoff=figures.get("h2_dbc"),
+        h3_dbc_at_backoff=figures.get("h3_dbc"),
     )
     return out
 

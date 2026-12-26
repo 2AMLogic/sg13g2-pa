@@ -98,12 +98,13 @@ def test_the_published_derived_record_names_its_source_by_hash_and_leaves_it_unc
         assert red["backoff_p_out_dbm"] == pytest.approx(red["psat_dbm"] - 6.0, abs=1e-12)
         assert red["pae_at_backoff"] is not None and red["h2_dbc_at_backoff"] is not None
     # DRAFT, no threshold, no verdict -- and the bench's harmonic terminations stated
-    # beside the figures, from the bench rather than retyped.
+    # beside the figures, as published in the historical source record.
     md = DERIVED.with_suffix(".md").read_text()
     assert "DRAFT rows, no threshold, no verdict" in md
     assert "no simulation" in md.lower() and "Nothing was re-simulated" in md
-    net = json.loads(SOURCE.read_bytes())["output_network"]
-    assert gdb.match_load_facts(net)["terminations_md"] in md
+    source_md = SOURCE.with_suffix(".md").read_text()
+    published_load = next(line for line in source_md.splitlines() if line.startswith("- Load:"))
+    assert published_load in md.splitlines()
     assert "0.49 +15.19j ohm at 2 f0 and 0.22 +27.15j ohm at 3 f0" in md
     assert ("**after the ideal off-chip L-section, not at the collector**" in md)
     assert src["sha256"] in md and SOURCE.name in md
@@ -146,7 +147,7 @@ def test_reducing_the_committed_source_again_reproduces_the_published_record():
 
 
 def test_derived_conditions_agree_with_the_current_matched_matrix(tmp_path):
-    matrix_md, _ = _draft_rows_render(tmp_path, [
+    matrix_md, matrix = _draft_rows_render(tmp_path, [
         (("hbt_typ", 27.0, 0.8), _limiter_points()),
         (("hbt_wcs", 27.0, 0.72), NOT_REACHED_POINTS),
     ])
@@ -158,9 +159,36 @@ def test_derived_conditions_agree_with_the_current_matched_matrix(tmp_path):
     derived_md = out.with_suffix(".md").read_text()
     load = next(line for line in matrix_md.splitlines() if line.startswith("- Load:"))
     assert load in derived_md.splitlines()
+    net = matrix["output_network"]
+    for md in (matrix_md, derived_md):
+        conditions = next(line for line in md.splitlines() if line.startswith("H2 and H3 are"))
+        assert "nominal on-chip blocking capacitance" in conditions
+        assert "ideal-element calculation" in conditions
+        for harmonic in ("2 f0", "3 f0"):
+            assert f"{gdb.z_md(net, harmonic)} at {harmonic}" in conditions
     assert "DUT passive models" in derived_md and "`rec-draft.md`" in derived_md
     assert "ideal passives" not in derived_md
     assert "`Cin`" not in derived_md and "`Cblock`" not in derived_md
+
+
+@pytest.mark.parametrize("offset", [0.0, -1e-12, 1e-12])
+def test_both_records_report_the_measured_interior_backoff_point(tmp_path, offset):
+    # Psat is 6 dBm. Drive point 2 lands on 0 dBm within conversion roundoff.
+    points = [_point(-20 + k / 2, -1 + k / 2, 0.3, None, -40.0) for k in range(15)]
+    points[2] = _point(-19, offset, 0.21, -35.0, None)
+    matrix_md, matrix = _draft_rows_render(tmp_path, [(("hbt_typ", 27.0, 0.8), points)])
+    rc, derived_md, out = _run(tmp_path, matrix)
+    assert rc == 0
+    for md, record in ((matrix_md, matrix), (derived_md, json.loads(out.read_text()))):
+        red = record["cells"][0]["reduction"]
+        assert red["h2_dbc_at_backoff"] == -35.0
+        assert red["h3_dbc_at_backoff"] is None
+        assert red["pae_at_backoff"] == 0.21
+        assert red["backoff_bracket"] == [2, 2]
+        assert red["backoff_p_in_dbm"] == pytest.approx(-19.0)
+        detail = md.split("## Per-cell detail", 1)[1]
+        assert "PAE 21.0 %, H2 -35.0 dBc, H3 None" in detail
+        assert "measured at P_in -19.00 dBm" in detail
 
 
 def test_derive_reports_each_cell_and_keeps_the_sources_refusal(tmp_path):

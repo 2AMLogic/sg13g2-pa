@@ -766,11 +766,12 @@ def match_load_facts(net):
         "load_md": (
             f"Load: {RL_OHM:g} ohm resistive **through an ideal, lossless off-chip "
             f"L-section** (Ls {1e9 * net['ls_h']:.4f} nH series, Cp "
-            f"{1e12 * net['cp_f']:.4f} pF shunt, Q {net['q']:.3f}), so the collector "
-            f"sees {net['ropt_ohm']:.4f} ohm at f0."),
+            f"{1e12 * net['cp_f']:.4f} pF shunt, Q {net['q']:.3f}). The nominal "
+            f"collector load target is {net['ropt_ohm']:.4f} ohm at f0."),
         "terminations_md": (
             "**Harmonic terminations are NOT the labelled ideal-50-ohm default: the "
-            "output network sets them.** The collector sees "
+            "output network sets them.** Using the nominal on-chip blocking capacitance, "
+            "the ideal-element calculation gives collector impedances of "
             f"{z_md(net, '2 f0')} at 2 f0 and {z_md(net, '3 f0')} at 3 f0. Per "
             "`spec/target-spec.md` (\"Harmonic terminations\"), a bench that changes "
             "them says so and its P_out or PAE **is not compared** with a run under "
