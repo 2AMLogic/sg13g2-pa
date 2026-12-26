@@ -442,6 +442,30 @@ def test_missing_request_snapshot_cannot_borrow_the_checkout_digest(tmp_path, ca
     assert "dc_family.report.json: request provenance" in result.err
 
 
+@pytest.mark.parametrize("scope", ["repo", "external"])
+def test_missing_inputs_directory_cannot_replay_as_legacy(tmp_path, capsys, scope):
+    archive = tmp_path / "archive"
+    _archive(archive)
+    if scope == "external":
+        for path in archive.glob("*.report.json"):
+            report = json.loads(path.read_text())
+            report["netlist"] = {"path": None, "scope": scope}
+            path.write_text(json.dumps(report))
+
+    rc, original = _render(archive, tmp_path, capsys)
+    assert rc == 0 and original.err == ""
+    (tmp_path / "fixture.md").write_text(original.out)
+    (archive / "inputs").rename(tmp_path / "removed-inputs")
+
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 1
+    for bench in ("dc_family", "ft"):
+        assert f"{bench}.report.json: request provenance: missing inputs/" in result.err
+        assert f"- `sim/device-npn13g2/{bench}.request.json` (run digest unavailable)" in result.out
+    assert "from the original record inventory" not in result.out
+    assert "** (simulated)" not in result.out
+
+
 @pytest.mark.parametrize("bench,other", [("dc_family", "ft"), ("ft", "dc_family")])
 def test_render_rejects_a_request_from_the_other_bench(tmp_path, capsys, bench, other):
     archive = tmp_path / "archive"

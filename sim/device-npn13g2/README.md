@@ -33,10 +33,11 @@ and checks the saved decks against them. For batch runs it also checks the
 request identity against the reported job's receipt. A verified request
 supplies its file hash, the process and temperature grid, and the current
 source for that bench. A capture-only request requires a waveform for every passing
-corner, even if the report includes per-point measurements. For runs that
-predate request snapshots, replay uses the original nine-corner grid. The klt
-report identifies the measurements and the original `records/<id>.md`
-inventory supplies the request hashes.
+corner, even if the report includes per-point measurements. Replay recognizes
+pre-snapshot reports by their original deck path and measurement inventory. It
+uses the original nine-corner grid and takes the request hashes from
+`records/<id>.md`. For snapshot runs, missing inputs make replay exit 1 and
+withhold the affected bench's values and request hash.
 The record lists the code used for the render separately.
 
 Each bench must report every requested process and temperature corner exactly

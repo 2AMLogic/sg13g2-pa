@@ -139,13 +139,20 @@ def verify_request(request, request_path, report, report_path):
         raise ValueError("archived request does not match the batch receipt")
 
 
-def bench_request(request_path, report, report_path):
+def is_legacy_report(bench, report):
+    """Pre-snapshot reports name the original deck beside the runner."""
+    netlist = (report or {}).get("netlist")
+    return (isinstance(netlist, dict)
+            and netlist.get("path") == f"sim/device-npn13g2/{bench}.spice"
+            and bool(report.get("measurements")))
+
+
+def bench_request(request_path, report, report_path, *, legacy):
     """Read the current source and grid only after verifying the archived request."""
+    if legacy:
+        return "measurements", LEGACY_GRID, None
     if not request_path.parent.is_dir():
-        # Before run_device.sh saved requests, klt listed the requested .meas
-        # results in the report-level inventory, independently of corner status.
-        method = "measurements" if report.get("measurements") else "waveform"
-        return method, LEGACY_GRID, None
+        raise ValueError(f"missing inputs/ directory for {request_path.name}")
     raw = request_path.read_bytes()
     request = json.loads(raw)
     if not isinstance(request, dict) or not isinstance(request.get("options", {}), dict):
@@ -250,12 +257,12 @@ def gain_cells(pairs):
     return cells
 
 
-def read_bench(report, path, request_path, read):
+def read_bench(report, path, request_path, read, *, legacy):
     """Keep one entry per requested corner, with None for unresolved data."""
     if report is None:
         return None, {}, [], None
     try:
-        method, grid, request_hash = bench_request(request_path, report, path)
+        method, grid, request_hash = bench_request(request_path, report, path, legacy=legacy)
     except (OSError, ValueError) as error:
         return None, {}, [("request provenance", str(error))], None
 
@@ -307,10 +314,13 @@ def main(argv):
     report_paths = {n: Path(out_dir) / f"{n}.report.json" for n in ("dc_family", "ft")}
     reports = {n: load(path) for n, path in report_paths.items()}
     inputs = Path(out_dir) / "inputs"
+    legacy_benches = {name for name, report in reports.items()
+                      if not inputs.exists() and is_legacy_report(name, report)}
     methods, data, problems, request_hashes = {}, {}, {}, {}
     for name, read in (("dc_family", read_dc), ("ft", read_ft)):
         methods[name], data[name], problems[name], request_hashes[name] = read_bench(
-            reports[name], report_paths[name], inputs / f"{name}.request.json", read)
+            reports[name], report_paths[name], inputs / f"{name}.request.json", read,
+            legacy=name in legacy_benches)
     ic, ft = data["dc_family"], data["ft"]
     L = [f"# npn13G2 single-device load-line study, record {rid}", "",
          "**Simulated** (ngspice via `klt sim`) device data plus an analytic load-line; not a PA",
@@ -340,15 +350,13 @@ def main(argv):
             else:
                 L.append("  - Record data unavailable. See Record diagnostics.")
     L += ["", "### Decks, requests and model inputs (sha256)", ""]
-    original_record = None
-    if not inputs.is_dir():
-        original_record = Path(prov_path).with_name(f"{rid}.md")
-        L += ["Request file hashes come from the original record inventory.", ""]
+    if legacy_benches:
+        L += ["Request file hashes for pre-snapshot benches come from the original record inventory.", ""]
     for name, report in reports.items():
         request_hash = request_hashes[name]
-        if original_record is not None:
+        if name in legacy_benches:
             try:
-                request_hash = legacy_request_digest(name, original_record)
+                request_hash = legacy_request_digest(name, Path(prov_path).with_name(f"{rid}.md"))
             except (OSError, ValueError) as error:
                 print(f"summarize.py: {name} request provenance: {error}", file=sys.stderr)
         deck_hash = reported_digest(report or {})
