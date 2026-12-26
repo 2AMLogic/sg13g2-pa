@@ -7,12 +7,14 @@ Usage: summarize.py <record-id> <git-sha> <dirty:0|1> <klt-version> <ngspice-ban
 Reads <out-dir>/{dc_family,ft}.report.json. Prints the record on stdout.
 A corner is read from its captured sweep, or from its `.meas` results for runs
 recorded before waveform capture (the committed archive is append-only).
-Exit 1 if a report is missing or any corner is not `pass`. Stdlib only; run with -I.
+Exit 1 if a report is missing or a corner failed or has unusable data.
+Stdlib only; run with -I.
 """
 import json
 import os
 import re
 import sys
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import importlib.util
@@ -20,24 +22,33 @@ _spec = importlib.util.spec_from_file_location("gen_bench", os.path.join(HERE, "
 gb = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gb)
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
+from artifact_paths import sidecar_path  # noqa: E402
 # Model-window constants and the Rth model live once, in sim/lib/device_limits.py
 # (provenance marked there); never retype them here.
 from device_limits import IC_WIN_PER_NX, TJ_MAX, VBE_WIN, VCE_WIN, rth  # noqa: E402
 from provenance import commit_line, sha  # noqa: E402
 
 
-def load(out_dir, name):
-    p = os.path.join(out_dir, name + ".report.json")
+def load(path):
     try:
-        return json.load(open(p))
+        with path.open() as report:
+            return json.load(report)
     except (OSError, ValueError):
         return None
 
 
-def _col(cols, name, path):
+def _col(cols, name, path, indices=None):
     if name not in cols:
-        raise ValueError("%s: column %s missing from the captured sweep" % (path, name))
-    return cols[name]
+        raise ValueError(f"{path}: column {name} missing from the captured sweep")
+    column = cols[name]
+    rows = range(len(column)) if indices is None else indices
+    samples = []
+    for k in rows:
+        value = column[k]
+        if type(value) not in (int, float) or not -sys.float_info.max <= value <= sys.float_info.max:
+            raise ValueError(f"{path}: column {name}, row {k + 1} must contain a finite number")
+        samples.append(value)
+    return samples
 
 
 def _at(axis, target, path, what):
@@ -49,7 +60,8 @@ def _at(axis, target, path, what):
 
 
 def _waveform(corner):
-    return (corner.get("artifacts") or {}).get("waveform")
+    artifacts = corner.get("artifacts")
+    return artifacts.get("waveform") if isinstance(artifacts, dict) else None
 
 
 def _is_meas(corner):
@@ -57,20 +69,32 @@ def _is_meas(corner):
     return not _waveform(corner) and bool(corner.get("measurements"))
 
 
-def _sweep(corner):
-    path = _waveform(corner)
-    if not path:
+def _sweep(corner, report_path):
+    artifact = _waveform(corner)
+    if not isinstance(artifact, str) or not artifact:
         raise ValueError("corner has no captured waveform")
-    with open(path) as waveform:
+    path = sidecar_path(artifact, report_path)
+    with path.open() as waveform:
         doc = json.load(waveform)
-    names = [v["name"] for v in doc["variables"]]
-    pts = doc["points"]
-    cols = {n: [row[k] for row in pts] for k, n in enumerate(names)}
+    try:
+        names = [v["name"] for v in doc["variables"]]
+        points = doc["points"]
+    except (KeyError, TypeError) as e:
+        raise ValueError(f"{path}: invalid captured sweep header") from e
+    if (not names or any(not isinstance(name, str) or not name for name in names)
+            or len(names) != len(set(names))):
+        raise ValueError(f"{path}: expected distinct column names in the captured sweep")
+    if not isinstance(points, list) or not points:
+        raise ValueError(f"{path}: expected a nonempty list of captured sweep points")
+    for k, row in enumerate(points, start=1):
+        if not isinstance(row, list) or len(row) != len(names):
+            raise ValueError(f"{path}: row {k} must contain {len(names)} samples")
+    cols = dict(zip(names, zip(*points)))
     # The first variable of an ngspice raw plot is the sweep axis.
-    return path, cols[names[0]], cols
+    return path, _col(cols, names[0], path), cols
 
 
-def read_dc(corner):
+def read_dc(corner, report_path):
     """{(nx, vbe, vce): Ic} from the dc sweep waveform: Ic = +i(Vs_*) (current into the + terminal)."""
     if _is_meas(corner):
         out = {}
@@ -79,32 +103,33 @@ def read_dc(corner):
             if g and m["value"] is not None:
                 out[(int(g[1]), int(g[2]) / 100.0, int(g[3]) / 100.0)] = m["value"]
         return out
-    path, axis, cols = _sweep(corner)
+    path, axis, cols = _sweep(corner, report_path)
+    indices = [_at(axis, vce, path, f"Vce={vce:g}") for vce in gb.VCE]
     out = {}
     for nx in gb.NX:
         for vbe in gb.VBE:
-            y = _col(cols, "i(vs_%s)" % gb.tag(nx, vbe), path)
-            for vce in gb.VCE:
-                out[(nx, vbe, vce)] = y[_at(axis, vce, path, "Vce=%g" % vce)]
+            samples = _col(cols, f"i(vs_{gb.tag(nx, vbe)})", path, indices)
+            for vce, value in zip(gb.VCE, samples):
+                out[(nx, vbe, vce)] = value
     return out
 
 
-def read_ft(corner):
+def read_ft(corner, report_path):
     """klt's AC waveform stores magnitudes, so h21 needs only the two branch-current columns."""
     if _is_meas(corner):
         m = {x["name"]: x["value"] for x in corner["measurements"]}
         return {(nx, vbe): [(m.get(f"icac_{gb.tag(nx, vbe)}_f{f}"), m.get(f"ibac_{gb.tag(nx, vbe)}_f{f}"))
                             for f in gb.FT_FREQS]
                 for nx in gb.NX for vbe in gb.VBE}
-    path, freq, cols = _sweep(corner)
+    path, freq, cols = _sweep(corner, report_path)
     indices = [_at(freq, float(f), path, "f=%s Hz" % f) for f in gb.FT_FREQS]
     out = {}
     for nx in gb.NX:
         for vbe in gb.VBE:
             tg = gb.tag(nx, vbe)
-            ic = _col(cols, "i(vs_%s)" % tg, path)
-            ib = _col(cols, "i(vb_%s)" % tg, path)
-            out[(nx, vbe)] = [(ic[k], ib[k]) for k in indices]
+            ic = _col(cols, f"i(vs_{tg})", path, indices)
+            ib = _col(cols, f"i(vb_{tg})", path, indices)
+            out[(nx, vbe)] = list(zip(ic, ib))
     return out
 
 
@@ -112,7 +137,8 @@ def main(argv):
     rid, git_sha, dirty, klt_ver, ng, prov_path, out_dir = argv[1:8]
     prov = json.load(open(prov_path))
     ok = True
-    reports = {n: load(out_dir, n) for n in ("dc_family", "ft")}
+    report_paths = {n: Path(out_dir) / f"{n}.report.json" for n in ("dc_family", "ft")}
+    reports = {n: load(path) for n, path in report_paths.items()}
     L = [f"# npn13G2 single-device load-line study, record {rid}", "",
          "**Simulated** (ngspice via `klt sim`) device data plus an analytic load-line; not a PA",
          "result. All spec rows (Supply, Device flavour, Thermal) stay **DRAFT**: this record",
@@ -161,7 +187,7 @@ def main(argv):
             if c["status"] != "pass":
                 ok = False
             try:
-                cells = read_dc(c)
+                cells = read_dc(c, report_paths["dc_family"])
             except (OSError, ValueError, KeyError) as e:
                 print("summarize.py: %s: %s" % (c.get("corner_id"), e), file=sys.stderr)
                 ok = False
@@ -206,7 +232,7 @@ def main(argv):
             if c["status"] != "pass":
                 ok = False
             try:
-                cur = read_ft(c)
+                cur = read_ft(c, report_paths["ft"])
             except (OSError, ValueError, KeyError) as e:
                 print("summarize.py: %s: %s" % (c.get("corner_id"), e), file=sys.stderr)
                 ok = False

@@ -433,6 +433,16 @@
               "status": "stale"
             },
             {
+              "path": "sim/device-npn13g2/dc_family.request.json",
+              "content_hash": "sha256:fd540da91d2074ba7d4c6da6137f065f61cd953b8f93d55af1cfb326d60d1cc8",
+              "status": "stale"
+            },
+            {
+              "path": "sim/device-npn13g2/ft.request.json",
+              "content_hash": "sha256:eec111ee6adf6493e735196085e47552c1c7cd6d73805db87833cd2335ff9617",
+              "status": "stale"
+            },
+            {
               "path": "sim/mc-pilot/mc_ac_mismatch.request.json",
               "content_hash": "sha256:bca468fcf24e7cab6711056833f41f273acb62eff2c3a145dfcf915b9cf2ad4e",
               "status": "stale"

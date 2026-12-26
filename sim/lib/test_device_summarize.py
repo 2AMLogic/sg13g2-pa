@@ -2,6 +2,8 @@
 import importlib.util
 import json
 import os
+import shutil
+from pathlib import Path
 
 import pytest
 
@@ -25,19 +27,19 @@ def _dc(tmp_path, drop_col=None, drop_point=None):
 
 
 def test_dc_reads_ic_at_vce_points(tmp_path):
-    ic = S.read_dc(_dc(tmp_path))
+    ic = S.read_dc(_dc(tmp_path), tmp_path / "report.json")
     assert ic[(4, 0.82, 1.0)] == pytest.approx(1e-3)
     assert len(ic) == len(gb.NX) * len(gb.VBE) * len(gb.VCE)
 
 
 def test_dc_missing_column_fails(tmp_path):
     with pytest.raises(ValueError, match="missing"):
-        S.read_dc(_dc(tmp_path, drop_col="i(vs_n4_v82)"))
+        S.read_dc(_dc(tmp_path, drop_col="i(vs_n4_v82)"), tmp_path / "report.json")
 
 
 def test_dc_missing_point_fails(tmp_path):
     with pytest.raises(ValueError, match="not on the captured grid"):
-        S.read_dc(_dc(tmp_path, drop_point=1.0))
+        S.read_dc(_dc(tmp_path, drop_point=1.0), tmp_path / "report.json")
 
 
 def _ft(tmp_path, freqs=(20e9, 35e9, 50e9), drop=None):
@@ -57,7 +59,7 @@ def _ft(tmp_path, freqs=(20e9, 35e9, 50e9), drop=None):
 
 
 def test_ft_magnitudes(tmp_path):
-    ft = S.read_ft(_ft(tmp_path))
+    ft = S.read_ft(_ft(tmp_path), tmp_path / "report.json")
     first, last = ft[(4, 0.82)]
     assert first == pytest.approx((196.8, 65.6))
     assert last == pytest.approx((492.0, 164.0))
@@ -65,12 +67,12 @@ def test_ft_magnitudes(tmp_path):
 
 def test_ft_missing_frequency_fails(tmp_path):
     with pytest.raises(ValueError, match="not on the captured grid"):
-        S.read_ft(_ft(tmp_path, freqs=(20e9, 35e9)))
+        S.read_ft(_ft(tmp_path, freqs=(20e9, 35e9)), tmp_path / "report.json")
 
 
 def test_ft_missing_column_fails(tmp_path):
     with pytest.raises(ValueError, match="missing"):
-        S.read_ft(_ft(tmp_path, drop="i(vb_n4_v82)"))
+        S.read_ft(_ft(tmp_path, drop="i(vb_n4_v82)"), tmp_path / "report.json")
 
 
 def test_decks_carry_the_nodeset_initial_guess():
@@ -90,18 +92,102 @@ def _meas(values):
 
 
 def test_dc_reads_archived_meas_corner():
-    assert S.read_dc(_meas({"ic_n4_v82_vce100": 2e-3, "ic_n4_v82_vce200": None})) == {(4, 0.82, 1.0): 2e-3}
+    corner = _meas({"ic_n4_v82_vce100": 2e-3, "ic_n4_v82_vce200": None})
+    assert S.read_dc(corner, None) == {(4, 0.82, 1.0): 2e-3}
 
 
 def test_ft_reads_archived_meas_corner():
     tg, f = gb.tag(4, 0.82), gb.FT_FREQS[0]
-    ft = S.read_ft(_meas({"icac_%s_f%s" % (tg, f): 3.0, "ibac_%s_f%s" % (tg, f): 1.0}))
+    ft = S.read_ft(_meas({"icac_%s_f%s" % (tg, f): 3.0, "ibac_%s_f%s" % (tg, f): 1.0}), None)
     assert ft[(4, 0.82)][0] == (3.0, 1.0)
     assert ft[(4, 0.82)][1] == (None, None)
 
 
-@pytest.mark.parametrize("corner", [{"artifacts": {"waveform": None}, "measurements": []}, {}])
+@pytest.mark.parametrize("corner", [{"artifacts": {"waveform": None}, "measurements": []},
+                                   {"artifacts": {"waveform": 123}}, {}])
 @pytest.mark.parametrize("read", [S.read_dc, S.read_ft])
 def test_corner_with_no_data_fails_as_value_error(read, corner):
     with pytest.raises(ValueError, match="no captured waveform"):
-        read(corner)
+        read(corner, None)
+
+
+def _archive(out_dir):
+    for bench, make_corner in (("dc_family", _dc), ("ft", _ft)):
+        corners = []
+        for process in ("hbt_typ", "hbt_bcs"):
+            run_dir = out_dir / bench / "klt-sim-test" / f"{process}_27C"
+            run_dir.mkdir(parents=True)
+            corner = make_corner(run_dir)
+            corner.update(corner_id=f"{process}/novdd/27C", process=process,
+                          temperature_c=27, status="pass")
+            corners.append(corner)
+        report = {"status": "pass", "passed": len(corners), "corners": corners}
+        (out_dir / f"{bench}.report.json").write_text(json.dumps(report))
+
+
+def _render(out_dir, tmp_path, capsys):
+    prov = tmp_path / "provenance.json"
+    prov.write_text(json.dumps({"pinned_release_tag": "v0.3.0",
+                                "installed_release_raw": "v0.3.0",
+                                "identity_route": "fixture", "model_inputs": []}))
+    rc = S.main(["summarize.py", "fixture", "abc1234", "0", "klt", "ngspice",
+                 str(prov), str(out_dir)])
+    return rc, capsys.readouterr()
+
+
+def _edit_waveform(out_dir, bench, row, *, col=None, value=None):
+    report = json.loads((out_dir / f"{bench}.report.json").read_text())
+    path = Path(report["corners"][0]["artifacts"]["waveform"])
+    waveform = json.loads(path.read_text())
+    point = waveform["points"][row]
+    if col is None:
+        point.pop()
+    else:
+        point[col] = value
+    path.write_text(json.dumps(waveform))
+
+
+def test_render_reads_relocated_waveforms_even_with_conflicting_original(tmp_path, capsys):
+    original = tmp_path / "submit-host"
+    archive = tmp_path / "archive"
+    _archive(original)
+    rc, expected = _render(original, tmp_path, capsys)
+    assert rc == 0
+    assert expected.err == ""
+
+    shutil.move(original, archive)
+    assert not original.exists()
+    assert _render(archive, tmp_path, capsys) == (0, expected)
+
+    shutil.copytree(archive, original)
+    _edit_waveform(original, "dc_family", 10, col=1, value=2e-3)
+    _edit_waveform(original, "ft", 0, col=1, value=1.0)
+    assert _render(original, tmp_path, capsys)[1].out != expected.out
+    assert _render(archive, tmp_path, capsys) == (0, expected)
+
+
+@pytest.mark.parametrize("bench,row,col", [("dc_family", 10, 1), ("ft", 0, 1), ("ft", 0, 2)])
+@pytest.mark.parametrize("bad_sample", [None, float("nan"), float("inf"), True, "0.001"])
+def test_render_rejects_invalid_required_current(tmp_path, capsys, bench, row, col, bad_sample):
+    archive = tmp_path / "archive"
+    _archive(archive)
+    _edit_waveform(archive, bench, row, col=col, value=bad_sample)
+
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 1
+    assert "hbt_typ/novdd/27C" in result.err
+    assert "finite number" in result.err
+    # The other process corner still has both its DC and AC currents.
+    assert "| 1 | 0.70 | 1 | 3 | 60 | 3 | 150 |" in result.out.split("**hbt_bcs, +27 C**")[1]
+
+
+def test_render_reports_short_waveform_row_and_continues(tmp_path, capsys):
+    archive = tmp_path / "archive"
+    _archive(archive)
+    _edit_waveform(archive, "dc_family", 10)
+
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 1
+    assert "hbt_typ/novdd/27C" in result.err
+    assert "row 11" in result.err
+    assert "| 1 | 0.70 | 1 | 3 | 60 | 3 | 150 |" in result.out.split("**hbt_bcs, +27 C**")[1]
