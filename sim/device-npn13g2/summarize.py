@@ -5,11 +5,12 @@ Usage: summarize.py <record-id> <git-sha> <dirty:0|1> <klt-version> <ngspice-ban
                     <provenance.json> <out-dir>
 
 Reads <out-dir>/{dc_family,ft}.report.json. Prints the record on stdout.
-Each bench's archived request defines its corner grid and current source.
+Each bench's verified archived request defines its corner grid and current source.
 Pre-snapshot runs used a fixed grid and retain their measurement inventory in the klt report.
 Exit 1 for a missing report, an unresolved corner, or unavailable input provenance.
 Stdlib only; run with -I.
 """
+import hashlib
 import json
 import os
 import re
@@ -93,26 +94,74 @@ def request_grid(corners):
     return tuple(product(names, temps))
 
 
-def bench_request(request_path, report):
-    """Read the current source and ordered corner grid from the same request."""
+def receipt_request_digest(request):
+    """Reproduce the pinned klt 0.10.0 single-job receipt's request identity."""
+    canonical = dict(request)
+    batch = canonical.get("batch")
+    if isinstance(batch, dict):
+        batch = {key: value for key, value in batch.items()
+                 if key not in ("capacity_wait_s", "max_concurrent_jobs")}
+        if batch:
+            canonical["batch"] = batch
+        else:
+            del canonical["batch"]
+    encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def verify_request(request, request_path, report, report_path):
+    """Bind the snapshot to the netlist and batch job reported by klt."""
+    bench = report_path.name.removesuffix(".report.json")
+    deck = f"{bench}.spice"
+    if request.get("netlist") != deck:
+        raise ValueError(f"{request_path.name} names {request.get('netlist')}, expected {deck}")
+    netlist = report.get("netlist")
+    reported = netlist.get("path") if isinstance(netlist, dict) else None
+    # klt omits the path for external decks but still reports their digest.
+    if reported is not None and (not isinstance(reported, str) or Path(reported).name != deck):
+        raise ValueError(f"report does not identify {deck} as its netlist")
+    netlist_hash = reported_digest(report)
+    if not netlist_hash or sha(request_path.with_name(deck)) != netlist_hash:
+        raise ValueError(f"{deck} differs from the reported netlist")
+
+    remote = (report.get("environment") or {}).get("remote") or {}
+    receipt_path = report_path.parent / bench / "batch-receipt.json"
+    if remote.get("provider") != "aws-batch-fleet" and not receipt_path.exists():
+        return
+    with receipt_path.open() as source:
+        receipt = json.load(source)
+    job = remote.get("job_id")
+    if not isinstance(receipt, dict) or not job or receipt.get("job_id") != job:
+        raise ValueError("batch receipt does not identify the reported job")
+    if receipt.get("netlist_sha256", netlist_hash) != netlist_hash:
+        raise ValueError("batch receipt does not identify the reported netlist")
+    if receipt_request_digest(request) != receipt.get("request_sha256"):
+        raise ValueError("archived request does not match the batch receipt")
+
+
+def bench_request(request_path, report, report_path):
+    """Read the current source and grid only after verifying the archived request."""
     if not request_path.parent.is_dir():
         # Before run_device.sh saved requests, klt listed the requested .meas
         # results in the report-level inventory, independently of corner status.
         method = "measurements" if report.get("measurements") else "waveform"
-        return method, LEGACY_GRID
-    with request_path.open() as source:
-        request = json.load(source)
+        return method, LEGACY_GRID, None
+    raw = request_path.read_bytes()
+    request = json.loads(raw)
     if not isinstance(request, dict) or not isinstance(request.get("options", {}), dict):
         raise ValueError(f"{request_path.name}: invalid request or options")
+    verify_request(request, request_path, report, report_path)
     options = request.get("options", {})
     grid = request_grid(request.get("corners"))
     if options.get("capture_only") is True:
-        return "waveform", grid
-    if request.get("measurements"):
-        return "measurements", grid
-    if options.get("waveforms") is True:
-        return "waveform", grid
-    raise ValueError(f"{request_path.name}: no waveform capture or measurements requested")
+        method = "waveform"
+    elif request.get("measurements"):
+        method = "measurements"
+    elif options.get("waveforms") is True:
+        method = "waveform"
+    else:
+        raise ValueError(f"{request_path.name}: no waveform capture or measurements requested")
+    return method, grid, hashlib.sha256(raw).hexdigest()
 
 
 def _measurements(corner):
@@ -203,14 +252,14 @@ def gain_cells(pairs):
 
 def read_bench(report, path, request_path, read):
     """Keep one entry per requested corner, with None for unresolved data."""
+    if report is None:
+        return None, {}, [], None
     try:
-        method, grid = bench_request(request_path, report or {})
+        method, grid, request_hash = bench_request(request_path, report, path)
     except (OSError, ValueError) as error:
-        return None, {}, [("request", str(error))]
+        return None, {}, [("request provenance", str(error))], None
 
     data = dict.fromkeys(grid)
-    if report is None:
-        return None, data, []
     by_corner = defaultdict(list)
     problems = []
     for corner in report.get("corners", []):
@@ -238,14 +287,12 @@ def read_bench(report, path, request_path, read):
             data[key] = read(corner, path, method)
         except (OSError, ValueError, KeyError) as error:
             problems.append((corner_id, f"unresolved ({error})"))
-    return method, data, problems
+    return method, data, problems, request_hash
 
 
-def request_digest(name, inputs, original_record):
-    """Hash the submitted request. Pre-snapshot runs recorded its raw file hash only in Markdown."""
+def legacy_request_digest(name, original_record):
+    """Pre-snapshot runs recorded the raw request hash only in Markdown."""
     filename = f"{name}.request.json"
-    if original_record is None:
-        return sha(inputs / filename)
     path = re.escape(f"sim/device-npn13g2/{filename}")
     matches = re.findall(rf"^- `{path}` `([0-9a-f]{{64}})`$", original_record.read_text(), re.MULTILINE)
     if len(matches) != 1:
@@ -260,9 +307,9 @@ def main(argv):
     report_paths = {n: Path(out_dir) / f"{n}.report.json" for n in ("dc_family", "ft")}
     reports = {n: load(path) for n, path in report_paths.items()}
     inputs = Path(out_dir) / "inputs"
-    methods, data, problems = {}, {}, {}
+    methods, data, problems, request_hashes = {}, {}, {}, {}
     for name, read in (("dc_family", read_dc), ("ft", read_ft)):
-        methods[name], data[name], problems[name] = read_bench(
+        methods[name], data[name], problems[name], request_hashes[name] = read_bench(
             reports[name], report_paths[name], inputs / f"{name}.request.json", read)
     ic, ft = data["dc_family"], data["ft"]
     L = [f"# npn13G2 single-device load-line study, record {rid}", "",
@@ -286,20 +333,24 @@ def main(argv):
         L.append(f"- {n}: status **{r.get('status')}** ({r.get('passed')} pass / {r.get('failed')} fail / "
                  f"{r.get('errored')} error of {r.get('corner_count')}); ran on {where}, ngspice major "
                  f"`{env.get('engine_version')}`" + (f", batch job `{rem.get('job_id')}`" if rem else ""))
-        if problems[n] and data[n]:
-            usable = sum(values is not None for values in data[n].values())
-            L.append(f"  - Record data: {usable} of {len(data[n])} requested corners usable.")
+        if problems[n]:
+            if data[n]:
+                usable = sum(values is not None for values in data[n].values())
+                L.append(f"  - Record data: {usable} of {len(data[n])} requested corners usable.")
+            else:
+                L.append("  - Record data unavailable. See Record diagnostics.")
     L += ["", "### Decks, requests and model inputs (sha256)", ""]
     original_record = None
     if not inputs.is_dir():
         original_record = Path(prov_path).with_name(f"{rid}.md")
         L += ["Request file hashes come from the original record inventory.", ""]
     for name, report in reports.items():
-        try:
-            request_hash = request_digest(name, inputs, original_record)
-        except (OSError, ValueError) as error:
-            print(f"summarize.py: {name} request provenance: {error}", file=sys.stderr)
-            request_hash = None
+        request_hash = request_hashes[name]
+        if original_record is not None:
+            try:
+                request_hash = legacy_request_digest(name, original_record)
+            except (OSError, ValueError) as error:
+                print(f"summarize.py: {name} request provenance: {error}", file=sys.stderr)
         deck_hash = reported_digest(report or {})
         for filename, digest in ((f"{name}.request.json", request_hash), (f"{name}.spice", deck_hash)):
             if isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest):

@@ -135,6 +135,7 @@ def _archive(out_dir, grid=None):
                 corners.append(corner)
         report = {"status": "pass", "passed": len(corners), "failed": 0, "errored": 0,
                   "corner_count": len(corners), "corners": corners,
+                  "netlist": {"path": f"inputs/{bench}.spice", "scope": "repo"},
                   "environment": {"netlist_sha256": hashlib.sha256(deck.encode()).hexdigest()}}
         (out_dir / f"{bench}.report.json").write_text(json.dumps(report))
 
@@ -438,4 +439,80 @@ def test_missing_request_snapshot_cannot_borrow_the_checkout_digest(tmp_path, ca
     rc, result = _render(archive, tmp_path, capsys)
     assert rc == 1
     assert "- `sim/device-npn13g2/dc_family.request.json` (run digest unavailable)" in result.out
-    assert "dc_family request provenance" in result.err
+    assert "dc_family.report.json: request provenance" in result.err
+
+
+@pytest.mark.parametrize("bench,other", [("dc_family", "ft"), ("ft", "dc_family")])
+def test_render_rejects_a_request_from_the_other_bench(tmp_path, capsys, bench, other):
+    archive = tmp_path / "archive"
+    _archive(archive)
+    shutil.copyfile(archive / f"inputs/{other}.request.json", archive / f"inputs/{bench}.request.json")
+
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 1
+    assert f"{bench}.report.json: request provenance" in result.err
+    assert f"names {other}.spice, expected {bench}.spice" in result.err
+    assert f"- `sim/device-npn13g2/{bench}.request.json` (run digest unavailable)" in result.out
+    if bench == "dc_family":
+        assert "| 1 | 0.70 | unresolved | 3 | 60 | 3 | 150 |" in result.out
+        assert ", Nx=1** (simulated)" not in result.out
+    else:
+        assert "| 0.70 | 0.4 | 0.6 | 0.8 | 1 |" in result.out
+        assert "| 1 | 0.70 | 1 | 3 | 60 |" not in result.out
+
+
+@pytest.mark.parametrize("netlist", [{"path": "inputs/ft.spice", "scope": "repo"},
+                                     {"path": None, "scope": "external"}])
+def test_render_checks_the_reported_deck_bytes(tmp_path, capsys, netlist):
+    archive = tmp_path / "archive"
+    _archive(archive)
+    report_path = archive / "ft.report.json"
+    report = json.loads(report_path.read_text())
+    report["netlist"] = netlist
+    report_path.write_text(json.dumps(report))
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 0 and result.err == ""
+
+    (archive / "inputs/ft.spice").write_text("* different deck with the same name\n")
+
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 1
+    assert "ft.report.json: request provenance: ft.spice differs from the reported netlist" in result.err
+    assert "| 0.70 | 0.4 | 0.6 | 0.8 | 1 |" in result.out
+    assert "| 1 | 0.70 | 1 | 3 | 60 |" not in result.out
+
+
+def test_render_checks_the_batch_receipt_request_identity(tmp_path, capsys):
+    archive = tmp_path / "archive"
+    _archive(archive)
+    report_path = archive / "ft.report.json"
+    report = json.loads(report_path.read_text())
+    job = "klt-sim-test"
+    report["environment"]["remote"] = {"provider": "aws-batch-fleet", "job_id": job}
+    report_path.write_text(json.dumps(report))
+    request_path = archive / "inputs/ft.request.json"
+    request = json.loads(request_path.read_text())
+    submitted = {key: value for key, value in request.items() if key != "batch"}
+    canonical = json.dumps(submitted, sort_keys=True, separators=(",", ":"))
+    receipt_path = archive / "ft/batch-receipt.json"
+    receipt_path.write_text(json.dumps({
+        "job_id": job,
+        "netlist_sha256": report["environment"]["netlist_sha256"],
+        "request_sha256": hashlib.sha256(canonical.encode()).hexdigest(),
+    }))
+
+    # The receipt identifies the request's contents independently of formatting
+    # and the submitter's capacity wait.
+    request["batch"]["capacity_wait_s"] = 30
+    request_path.write_text(json.dumps(request, indent=4))
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 0 and result.err == ""
+
+    request["analysis"]["args"] = "lin 4 20e9 50e9"
+    request_path.write_text(json.dumps(request))
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 1
+    assert "ft.report.json: request provenance: archived request does not match the batch receipt" in result.err
+    assert "- `sim/device-npn13g2/ft.request.json` (run digest unavailable)" in result.out
+    assert "| 0.70 | 0.4 | 0.6 | 0.8 | 1 |" in result.out
+    assert "| 1 | 0.70 | 1 | 3 | 60 |" not in result.out
