@@ -27,13 +27,32 @@ nothing reads them, and no new record is written with one. `run_device.sh`
 refuses to reuse a record id (exit 4). `loadline.py --out` alone needs no
 simulation and reads no simulated data.
 
+Both requests run from the decks and request files saved in
+`corners/<id>/inputs/`. Replay takes the netlist hashes from the klt reports
+and checks the saved decks against them. For batch runs it also checks the
+request identity against the reported job's receipt. A verified request
+supplies its file hash, the process and temperature grid, and the current
+source for that bench. A capture-only request requires a waveform for every passing
+corner, even if the report includes per-point measurements. Replay recognizes
+pre-snapshot reports by their original deck path and measurement inventory. It
+uses the original nine-corner grid and takes the request hashes from
+`records/<id>.md`. For snapshot runs, missing inputs make replay exit 1 and
+withhold the affected bench's values and request hash.
+The record lists the code used for the render separately.
+
+Each bench must report every requested process and temperature corner exactly
+once. Missing, duplicate or unexpected corners make the render exit 1. Only
+unique, passing corners supply data. The tables mark Ic, dT and Tj unresolved
+where DC data is unavailable and h21 and fT unresolved where AC data is
+unavailable. The other bench can still supply its values at the same bias point.
+
 ## Files
 
 - `gen_bench.py` generates `dc_family.*` and `ft.*` (`--check` verifies the committed
   copies; any other argument is a usage error, exit 2, and writes nothing). The PDK
   constants, the `klt sim` request skeleton and that driver come from
   `../lib/bench_gen.py`, shared with `../lib/gen_dut_benches.py`.
-- `dc_family.spice`: Nx 1/4/10 x Vbe 0.70-0.90 V, Vce swept 0-2 V, 4-terminal device, self-heating on (`selft=1`, card default). Ic is read back through a 1 ohm CCVS (ngspice caps `par()` at 99 calls per file).
+- `dc_family.spice`: Nx 1/4/10 x Vbe 0.70-0.90 V, Vce swept 0-2 V, 4-terminal device, self-heating on (`selft=1`, card default). Ic is read from the captured sweep (`options.waveforms`), not per-point `.meas` cards. Both device decks set `.nodeset all=0.0` (initial Newton guess only), which avoids a singular starting matrix at 125 C.
 - `ft.spice`: same instances at Vce = 1.0 V, 1 V ac base drive, collector ac-shorted; h21 = |Ic_ac/Ib_ac| at 20 and 50 GHz; fT = |h21| f0. Valid only where |h21| >> 1 and the two f0 agree.
 - `summarize.py` renders the record; `loadline.py` is the analytic study.
 - The breakdown minima, the model-validity window and the Rth model that both grade
