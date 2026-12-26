@@ -41,11 +41,13 @@ OWNER = os.path.join("sim", "lib", "provenance.py")
 # provenance.commit_line emits, and the retyped one issue #119 removed.
 BULLET_LITERALS = ("- Commit:", "- Repo `")
 
-# The record renderers that turn a `klt sim` report into a record under sim/*/records/.
+# The record renderers that turn a `klt sim` report (or, for backoff_record.py,
+# a committed record) into a record under sim/*/records/.
 RENDERERS = (
     "sim/lib/ac_record.py",
     "sim/psat-sweep/psat_record.py",
     "sim/psat-sweep/p1dbref_record.py",
+    "sim/psat-sweep/backoff_record.py",
     "sim/known-answer/check_known_answer.py",
     "sim/known-answer-thermal/thermal_record.py",
     "sim/smoke/summarize.py",
@@ -150,6 +152,10 @@ NO_INVENTORY_BY_DECISION = (
     ("sim/psat-sweep/p1dbref_record.py",
      "renders no sha256 inventory section; a verification probe of the committed "
      "matrix record, not a bench inventory (issue #192)"),
+    ("sim/psat-sweep/backoff_record.py",
+     "renders the source record file's sha256 -- its figures are that committed "
+     "record's points reduced again, tied to the code by the commit bullet the "
+     "way psat_record.py's are -- not a sim/lib inventory (issue #386)"),
 )
 
 # The pin bullet's rendered shape: ``- `sim/lib/<name>.py` `<sha>` ``. The

@@ -58,24 +58,27 @@ I_VCC = -0.210         # ngspice sign: delivered = -i(vcc)
 
 
 def _waveform(path, *, v_out=V_OUT_A, v_outl=V_OUTL_A, v_in=0.1,
-              tj_key="v(xdut.xq1.t)", tj_rise=0.6):
+              tj_key="v(xdut.xq1.t)", tj_rise=0.6, h3_ratio=0.0):
     """A settled steady-state trace carrying every node both variants may ask for.
 
     ``tj_key``/``tj_rise`` put the representative device's temperature rise on
     whatever trace the bench declares (issue #305); the default is the committed
-    DUT's, the first array device's self-heating node.
+    DUT's, the first array device's self-heating node. ``h3_ratio`` adds a 3rd
+    harmonic of that amplitude ratio to the load's own voltage and current
+    (issue #386), so the extracted H3 is 20 log10(ratio) dBc and H2 stays None.
     """
     n = N_PER * PER_STEP + 1
     t = np.arange(n) / (F0 * PER_STEP)
     s = np.sin(2 * math.pi * F0 * t)
+    load = s + h3_ratio * np.sin(2 * math.pi * 3 * F0 * t)
     traces = {
-        "v(out)": v_out * s,
-        "v(outl)": v_outl * s,
+        "v(out)": v_out * load,
+        "v(outl)": v_outl * load,
         "v(in)": v_in * s,
         "v(vcc)": np.full(n, VCC),
         "v(amp)": np.full(n, 1.0),
         "i(vbsense)": I_BOUND_A * s,
-        "i(vlsense)": I_LOAD_A * s,
+        "i(vlsense)": I_LOAD_A * load,
         "i(vcc)": np.full(n, I_VCC),
         "i(bs)": -0.002 * s,
         "i(l.xdut.lchoke)": np.full(n, I_CHOKE),
@@ -421,16 +424,17 @@ def test_the_matched_record_summarizes_its_sharded_backend(tmp_path):
 # --- findings point at the design iteration that tracks them (issue #194) ----
 
 
-def _sweep_waveform(path, pin_w, pout_w):
+def _sweep_waveform(path, pin_w, pout_w, h3_ratio=0.0):
     """A settled steady-state trace for one drive point of a matrix cell.
 
     `v(in)`/`i(bs)` carry ``pin_w`` co-phase, `v(outl)`/`i(vlsense)` carry
-    ``pout_w``; the stress traces are constants (no findings test grades them).
-    Amplitudes come from the powers, so a cell's rungs are set by the spec's
-    own arithmetic on numbers the test chooses, not by retyped voltages.
+    ``pout_w`` (with a 3rd harmonic of amplitude ratio ``h3_ratio``, see
+    `_waveform`); the stress traces are constants (no findings test grades
+    them). Amplitudes come from the powers, so a cell's rungs are set by the
+    spec's own arithmetic on numbers the test chooses, not by retyped voltages.
     """
-    _waveform(path, v_out=0.5, v_outl=2 * pout_w / 0.030,   # voutl * 0.030 / 2 = pout_w
-              v_in=2 * pin_w / 0.002)                         # vin * 0.002 / 2 = pin_w
+    _waveform(path, v_out=0.5, v_outl=2 * pout_w / (0.030 * (1 + h3_ratio ** 2)),   # voutl * 0.030 / 2 = pout_w
+              v_in=2 * pin_w / 0.002, h3_ratio=h3_ratio)                            # vin * 0.002 / 2 = pin_w
 
 
 def _findings_render(tmp_path, specs, remote="n/a", report_dir=None):
@@ -438,9 +442,11 @@ def _findings_render(tmp_path, specs, remote="n/a", report_dir=None):
 
     Each spec: ``proc``/``temp``/``vcc``; ``pins_dbm`` (drive points, P_in at
     the DUT input); ``gains_db`` per drive point (equal on the 3 lowest points
-    -> a linear region reduce_sweep accepts); ``s11_ratio`` = P_in/P_avail at
-    every point (sets the S11 rung; close to 1 is a good match); a non-pass
-    ``status`` withholds every point in the cell.
+    -> a linear region reduce_sweep accepts), or ``pout_dbm`` per drive point
+    instead; ``h3_ratio`` = the load's 3rd-harmonic amplitude ratio at every
+    point; ``s11_ratio`` = P_in/P_avail at every point (sets the S11 rung;
+    close to 1 is a good match); a non-pass ``status`` withholds every point
+    in the cell.
     """
     corners = []
     for si, sp in enumerate(specs):
@@ -453,10 +459,11 @@ def _findings_render(tmp_path, specs, remote="n/a", report_dir=None):
                                 "status": sp["status"]})
                 continue
             pin_w = 10 ** (pin_dbm / 10) / 1000
-            pout_w = pin_w * 10 ** (sp["gains_db"][pi] / 10)
+            pout_w = (10 ** (sp["pout_dbm"][pi] / 10) / 1000 if "pout_dbm" in sp
+                      else pin_w * 10 ** (sp["gains_db"][pi] / 10))
             vamp = math.sqrt(8 * gdb.RS_OHM * pin_w / sp["s11_ratio"])
             wav = os.path.join(str(tmp_path), f"mw{si}-{pi}.json")
-            _sweep_waveform(wav, pin_w, pout_w)
+            _sweep_waveform(wav, pin_w, pout_w, h3_ratio=sp.get("h3_ratio", 0.0))
             corners.append({"corner_id": cid, "process": sp["proc"],
                             "temperature_c": sp["temp"],
                             "supply_v": {"vamp": vamp, "vcc": sp["vcc"]},
@@ -511,10 +518,10 @@ def test_the_matrix_record_links_each_finding_to_its_tracker(tmp_path):
             "-- no design-iteration tracker." in sec)
     # the all-met cell is named nowhere in the findings section
     assert "hbt_typ" not in sec
-    # ...and the cell with no extracted points renders a full-width `--` table row (13
+    # ...and the cell with no extracted points renders a full-width `--` table row (18
     # columns, like every other row), not a shifted short one
     err_row = [ln for ln in md.splitlines() if ln.startswith("| `hbt_bcs` / 125 C / 0.8 V")][0]
-    assert err_row.count("|") == 14
+    assert err_row.count("|") == 19          # 18 columns: the five back-off / harmonic cells of issue #386 included
 
 
 def test_an_all_met_matrix_record_links_nothing(tmp_path):
@@ -578,9 +585,15 @@ def test_the_matrix_summary_stays_null_when_no_cell_has_a_figure(tmp_path):
     assert rc == 1
     doc = json.load(open(out_json))
     assert [c["points"] for c in doc["cells"]] == [[], []]
-    assert doc["row_summary"] == {"psat_worst_dbm": None, "p1db_worst_dbm": None,
-                                  "pae_worst": None, "s11_large_worst_db": None}
+    expected = {"psat_worst_dbm": None, "p1db_worst_dbm": None, "pae_worst": None,
+                "s11_large_worst_db": None}
+    # the DRAFT rows' ranges (issue #386) stay null too -- never a fabricated figure
+    expected.update({k: None for k in ("backoff_pae_range", "h2_psat_range_dbc",
+                                       "h3_psat_range_dbc", "h2_backoff_range_dbc",
+                                       "h3_backoff_range_dbc")})
+    assert doc["row_summary"] == expected
     assert "Worst cell over the matrix" not in md
+    assert "Reported only, over the cells" not in md
 
 
 # --- a resumed sharded run describes the whole run, not the last round ------
@@ -899,3 +912,170 @@ def test_matrix_preserves_first_seen_cell_order_with_failure_only_cells_last(tmp
         "`hbt_bcs` / 125 C / 0.72 V",
         "`hbt_bcs` / -40 C / 0.88 V",
     ]
+
+
+# --- the two DRAFT rows: PAE at back-off and the harmonics (issue #386) ----------
+#
+# `reduce_sweep` reports them per cell (pinned in test_rf_extract.py on synthetic
+# sweeps); what is pinned here is that the record SHOWS them -- the per-cell table,
+# a per-cell bullet and a matrix-wide range -- with the bench's harmonic
+# terminations beside the figures as the Harmonics row requires, and grades
+# nothing: neither row has a rung column, a threshold or a findings line. The
+# cells below go straight into `render_matrix` as already-extracted points, so
+# a 61-point sweep costs no waveforms.
+
+_STRESS = {"vce_pk_v": 1.3, "vce_min_v": 0.8, "vcb_pk_v": 0.45, "vbe_pk_v": 0.85,
+           "vbe_min_v": 0.80, "ic_pk_a": 0.0, "tj_max_c": 27.6,
+           "frac_vce_outside": 0.0, "frac_vbe_outside": 0.0, "frac_ic_outside": 0.0,
+           "frac_tj_outside": 0.0, "breakdown_violation": False, "outside_window": False}
+_STRESS["ic_pk_a"] = 0.02 / gdb.output_array()[0]      # 20 mA per device, inside the window
+
+
+def _point(pin_dbm, pout_dbm, pae=None, h2_dbc=None, h3_dbc=None):
+    """One extracted drive point as `extract_corners` would hand it to the reducer."""
+    return {"p_in_w": 1e-3 * 10 ** (pin_dbm / 10), "p_out_w": 1e-3 * 10 ** (pout_dbm / 10),
+            "pae": pae, "h2_dbc": h2_dbc, "h3_dbc": h3_dbc, "p_avail_dbm": pin_dbm + 10.0,
+            "s11_large_db": -10.0, "stress": dict(_STRESS)}
+
+
+def _limiter_points(h3_offset_db=0.0, with_harmonics=True):
+    """A soft limiter (20 dB gain, 10 dBm knee) swept -30..0 dBm in 0.5 dB steps.
+
+    PAE is proportional to P_out (0.45 at the knee); H2 rises 0.5 dB per dB of
+    drive from -30 dBc and H3 0.3 dB per dB from -40 dBc, less ``h3_offset_db``.
+    """
+    out = []
+    for k in range(61):
+        pin = -30.0 + 0.5 * k
+        p_lin = 10 ** ((pin + 20) / 10)                        # mW, before the knee
+        pout = 10 * math.log10(p_lin * 10 / (p_lin + 10))      # dBm
+        harm = (pin + 30.0) if with_harmonics else None
+        out.append(_point(pin, pout, 0.045 * 10 ** (pout / 10),
+                          None if harm is None else -30.0 + 0.5 * harm,
+                          None if harm is None else -40.0 + 0.3 * harm - h3_offset_db))
+    return out
+
+
+NOT_REACHED_POINTS = [_point(p, p + 36, 0.30, -20.0, -30.0) for p in (-20.0, -19.0, -18.0, -17.0)]
+
+
+def _draft_rows_render(tmp_path, sweeps):
+    """`render_matrix` over already-extracted points: ``((proc, temp, vcc), points)``."""
+    bench = gdb.psat_bench("match")
+    by_cell = {}
+    for (proc, temp, vcc), points in sweeps:
+        by_cell[(proc, temp, vcc)] = {"cell": {"process": proc, "temperature_c": temp, "vcc": vcc},
+                                      "points": [dict(p) for p in points], "failures": []}
+    rep = {"provenance": {"input": {"content_hash": MATCH_DECK_HASH}},
+           "environment": {"backend": "test", "remote": "n/a"}, "corners": []}
+    out_json = os.path.join(str(tmp_path), "rec-draft.json")
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = PSAT.render_matrix("match", "rid-draft", "deadbee", "0", "klt", "ngspice",
+                                bench, bench["network"], rep, by_cell, out_json)
+    assert rc == 0
+    return buf.getvalue(), json.load(open(out_json))
+
+
+def _table_rows(md):
+    sec = md.split("## Per-cell figures", 1)[1].split("## Per-cell detail", 1)[0]
+    return {ln.split("|")[1].strip(): [c.strip() for c in ln.split("|")[1:-1]]
+            for ln in sec.splitlines() if ln.startswith("| `hbt_")}
+
+
+def test_the_matrix_table_shows_the_draft_rows_per_cell(tmp_path):
+    md, doc = _draft_rows_render(tmp_path, [
+        (("hbt_typ", 27.0, 0.8), _limiter_points()),
+        (("hbt_wcs", 27.0, 0.72), _limiter_points(h3_offset_db=6.0)),
+        (("hbt_bcs", -40.0, 0.8), NOT_REACHED_POINTS),
+        (("hbt_bcs", 125.0, 0.88), [_point(-10.0, 0.0)]),      # refused: SWEEP_TOO_SHORT
+    ])
+    rows = _table_rows(md)
+    a, b, c, refused = doc["cells"]
+    assert [c_["reduction_error"] and c_["reduction_error"]["code"] for c_ in (a, b, c, refused)] == \
+        [None, None, None, "SWEEP_TOO_SHORT"]
+    # columns 4..8 (0-based) are the five new cells, after Peak PAE
+    ra, rb, rc = a["reduction"], b["reduction"], c["reduction"]
+    assert ra["backoff_status"] == rb["backoff_status"] == "reached"
+    assert rc["backoff_status"] == "not_reached"
+    assert ra["h2_dbc_at_psat"] == pytest.approx(-15.0) and ra["h3_dbc_at_psat"] == pytest.approx(-31.0)
+    assert rb["h3_dbc_at_psat"] == pytest.approx(-37.0)      # the same sweep, H3 6 dB lower
+    assert rows["`hbt_typ` / 27 C / 0.8 V"][4:9] == [
+        f"{100 * ra['pae_at_backoff']:.1f}", "-15.0", "-31.0", "-22.6", "-35.6"]
+    assert rows["`hbt_wcs` / 27 C / 0.72 V"][4:9] == [
+        f"{100 * rb['pae_at_backoff']:.1f}", "-15.0", "-37.0", "-22.6", "-41.6"]
+    assert rows["`hbt_bcs` / -40 C / 0.8 V"][4:9] == [
+        "not reached", "-20.0", "-30.0", "not reached", "not reached"]
+    assert rows["`hbt_bcs` / 125 C / 0.88 V"][4:9] == ["--"] * 5
+    # the back-off point sits 6 dB under Psat, on the rising side, by interpolation
+    assert ra["backoff_p_out_dbm"] == pytest.approx(ra["psat_dbm"] - 6.0)
+    assert ra["backoff_bracket"] == [29, 30]                      # P_in -15.5 .. -15.0 dBm
+    assert ra["h3_dbc_at_backoff"] == pytest.approx(-40.0 + 0.3 * (ra["backoff_p_in_dbm"] + 30.0))
+    assert ra["pae_at_backoff"] == pytest.approx(0.045 * 10 ** (ra["backoff_p_out_dbm"] / 10), rel=0.02)
+
+
+def test_the_draft_rows_carry_the_terminations_beside_them_and_no_verdict(tmp_path):
+    md, doc = _draft_rows_render(tmp_path, [
+        (("hbt_typ", 27.0, 0.8), _limiter_points()),
+        (("hbt_wcs", 27.0, 0.72), _limiter_points(h3_offset_db=6.0)),
+        (("hbt_bcs", -40.0, 0.8), NOT_REACHED_POINTS),
+    ])
+    a, b, _c = doc["cells"]
+    table = md.split("## Per-cell figures", 1)[1].split("Rungs are against", 1)[0]
+    # beside the table: the status of both rows, the interpolation, and -- from the
+    # bench, not retyped -- where the harmonics are measured and what terminates them
+    assert "**Reported only (DRAFT rows, no threshold, no verdict).**" in table
+    assert "interpolated linearly in P_out (dB)" in table
+    assert "`not reached` means the sweep's lowest drive already sits above that level" in table
+    assert gdb.psat_bench("match")["terminations_md"] in table
+    assert ("(`v(outl)`, `i(vlsense)`), **after the ideal off-chip L-section, not at the "
+            "collector**" in table)
+    # the summary is a range over the cells with a figure, never a worst cell (the spec
+    # binds that for RATIFIED rows only). The harmonics at Psat are a figure even where
+    # back-off is not reached, so all three cells enter those ranges while the back-off
+    # ranges take the two that reach it.
+    summary = doc["row_summary"]
+    at_psat = [c_["reduction"]["h3_dbc_at_psat"] for c_ in doc["cells"]]
+    assert at_psat == [-31.0, -37.0, -30.0]
+    assert summary["h3_psat_range_dbc"] == [min(at_psat), max(at_psat)] == [-37.0, -30.0]
+    assert summary["h2_psat_range_dbc"] == [-20.0, -15.0]      # the not-reached cell too
+    assert summary["h3_backoff_range_dbc"] == pytest.approx([-41.586, -35.586], abs=1e-3)
+    assert summary["backoff_pae_range"] == [b["reduction"]["pae_at_backoff"]] * 2
+    line = next(ln for ln in md.splitlines() if ln.startswith("**Reported only, over the cells"))
+    assert ("PAE at Psat - 6 dB 10.3..10.3 %; H2 at Psat -20.0..-15.0 dBc; "
+            "H3 at Psat -37.0..-30.0 dBc; H2 at Psat - 6 dB -22.6..-22.6 dBc; "
+            "H3 at Psat - 6 dB -41.6..-35.6 dBc.") in line
+    # the per-cell bullets name the back-off point and its bracket, or say not reached
+    ra = a["reduction"]
+    block_a = md.split("### `hbt_typ` / 27 C / 0.8 V", 1)[1].split("### ", 1)[0]
+    assert (f"- Harmonics at Psat: H2 {ra['h2_dbc_at_psat']:.1f} dBc, H3 {ra['h3_dbc_at_psat']:.1f} dBc; "
+            f"at Psat - 6 dB ({ra['backoff_p_out_dbm']:.2f} dBm, P_in {ra['backoff_p_in_dbm']:.2f} dBm): "
+            f"PAE {100 * ra['pae_at_backoff']:.1f} %, H2 {ra['h2_dbc_at_backoff']:.1f} dBc, "
+            f"H3 {ra['h3_dbc_at_backoff']:.1f} dBc "
+            "(interpolated between P_in -15.50 and -15.00 dBm).") in block_a
+    block_c = md.split("### `hbt_bcs` / -40 C / 0.8 V", 1)[1].split("### ", 1)[0]
+    assert ("- Harmonics at Psat: H2 -20.0 dBc, H3 -30.0 dBc; PAE and harmonics at Psat - 6 dB: "
+            "not reached (lowest drive already above it; no extrapolation).") in block_c
+    # nothing grades either row: no rung column, no findings line, no threshold
+    header = next(ln for ln in md.splitlines() if ln.startswith("| Cell |"))
+    assert header.count("|") == 19 and "rung" not in header.lower()
+    findings = md.split("## Findings and their trackers", 1)[1].split("## Per-cell detail", 1)[0]
+    assert "back-off" not in findings.lower() and "harmonic" not in findings.lower()
+    for key in ("backoff", "harmonic", "h2", "h3"):
+        assert key not in {k.lower() for k in PSAT.sr.__dict__ if k.isupper()}, key   # no threshold
+
+
+def test_the_nominal_record_reports_the_draft_rows_from_its_reduction(tmp_path):
+    """One cell: the single-cell path carries the same bullet and the same paragraph."""
+    spec = {"proc": "hbt_typ", "temp": 27.0, "vcc": 0.8,
+            "pins_dbm": [-20, -19, -18, -17], "gains_db": [36] * 4, "s11_ratio": 0.95,
+            "h3_ratio": 0.1}
+    md, doc = _findings_render(tmp_path, [spec])
+    assert "pvt_matrix" not in doc                         # the nominal-cell record
+    red = doc["reduction"]
+    assert red["backoff_status"] == "not_reached" and red["h3_dbc_at_psat"] == pytest.approx(-20.0)
+    reduction = md.split("## Reduction (extracted points only)", 1)[1].split("## Per-point results", 1)[0]
+    assert (f"- Harmonics at Psat: H2 None, H3 {red['h3_dbc_at_psat']:.1f} dBc; PAE and harmonics "
+            "at Psat - 6 dB: not reached (lowest drive already above it; no extrapolation).") in reduction
+    assert "**Reported only (DRAFT rows, no threshold, no verdict).**" in reduction
+    assert gdb.psat_bench("match")["terminations_md"] in reduction

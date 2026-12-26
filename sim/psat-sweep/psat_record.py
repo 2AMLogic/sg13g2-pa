@@ -14,9 +14,11 @@ Per drive point (one klt corner each): rf_extract.extract for P_out, P_in, P_DC,
 H2/H3; large-signal S11 from the measured P_in against the available power;
 per-device stress (peak V_CE, V_CB, V_BE, I_C, junction temperature) against the
 (P) breakdown minima and the (M) model window, over the same integer-period window.
-rf_extract.reduce_sweep then gives Psat, P1dB, peak PAE. A point that cannot be
-extracted (e.g. UNSETTLED) is listed with its ExtractError code and left out of the
-reduction; it is never dropped silently.
+rf_extract.reduce_sweep then gives Psat, P1dB, peak PAE, and the two DRAFT rows'
+figures -- PAE at Psat - 6 dB and H2/H3 at Psat and at back-off -- which are
+reported, never graded. A point that cannot be extracted (e.g. UNSETTLED) is
+listed with its ExtractError code and left out of the reduction; it is never
+dropped silently.
 
 Every limit this grades against comes from `sim/lib/device_limits.py` and every bench
 fact it restates comes from `sim/lib/gen_dut_benches.py` (which generates this bench's
@@ -198,6 +200,124 @@ def _worst_stress(pts):
     return out
 
 
+# --- the two DRAFT rows: PAE at back-off and the harmonics (issue #386) ----
+#
+# `reduce_sweep` reports them per cell (rf_extract._backoff_figures); the
+# figures are reported and never graded -- the spec sets no threshold for
+# either row -- and the Harmonics row binds the record to state the bench's
+# harmonic terminations beside the figures. Only the `_at_backoff` keys can be
+# `not reached`; the harmonics at Psat are the Psat point's own, or `None`.
+
+BACKOFF_KEYS = ("pae_at_backoff", "h2_dbc_at_backoff", "h3_dbc_at_backoff")
+PSAT_HARMONIC_KEYS = ("h2_dbc_at_psat", "h3_dbc_at_psat")
+
+
+def harmonics_md(bench):
+    """Where H2/H3 are measured and what terminates them, from the bench.
+
+    Both facts are the bench's (`gen_dut_benches.psat_bench`): the load's own
+    voltage and current, which through the matched deck sit after the
+    off-chip L-section, not at the collector.
+    """
+    where = (f"the {gdb.RL_OHM:g} ohm load's own voltage and current "
+             f"(`{bench['p_out_v']}`, `{bench['p_out_i']}`)")
+    if bench["network"] is not None:
+        where += ", **after the ideal off-chip L-section, not at the collector**"
+    return f"H2 and H3 are dBc relative to the fundamental power at the load -- {where}. " \
+           f"{bench['terminations_md']}"
+
+
+def draft_rows_md(bench):
+    """The paragraph that goes beside the back-off and harmonic figures.
+
+    One source for the matrix and the nominal-cell records, so neither can
+    word the DRAFT status, the interpolation or the terminations differently.
+    """
+    return [
+        (f"**Reported only (DRAFT rows, no threshold, no verdict).** \"PAE at back-off\" "
+         f"and \"Harmonics (2nd, 3rd)\" are reported at Psat - {rx.BACKOFF_DB:g} dB, the "
+         "harmonics also at Psat (`spec/target-spec.md`; thresholds deferred, record "
+         "0001, D-2). The back-off point is the first crossing of Psat - "
+         f"{rx.BACKOFF_DB:g} dB on the rising side of the sweep. A sample on that "
+         "level supplies its own PAE and harmonics. Between samples, each figure "
+         "is interpolated linearly in P_out (dB) and is `None` when either "
+         "bracketing point has no value. `not reached` "
+         "means the sweep's lowest drive already sits above that level: nothing is "
+         "extrapolated."),
+        "",
+        harmonics_md(bench),
+    ]
+
+
+def _backoff_cell(red, key, scale=1.0):
+    """One back-off / harmonic cell of the per-cell table: ``scale`` x figure, one decimal.
+
+    `--` where the reduction was refused (as every other column), `not
+    reached` where the sweep never drops to Psat - 6 dB, `None` where a
+    bracketing point carries no value, the figure otherwise.
+    """
+    if red is None:
+        return "--"
+    if key in BACKOFF_KEYS and red["backoff_status"] != "reached":
+        return "not reached"
+    return "None" if red[key] is None else f"{scale * red[key]:.1f}"
+
+
+def backoff_bracket_md(indices, drives):
+    """Describe where the back-off figures came from, using the measured drives."""
+    if indices[0] == indices[1]:
+        return f"measured at P_in {drives[0]:.2f} dBm"
+    return f"interpolated between P_in {drives[0]:.2f} and {drives[1]:.2f} dBm"
+
+
+def _backoff_detail_md(red, points):
+    """The per-cell bullet: the back-off PAE and the harmonics, with their bracket."""
+    def dbc(v):
+        return "None" if v is None else f"{v:.1f} dBc"
+
+    def pct(v):
+        return "None" if v is None else f"{100 * v:.1f} %"
+    head = (f"- Harmonics at Psat: H2 {dbc(red['h2_dbc_at_psat'])}, "
+            f"H3 {dbc(red['h3_dbc_at_psat'])}; ")
+    if red["backoff_status"] != "reached":
+        return head + (f"PAE and harmonics at Psat - {rx.BACKOFF_DB:g} dB: not reached "
+                       "(lowest drive already above it; no extrapolation).")
+    bracket = red["backoff_bracket"]
+    pin = [rx.dbm(points[k]["p_in_w"]) for k in bracket]
+    return head + (f"at Psat - {rx.BACKOFF_DB:g} dB ({red['backoff_p_out_dbm']:.2f} dBm, "
+                   f"P_in {red['backoff_p_in_dbm']:.2f} dBm): PAE "
+                   f"{pct(red['pae_at_backoff'])}, "
+                   f"H2 {dbc(red['h2_dbc_at_backoff'])}, H3 {dbc(red['h3_dbc_at_backoff'])} "
+                   f"({backoff_bracket_md(bracket, pin)}).")
+
+
+def range_md(name, rng, scale=1.0, unit=""):
+    """``name lo..hi unit`` over a ``[min, max]`` pair, or None when there is no pair."""
+    if rng is None:
+        return None
+    return f"{name} {scale * rng[0]:.1f}..{scale * rng[1]:.1f}{unit}"
+
+
+def _reported_summary_md(row_summary):
+    """The matrix-wide range of each reported figure, or None if there is none.
+
+    A range, not a worst cell: the spec binds the worst cell as a RATIFIED
+    row's figure, and these two rows have no threshold to be worst against.
+    """
+    bo = f"Psat - {rx.BACKOFF_DB:g} dB"
+    parts = [p for p in (
+        range_md(f"PAE at {bo}", row_summary.get("backoff_pae_range"), 100.0, " %"),
+        range_md("H2 at Psat", row_summary.get("h2_psat_range_dbc"), 1.0, " dBc"),
+        range_md("H3 at Psat", row_summary.get("h3_psat_range_dbc"), 1.0, " dBc"),
+        range_md(f"H2 at {bo}", row_summary.get("h2_backoff_range_dbc"), 1.0, " dBc"),
+        range_md(f"H3 at {bo}", row_summary.get("h3_backoff_range_dbc"), 1.0, " dBc"),
+    ) if p]
+    if not parts:
+        return None
+    return ("**Reported only, over the cells with a figure** (DRAFT rows, no "
+            "threshold, no verdict): " + "; ".join(parts) + ".")
+
+
 def _tj_scope_md(what):
     """DR 0004's scope statement for the `Tj` figures ``what`` names.
 
@@ -299,13 +419,24 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
         vals = [agg(c) for c in cells if agg(c) is not None]
         return pick(vals) if vals else None
 
+    def _range(agg):
+        vals = [agg(c) for c in cells if agg(c) is not None]
+        return [min(vals), max(vals)] if vals else None
+
     row_summary = {}
     if cells:
+        # The ratified rows bind the worst cell; the two DRAFT rows (issue #386)
+        # have no threshold, so each of their figures is summarised as a range.
         row_summary = {
             "psat_worst_dbm": _worst(lambda c: _fig(c, "psat_dbm"), min),
             "p1db_worst_dbm": _worst(lambda c: _fig(c, "p1db_out_dbm"), min),
             "pae_worst": _worst(lambda c: _fig(c, "peak_pae"), min),
             "s11_large_worst_db": _worst(lambda c: c["s11_large_worst_db"], max),
+            "backoff_pae_range": _range(lambda c: _fig(c, "pae_at_backoff")),
+            "h2_psat_range_dbc": _range(lambda c: _fig(c, "h2_dbc_at_psat")),
+            "h3_psat_range_dbc": _range(lambda c: _fig(c, "h3_dbc_at_psat")),
+            "h2_backoff_range_dbc": _range(lambda c: _fig(c, "h2_dbc_at_backoff")),
+            "h3_backoff_range_dbc": _range(lambda c: _fig(c, "h3_dbc_at_backoff")),
         }
 
     json.dump({"record_id": rid, "variant": variant, "bench": bench["name"],
@@ -385,9 +516,10 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
       "the refusal code is in the cell's detail block below. A cell with no "
       "extracted units carries `--` throughout: also a finding, never a pass.")
     w("")
-    w("| Cell | Psat dBm | P1dB out dBm | Peak PAE % | S11 large worst dB | "
-      "Vce pk V | Vcb pk V | Tj max C | Stress label | Psat | P1dB | PAE | S11 |")
-    w("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    w("| Cell | Psat dBm | P1dB out dBm | Peak PAE % | PAE at Psat-6 dB % | "
+      "H2 at Psat dBc | H3 at Psat dBc | H2 at Psat-6 dB dBc | H3 at Psat-6 dB dBc | "
+      "S11 large worst dB | Vce pk V | Vcb pk V | Tj max C | Stress label | Psat | P1dB | PAE | S11 |")
+    w("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for c in cells:
         red, st = c["reduction"], c["worst_stress"]
 
@@ -403,9 +535,18 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
             f"| {label(st)}")
         w(f"| {cell_md(c['cell'])} "
           f"| {fig('psat_dbm', '{:.2f}')} | {fig('p1db_out_dbm', '{:.2f}')} "
-          f"| {pae_pct} | {s11} "
+          f"| {pae_pct} "
+          f"| {_backoff_cell(red, 'pae_at_backoff', 100.0)} "
+          f"| {_backoff_cell(red, 'h2_dbc_at_psat')} "
+          f"| {_backoff_cell(red, 'h3_dbc_at_psat')} "
+          f"| {_backoff_cell(red, 'h2_dbc_at_backoff')} "
+          f"| {_backoff_cell(red, 'h3_dbc_at_backoff')} "
+          f"| {s11} "
           f"| {stress_md} | {_rung_psat(red) or '--'} | {_rung_p1db(red) or '--'} "
           f"| {_rung_pae(red) or '--'} | {_rung_s11(c['s11_large_worst_db']) or '--'} |")
+    w("")
+    for ln in draft_rows_md(bench):
+        w(ln)
     w("")
     for ln in _tj_scope_md("The `Tj max C` column above and each cell's \"Worst stress\" "
                            "bullet under Per-cell detail"):
@@ -431,6 +572,10 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
         if parts:
             w("")
             w("**Worst cell over the matrix**: " + " | ".join(parts) + ".")
+    reported = _reported_summary_md(row_summary)
+    if reported:
+        w("")
+        w(reported)
     w("")
     for ln in _findings_md(cells):
         w(ln)
@@ -449,6 +594,7 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
                  if red.get("p1db_out_dbm") is not None else
                  "P1dB not reached within the sweep (no extrapolation); ")
               + f"linear gain {red['gain_linear_db']:.2f} dB.")
+            w(_backoff_detail_md(red, c["points"]))
         else:
             e = c["reduction_error"]
             w(f"- Reduction refused: `{e['code']}` -- {e['message']}")
@@ -673,8 +819,7 @@ def main(argv):
               f"| {z_coll.real:.3f} {z_coll.imag:+.3f}j ohm |")
         w("")
         w("**The harmonic terminations are therefore no longer the labelled ideal-50-ohm "
-          "default** -- the collector sees "
-          f"{gdb.z_md(net, '2 f0')} at 2 f0 and {gdb.z_md(net, '3 f0')} at 3 f0. "
+          "default**. "
           "`spec/target-spec.md` (\"Harmonic terminations\") permits a bench to change them "
           "provided it says so, and then binds the record: **P_out and PAE under different "
           "terminations are not compared.** So the Psat, P1dB, PAE, H2 and H3 below are "
@@ -695,8 +840,12 @@ def main(argv):
         else:
             w("- P1dB: not reached within the sweep (no extrapolation)")
         w(f"- **Peak PAE = {100 * red['peak_pae']:.1f} %**")
+        w(_backoff_detail_md(red, points))
     else:
         w(f"- Reduction refused: `{red_err['code']}` -- {red_err['message']}")
+    w("")
+    for ln in draft_rows_md(bench):
+        w(ln)
     w("")
     w("## Per-point results")
     w("")
