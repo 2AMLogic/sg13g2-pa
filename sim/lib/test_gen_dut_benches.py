@@ -558,6 +558,37 @@ def test_the_matched_request_carries_the_matrix_and_the_bare_one_stays_nominal()
     assert match["options"]["timeout_s"] == gdb.PSAT_MATCH_TIMEOUT_S
 
 
+def test_every_psat_request_is_the_same_transient_stated_once():
+    """Issue #399: the bare sweep, the matched sweep and the P1dB probe are one
+    per-unit transient, so the analysis and the captured waveforms are stated
+    once and cannot drift apart between the bare and the matched requests. Only
+    each request's own per-unit bound differs: the bare sweep's 1800 s is what
+    forces klt's one-unit-per-job host count (it carries no `remote.hosts`)."""
+    bare, match, probe = (gdb.psat_request("bare"), gdb.psat_request("match"),
+                          gdb.p1dbref_probe_request())
+    assert bare["analysis"] == match["analysis"] == probe["analysis"]
+    capture = {k: v for k, v in bare["options"].items() if k != "timeout_s"}
+    for req in (match, probe):
+        assert {k: v for k, v in req["options"].items() if k != "timeout_s"} == capture
+    # ...and that one capture is the netlist-mode waveform set, on the PDK passives
+    assert capture == {"keep_artifacts": True, "waveforms": True, "capture_only": True,
+                       "save_mode": "netlist", "osdi_preload": [gdb.bench_gen.OSDI_R3_CMC]}
+    assert bare["options"]["timeout_s"] == gdb.PSAT_BARE_TIMEOUT_S == 1800
+    assert match["options"]["timeout_s"] == probe["options"]["timeout_s"] == 300
+    assert "remote" not in bare
+
+
+def test_all_three_psat_requests_go_through_the_one_transient_builder(monkeypatch):
+    """A request assembled anywhere else could carry its own analysis or capture
+    options, which is the divergence #399 removed."""
+    calls = []
+    monkeypatch.setattr(gdb, "_psat_tran_request",
+                        lambda *a, **kw: calls.append((a, kw)) or "built")
+    assert gdb.psat_request("bare") == gdb.psat_request("match") == "built"
+    assert gdb.p1dbref_probe_request() == "built"
+    assert len(calls) == 3
+
+
 # --- The PVT corner matrix (issue #173) -----------------------------------
 #
 # The matrix is THE declaration: the requests' axes, the two committed
