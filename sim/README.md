@@ -137,10 +137,12 @@ The two DRAFT rows a Psat record written before issue #386 could not reduce -- P
 Psat − 6 dB, and the 2nd/3rd harmonics at Psat and at Psat − 6 dB -- are published for
 the retained matched matrix as a **derived record**,
 `psat-sweep/records/20261121-003533-b2746d0-match-backoff.{md,json}`:
-`python3 -I sim/psat-sweep/backoff_record.py <git-sha> <dirty> <source-record.json> <out.json> > record.md`
+`python3 -I sim/psat-sweep/backoff_record.py <git-sha> <dirty> <source-record.json> <out.json>`
 reduces the committed record's own points again (no simulation), names the source by
 file and SHA-256, refuses to write if any cell does not reproduce its stored Psat, P1dB
-and peak PAE exactly or keep its refusal, and leaves the source files unchanged. Both
+and peak PAE exactly or keep its refusal. It writes `<out.json>` and the `.md` beside it,
+never over an existing file, states the terminations from the source record's own
+network, and leaves the source files unchanged. Both
 rows stay reported-only; Psat records written from #386 on carry the figures in their
 own per-cell table and summary.
 

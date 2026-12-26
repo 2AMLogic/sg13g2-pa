@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Publish the two DRAFT rows from a committed matched Psat matrix record.
 
-    backoff_record.py <git-sha> <dirty> <source-record.json> <out.json> > record.md
+    backoff_record.py <git-sha> <dirty> <source-record.json> <out.json>
+
+Writes ``<out.json>`` and the ``.md`` beside it, and creates both exclusively:
+if either path already exists (a published record, the source, a link to
+either) nothing is written.
 
 A derived, append-only record: no simulation runs here. The spec reports
 "PAE at back-off" at Psat - 6 dB and the "Harmonics (2nd, 3rd)" at Psat and at
@@ -12,7 +16,11 @@ points again with `rf_extract.reduce_sweep` -- which reports those figures
 since the same change -- and writes the per-cell figures beside the source
 record, naming it by file name and SHA-256. The source record is not edited.
 
-What it checks on the way: a cell the source record reduced must reduce to
+The load and harmonic terminations are stated from the ``output_network`` the
+source record stores, not from today's netlist.
+
+What it checks on the way: every source cell must hold exactly one outcome (a
+reduction or a refusal); a cell the source record reduced must reduce to
 the same Psat, P1dB and peak PAE again (exactly; the same arithmetic on the
 same points), and a cell it refused must be refused with the same code.
 Either mismatch means this record would disagree with its source and is an
@@ -22,6 +30,7 @@ too, so every figure is provisional exactly as the source record's are.
 """
 import hashlib
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -60,6 +69,9 @@ def derive_cell(cell_entry):
     ``bracket_p_in_dbm`` is the drive pair the back-off figures were
     interpolated between, None where there is none.
     """
+    if (cell_entry["reduction"] is None) == (cell_entry["reduction_error"] is None):
+        raise ValueError(f"{cell_md(cell_entry['cell'])}: the source record must hold "
+                         "exactly one of a reduction and a refusal")
     points = sorted(cell_entry["points"], key=lambda p: p["p_in_w"])
     try:
         red = rx.reduce_sweep(points)
@@ -91,7 +103,10 @@ def derive(source):
     for entry in source["cells"]:
         red, err, bracket = derive_cell(entry)
         if err is not None:
-            stored = entry["reduction_error"] or {}
+            stored = entry["reduction_error"]
+            if stored is None:
+                raise ValueError(f"{cell_md(entry['cell'])}: refused here with {err['code']}, "
+                                 "reduced in the source record")
             if stored.get("code") != err["code"]:
                 raise ValueError(f"{cell_md(entry['cell'])}: refused here with {err['code']}, "
                                  f"not with the source record's {stored.get('code')}")
@@ -106,8 +121,30 @@ def derive(source):
     return cells, ranges
 
 
-def render(rid, git_sha, dirty, source, source_name, source_sha256, cells, ranges):
-    bench = gdb.psat_bench("match")
+def recorded_bench(source):
+    """The load-side facts of the run that made ``source``, from its own network.
+
+    The stored L-section must still be the one its stored load line and
+    ``Cblock`` give at this code's f0 and load resistance; otherwise the
+    terminations computed from it would not be the run's, and this raises.
+    """
+    net = source.get("output_network")
+    try:
+        w0 = 2.0 * math.pi * gdb.F0_HZ
+        q = math.sqrt(gdb.RL_OHM / net["ropt_ohm"] - 1.0)
+        pairs = ((net["q"], q), (net["cp_f"], q / (w0 * gdb.RL_OHM)),
+                 (net["ls_h"], (q * net["ropt_ohm"] + 1.0 / (w0 * net["cblock_f"])) / w0))
+        consistent = all(math.isclose(a, b, rel_tol=1e-9) for a, b in pairs)
+    except (KeyError, TypeError, ZeroDivisionError) as exc:
+        raise ValueError(f"source record has no usable output_network: {exc!r}") from exc
+    if not consistent:
+        raise ValueError("source record's output_network does not match this code's "
+                         f"f0 ({gdb.F0_HZ:g} Hz) and load ({gdb.RL_OHM:g} ohm)")
+    return gdb.match_load_facts(net)
+
+
+def render(rid, git_sha, dirty, source, source_name, source_sha256, cells, ranges, bench):
+    """The markdown record, as one string."""
     reduced = [c for c in cells if c["reduction"] is not None]
     reached = [c for c in reduced if c["reduction"]["backoff_status"] == "reached"]
     refused = [c for c in cells if c["reduction"] is None]
@@ -172,20 +209,23 @@ def render(rid, git_sha, dirty, source, source_name, source_sha256, cells, range
     for ln in draft_rows_md(bench):
         w(ln)
     w("")
-    if reached:
-        parts = [p for p in (
-            range_md(f"PAE at {bo}", ranges["pae_at_backoff"], 100.0, " %"),
-            range_md("H2 at Psat", ranges["h2_dbc_at_psat"], 1.0, " dBc"),
-            range_md("H3 at Psat", ranges["h3_dbc_at_psat"], 1.0, " dBc"),
-            range_md(f"H2 at {bo}", ranges["h2_dbc_at_backoff"], 1.0, " dBc"),
-            range_md(f"H3 at {bo}", ranges["h3_dbc_at_backoff"], 1.0, " dBc"),
-        ) if p]
-        w(f"**Range over the {plural(len(reached), 'cell')} that "
-          f"{'reaches' if len(reached) == 1 else 'reach'} back-off** (DRAFT rows, no "
-          "threshold, no verdict): " + "; ".join(parts) + ". The at-Psat ranges take "
-          "every reducing cell; the back-off ranges, only those that reach it.")
-    else:
+    if not reached:
         w(f"**No cell reaches {bo} within its sweep**: nothing to report at back-off.")
+    parts = [p for p in (
+        range_md(f"PAE at {bo}", ranges["pae_at_backoff"], 100.0, " %"),
+        range_md("H2 at Psat", ranges["h2_dbc_at_psat"], 1.0, " dBc"),
+        range_md("H3 at Psat", ranges["h3_dbc_at_psat"], 1.0, " dBc"),
+        range_md(f"H2 at {bo}", ranges["h2_dbc_at_backoff"], 1.0, " dBc"),
+        range_md(f"H3 at {bo}", ranges["h3_dbc_at_backoff"], 1.0, " dBc"),
+    ) if p]
+    if parts:
+        over = (f"Range over the {plural(len(reached), 'cell')} that "
+                f"{'reaches' if len(reached) == 1 else 'reach'} back-off" if reached
+                else "Range over the reducing cells")
+        tail = (" The at-Psat ranges take every reducing cell; the back-off ranges, only "
+                "those that reach it." if reached else "")
+        w(f"**{over}** (DRAFT rows, no threshold, no verdict): " + "; ".join(parts)
+          + "." + tail)
     w("")
     w("## Per-cell detail")
     w("")
@@ -200,21 +240,38 @@ def render(rid, git_sha, dirty, source, source_name, source_sha256, cells, range
             w(f"- Harmonics at Psat ({red['psat_dbm']:.2f} dBm): H2 "
               f"{_dbc(red['h2_dbc_at_psat'])}, H3 {_dbc(red['h3_dbc_at_psat'])}.")
             if red["backoff_status"] == "reached":
+                lo, hi = red["backoff_bracket"]
+                how = ("the lowest-drive point itself, which sits on that level" if lo == hi else
+                       f"interpolated between P_in {bracket[0]:.2f} and {bracket[1]:.2f} dBm, a "
+                       f"{bracket[1] - bracket[0]:.2f} dB drive step")
                 w(f"- At {bo} (P_out {red['backoff_p_out_dbm']:.2f} dBm, P_in "
                   f"{red['backoff_p_in_dbm']:.2f} dBm): PAE {_num(red['pae_at_backoff'], 100.0)} %, H2 "
                   f"{_dbc(red['h2_dbc_at_backoff'])}, H3 {_dbc(red['h3_dbc_at_backoff'])}; "
-                  f"interpolated between P_in {bracket[0]:.2f} and {bracket[1]:.2f} dBm, a "
-                  f"{bracket[1] - bracket[0]:.2f} dB drive step.")
+                  f"{how}.")
             else:
                 w(f"- Back-off not reached: the lowest drive of this cell's sweep already "
                   f"sits above {bo} (no extrapolation).")
         w("")
-    print("\n".join(o))
+    return "\n".join(o) + "\n"
+
+
+def publish(files):
+    """Create every ``(path, text)``, or none: an existing path is never opened."""
+    made = []
+    try:
+        for path, text in files:
+            with open(path, "x", encoding="utf-8") as fh:
+                made.append(path)
+                fh.write(text)
+    except OSError:
+        for path in made:
+            os.unlink(path)
+        raise
 
 
 def main(argv):
     if len(argv) != 5:
-        print("usage: backoff_record.py <git-sha> <dirty> <source-record.json> <out.json> > record.md",
+        print("usage: backoff_record.py <git-sha> <dirty> <source-record.json> <out.json>",
               file=sys.stderr)
         return 2
     git_sha, dirty, source_path, out_json = argv[1:5]
@@ -224,7 +281,11 @@ def main(argv):
         if (not isinstance(source, dict) or source.get("bench") != "psat_sweep_match"
                 or source.get("pvt_matrix") is not True):
             raise ValueError(f"{source_path}: expected a matched PVT matrix record")
+        bench = recorded_bench(source)
         cells, ranges = derive(source)
+        out = Path(out_json)
+        if out.suffix != ".json":
+            raise ValueError(f"{out_json}: the output path must end in .json")
     except (OSError, ValueError) as exc:
         print(f"backoff_record: {exc}", file=sys.stderr)
         return 2
@@ -236,9 +297,12 @@ def main(argv):
                              "record_id": source.get("record_id")},
            "backoff_db": rx.BACKOFF_DB, "interpolation": INTERPOLATION,
            "cells": cells, "ranges": ranges}
-    with open(out_json, "w", encoding="utf-8") as fh:
-        json.dump(doc, fh, indent=1)
-    render(rid, git_sha, dirty, source, name, sha256, cells, ranges)
+    md = render(rid, git_sha, dirty, source, name, sha256, cells, ranges, bench)
+    try:
+        publish([(out, json.dumps(doc, indent=1)), (out.with_suffix(".md"), md)])
+    except OSError as exc:
+        print(f"backoff_record: nothing written: {exc}", file=sys.stderr)
+        return 2
     return 0
 
 

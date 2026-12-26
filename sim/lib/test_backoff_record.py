@@ -55,6 +55,7 @@ def _source(**overrides):
     coarse = [_point(p, p + 20, 0.3, -20.0, -30.0) for p in (-20.0, -18.0, -16.0, -14.0, -12.0)]
     return {"record_id": "synthetic-matrix", "bench": "psat_sweep_match", "pvt_matrix": True,
             "dut": {"netlist_sha256": gdb.netlist_sha256()},
+            "output_network": json.loads(SOURCE.read_bytes())["output_network"],
             "cells": [_cell("hbt_typ", 27.0, 0.8, _limiter_points()),
                       _cell("hbt_wcs", 27.0, 0.72, NOT_REACHED_POINTS),
                       _cell("hbt_bcs", -40.0, 0.8, coarse,
@@ -66,10 +67,9 @@ def _run(tmp_path, source, name="29991231-000000-ffffff-match.json"):
     src = tmp_path / name
     src.write_text(json.dumps(source))
     out = tmp_path / (src.stem + "-backoff.json")
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        rc = BO.main(["backoff_record.py", "deadbee", "0", str(src), str(out)])
-    return rc, buf.getvalue(), out
+    rc = BO.main(["backoff_record.py", "deadbee", "0", str(src), str(out)])
+    md = out.with_suffix(".md")
+    return rc, md.read_text() if md.exists() else "", out
 
 
 # --- the published record, against the source it was derived from -------------
@@ -101,7 +101,9 @@ def test_the_published_derived_record_names_its_source_by_hash_and_leaves_it_unc
     md = DERIVED.with_suffix(".md").read_text()
     assert "DRAFT rows, no threshold, no verdict" in md
     assert "no simulation" in md.lower() and "Nothing was re-simulated" in md
-    assert gdb.psat_bench("match")["terminations_md"] in md
+    net = json.loads(SOURCE.read_bytes())["output_network"]
+    assert gdb.match_load_facts(net)["terminations_md"] in md
+    assert "0.49 +15.19j ohm at 2 f0 and 0.22 +27.15j ohm at 3 f0" in md
     assert ("**after the ideal off-chip L-section, not at the collector**" in md)
     assert src["sha256"] in md and SOURCE.name in md
     assert BO.INTERPOLATION in md
@@ -187,14 +189,30 @@ def test_derive_reports_each_cell_and_keeps_the_sources_refusal(tmp_path):
 
 
 @pytest.mark.parametrize("change", ["drifted figure", "reduced here, refused there",
+                                    "refused here, reduced there", "both outcomes, refused",
+                                    "both outcomes, reduced", "no outcome", "no network",
+                                    "inconsistent network",
                                     "refused with another code", "bare bench", "no matrix flag"])
 def test_a_source_the_reduction_cannot_reproduce_is_refused(tmp_path, change):
     source = _source()
     if change == "drifted figure":
         source["cells"][0]["reduction"]["psat_dbm"] += 0.01
     elif change == "reduced here, refused there":
-        source["cells"][2]["reduction_error"] = {"code": "SWEEP_TOO_COARSE", "message": "x"}
+        source["cells"][0]["reduction"] = None
+        source["cells"][0]["reduction_error"] = {"code": "SWEEP_TOO_SHORT", "message": "x"}
+    elif change == "refused here, reduced there":
         source["cells"][2]["reduction"] = dict(source["cells"][0]["reduction"])
+        source["cells"][2]["reduction_error"] = None
+    elif change == "both outcomes, refused":
+        source["cells"][2]["reduction"] = {**source["cells"][0]["reduction"], "psat_dbm": 123.0}
+    elif change == "both outcomes, reduced":
+        source["cells"][0]["reduction_error"] = {"code": "SWEEP_TOO_SHORT", "message": "x"}
+    elif change == "no outcome":
+        source["cells"][2]["reduction_error"] = None
+    elif change == "no network":
+        del source["output_network"]
+    elif change == "inconsistent network":
+        source["output_network"]["ls_h"] *= 1.01
     elif change == "refused with another code":
         source["cells"][2]["reduction_error"]["code"] = "SWEEP_TOO_SHORT"
     elif change == "bare bench":
@@ -203,6 +221,72 @@ def test_a_source_the_reduction_cannot_reproduce_is_refused(tmp_path, change):
         del source["pvt_matrix"]
     rc, md, out = _run(tmp_path, source)
     assert rc == 2 and md == "" and not out.exists()
+
+
+@pytest.mark.parametrize("taken", ["json", "md", "source", "source symlink",
+                                   "source hard link", "dangling md link", "not .json"])
+def test_an_existing_path_is_never_overwritten(tmp_path, taken):
+    src = tmp_path / "29991231-000000-ffffff-match.json"
+    src.write_text(json.dumps(_source()))
+    before = src.read_bytes()
+    out = tmp_path / "out.json"
+    kept = None
+    if taken in ("json", "md"):
+        kept = out.with_suffix("." + taken)
+        kept.write_text("published")
+    elif taken == "source":
+        out = src
+    elif taken == "source symlink":
+        out.symlink_to(src)
+    elif taken == "source hard link":
+        os.link(src, out)
+    elif taken == "dangling md link":
+        out.with_suffix(".md").symlink_to(tmp_path / "elsewhere")
+    else:
+        out = tmp_path / "out.md"
+    listing = sorted(os.listdir(tmp_path))
+    assert BO.main(["backoff_record.py", "deadbee", "0", str(src), str(out)]) == 2
+    assert src.read_bytes() == before and sorted(os.listdir(tmp_path)) == listing
+    if kept is not None:
+        assert kept.read_text() == "published"
+
+
+def test_a_repeated_destination_keeps_the_first_record(tmp_path):
+    rc, md, out = _run(tmp_path, _source())
+    first = out.read_bytes()
+    assert rc == 0
+    assert _run(tmp_path, _source(record_id="another"))[:2] == (2, md)
+    assert out.read_bytes() == first
+
+
+def test_conditions_are_the_recorded_ones_across_a_live_dut_change(tmp_path, monkeypatch):
+    for name in ("before", "after"):
+        (tmp_path / name).mkdir()
+    rc, md, _ = _run(tmp_path / "before", _source())
+    source = _source()
+    netlist = tmp_path / "changed.spice"
+    text = gdb.NETLIST.read_text()
+    assert "Nx=10" in text
+    netlist.write_text(text.replace("Nx=10", "Nx=8"))
+    monkeypatch.setattr(gdb, "NETLIST", netlist)
+    assert gdb.psat_bench("match")["network"]["nx"] == 8
+    # Same source content but for the netlist hash taken after the change.
+    source["dut"]["netlist_sha256"] = json.loads(
+        (tmp_path / "before" / "29991231-000000-ffffff-match.json").read_text())["dut"]["netlist_sha256"]
+    rc2, md2, _ = _run(tmp_path / "after", source)
+    assert rc == rc2 == 0 and md2 == md
+    assert "0.49 +15.19j ohm at 2 f0" in md2
+
+
+def test_at_psat_ranges_are_rendered_when_no_cell_reaches_back_off(tmp_path):
+    source = _source()
+    source["cells"] = source["cells"][1:2]
+    rc, md, out = _run(tmp_path, source)
+    assert rc == 0
+    assert json.loads(out.read_text())["ranges"]["pae_at_backoff"] is None
+    assert "No cell reaches Psat - 6 dB" in md
+    assert "H2 at Psat -20.0..-20.0 dBc; H3 at Psat -30.0..-30.0 dBc." in md
+    assert "PAE at Psat - 6 dB " not in md.split("## Per-cell detail")[0].split("**Range over")[1]
 
 
 def test_the_derived_record_is_never_selected_as_a_matrix_reference(tmp_path, monkeypatch):

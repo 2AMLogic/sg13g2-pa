@@ -280,7 +280,8 @@ def _backoff_detail_md(red, points):
                    f"P_in {red['backoff_p_in_dbm']:.2f} dBm): PAE "
                    f"{pct(red['pae_at_backoff'])}, "
                    f"H2 {dbc(red['h2_dbc_at_backoff'])}, H3 {dbc(red['h3_dbc_at_backoff'])} "
-                   f"(interpolated between P_in {pin[0]:.2f} and {pin[1]:.2f} dBm).")
+                   + ("(the lowest-drive point itself, which sits on that level)." if lo == hi
+                      else f"(interpolated between P_in {pin[0]:.2f} and {pin[1]:.2f} dBm)."))
 
 
 def range_md(name, rng, scale=1.0, unit=""):

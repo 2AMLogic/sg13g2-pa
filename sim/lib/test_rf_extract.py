@@ -350,3 +350,30 @@ def test_sweep_backoff_reads_none_from_points_without_the_figures():
     assert r["pae_at_backoff"] is None
     assert r["h2_dbc_at_backoff"] is None and r["h3_dbc_at_backoff"] is None
     assert r["h2_dbc_at_psat"] is None and r["h3_dbc_at_psat"] is None
+
+
+def _gain_points(p_out_dbm):
+    """A sweep at 0.5 dB drive steps with the given outputs; PAE 0.20, 0.21, ..."""
+    return [{"p_in_w": 1e-3 * 10 ** ((-20 + 0.5 * k) / 10), "p_out_w": 1e-3 * 10 ** (p / 10),
+             "pae": 0.20 + 0.01 * k, "h2_dbc": -20.0 - k, "h3_dbc": -30.0 - k}
+            for k, p in enumerate(p_out_dbm)]
+
+
+@pytest.mark.parametrize("offset", [0.0, 1e-12, -1e-12])
+def test_a_lowest_drive_on_the_back_off_level_is_that_measured_point(offset):
+    outputs = [0.5 * k for k in range(13)]
+    outputs[0] = offset
+    res = rx.reduce_sweep(_gain_points(outputs))
+    assert res["backoff_status"] == "reached" and res["backoff_bracket"] == [0, 0]
+    assert res["backoff_p_in_dbm"] == pytest.approx(-20.0)
+    assert res["pae_at_backoff"] == 0.20
+    assert (res["h2_dbc_at_backoff"], res["h3_dbc_at_backoff"]) == (-20.0, -30.0)
+
+
+def test_a_lowest_drive_above_the_level_is_not_reached_even_if_the_sweep_dips():
+    # Linear over the lowest three points, then one dip below Psat - 6 dB (3.5 dBm).
+    outputs = [4.0, 4.5, 5.0, 5.5, 3.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5]
+    res = rx.reduce_sweep(_gain_points(outputs))
+    assert res["psat_dbm"] == pytest.approx(9.5)
+    assert res["backoff_status"] == "not_reached" and res["backoff_bracket"] is None
+    assert res["pae_at_backoff"] is None

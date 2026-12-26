@@ -744,12 +744,24 @@ def psat_bench(variant="bare", text=None):
         "variant": "match",
         "name": name,
         "suffix": "-match",
-        # P_out and the harmonics come from the 50 ohm resistor's OWN V and I (the spec's
-        # "DFT of the load voltage/current"); `I_C` comes from the chip boundary.
-        "p_out_v": "v(outl)", "p_out_i": "i(vlsense)",
         "ic_sense_i": "i(vbsense)",
         "ic_sense_md": "i(RFOUT boundary)",
         "tj_rise_v": tj_rise_v(text),
+        **match_load_facts(net),
+    }
+
+
+def match_load_facts(net):
+    """The matched bench's load-side facts, from a network block and nothing else.
+
+    Where the load power is measured, what the load is and what terminates the
+    harmonics. No netlist is read, so a record derived from an earlier run can
+    state that run's own conditions from the ``output_network`` it recorded.
+    """
+    return {
+        # P_out and the harmonics come from the 50 ohm resistor's OWN V and I (the spec's
+        # "DFT of the load voltage/current"); `I_C` comes from the chip boundary.
+        "p_out_v": "v(outl)", "p_out_i": "i(vlsense)",
         "network": net,
         "load_md": (
             f"Load: {RL_OHM:g} ohm resistive **through an ideal, lossless off-chip "
