@@ -1,4 +1,5 @@
 """summarize.py reads npn13G2 currents from the captured sweep and fails loudly on gaps (issue #87)."""
+import hashlib
 import importlib.util
 import json
 import os
@@ -112,7 +113,12 @@ def test_corner_with_no_data_fails_as_value_error(read, corner):
 
 
 def _archive(out_dir):
+    inputs = out_dir / "inputs"
+    inputs.mkdir(parents=True)
     for bench, make_corner in (("dc_family", _dc), ("ft", _ft)):
+        (inputs / f"{bench}.request.json").write_text(json.dumps({"netlist": f"{bench}.spice"}))
+        deck = f"* {bench} fixture\n"
+        (inputs / f"{bench}.spice").write_text(deck)
         corners = []
         for process in ("hbt_typ", "hbt_bcs"):
             run_dir = out_dir / bench / "klt-sim-test" / f"{process}_27C"
@@ -121,7 +127,8 @@ def _archive(out_dir):
             corner.update(corner_id=f"{process}/novdd/27C", process=process,
                           temperature_c=27, status="pass")
             corners.append(corner)
-        report = {"status": "pass", "passed": len(corners), "corners": corners}
+        report = {"status": "pass", "passed": len(corners), "corners": corners,
+                  "environment": {"netlist_sha256": hashlib.sha256(deck.encode()).hexdigest()}}
         (out_dir / f"{bench}.report.json").write_text(json.dumps(report))
 
 
@@ -216,3 +223,50 @@ def test_render_reports_short_waveform_row_and_continues(tmp_path, capsys):
     assert "hbt_typ/novdd/27C" in result.err
     assert "row 11" in result.err
     assert "| 1 | 0.70 | 1 | 3 | 60 | 3 | 150 |" in result.out.split("**hbt_bcs, +27 C**")[1]
+
+
+@pytest.mark.parametrize("bench", ["dc_family", "ft"])
+def test_failed_corner_with_retained_waveform_is_unresolved(tmp_path, capsys, bench):
+    archive = tmp_path / "archive"
+    _archive(archive)
+    path = archive / f"{bench}.report.json"
+    report = json.loads(path.read_text())
+    report.update(status="error", errored=1, passed=1)
+    report["corners"][0].update(status="error", diagnostics=[
+        {"severity": "error", "code": "singular_matrix"}])
+    path.write_text(json.dumps(report))
+    assert _first_waveform_path(archive, bench).is_file()
+
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 1
+    assert f"{bench} `hbt_typ/novdd/27C`: status error" in result.out
+    dc_table = result.out.split("**hbt_typ, +27 C, Nx=1**")[1].split("**")[0]
+    ft_table = result.out.split("**hbt_typ, +27 C**")[1].split("**")[0]
+    good_table = result.out.split("**hbt_bcs, +27 C**")[1].split("**")[0]
+    assert "| 1 | 0.70 | 1 | 3 | 60 | 3 | 150 | 11.35 | 38.4 |" in good_table
+    if bench == "dc_family":
+        assert "| 0.70 |" + " unresolved |" * len(gb.VCE) in dc_table
+        assert "| 1 | 0.70 | unresolved | 3 | 60 | 3 | 150 | unresolved | unresolved |" in ft_table
+    else:
+        assert "| 0.70 | 0.4 | 0.6 | 0.8 | 1 | 1.2 | 1.4 | 1.6 | 2 |" in dc_table
+        assert "| 1 | 0.70 | 1 | unresolved | unresolved | unresolved | unresolved | 11.35 | 38.4 |" in ft_table
+
+
+def test_render_uses_the_archived_input_bytes(tmp_path, capsys):
+    archive = tmp_path / "archive"
+    _archive(archive)
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 0
+    for path in (archive / "inputs").iterdir():
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        assert f"- `sim/device-npn13g2/{path.name}` `{digest}`" in result.out
+
+
+def test_missing_request_snapshot_cannot_borrow_the_checkout_digest(tmp_path, capsys):
+    archive = tmp_path / "archive"
+    _archive(archive)
+    (archive / "inputs/dc_family.request.json").unlink()
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 1
+    assert "- `sim/device-npn13g2/dc_family.request.json` (run digest unavailable)" in result.out
+    assert "dc_family request provenance" in result.err

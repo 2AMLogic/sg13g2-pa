@@ -27,6 +27,16 @@ nothing reads them, and no new record is written with one. `run_device.sh`
 refuses to reuse a record id (exit 4). `loadline.py --out` alone needs no
 simulation and reads no simulated data.
 
+Both requests run from the decks and request files saved in
+`corners/<id>/inputs/`. Replay takes the netlist hashes from the klt reports
+and the request hashes from those saved files. For older measurement runs,
+the original `records/<id>.md` inventory supplies the request hashes.
+The record lists the code used for the render separately.
+
+A corner must pass before its currents can enter the tables. A failed DC
+corner leaves Ic, dT and Tj unresolved. A failed AC corner leaves h21 and fT
+unresolved. The other bench can still supply its values at the same bias point.
+
 ## Files
 
 - `gen_bench.py` generates `dc_family.*` and `ft.*` (`--check` verifies the committed

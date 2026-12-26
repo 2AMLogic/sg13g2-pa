@@ -7,7 +7,7 @@ Usage: summarize.py <record-id> <git-sha> <dirty:0|1> <klt-version> <ngspice-ban
 Reads <out-dir>/{dc_family,ft}.report.json. Prints the record on stdout.
 A corner is read from its captured sweep, or from its `.meas` results for runs
 recorded before waveform capture (the committed archive is append-only).
-Exit 1 if a report is missing or a corner failed or has unusable data.
+Exit 1 for a missing report, an unresolved corner, or unavailable input provenance.
 Stdlib only; run with -I.
 """
 import json
@@ -23,6 +23,7 @@ gb = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gb)
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
 from artifact_paths import sidecar_path  # noqa: E402
+from deck_provenance import reported_digest  # noqa: E402
 # Model-window constants and the Rth model live once, in sim/lib/device_limits.py
 # (provenance marked there); never retype them here.
 from device_limits import IC_WIN_PER_NX, TJ_MAX, VBE_WIN, VCE_WIN, rth  # noqa: E402
@@ -136,6 +137,48 @@ def read_ft(corner, report_path):
     return out
 
 
+def gain_cells(pairs):
+    """Render h21 and its fT estimate at each frequency for one bias point."""
+    if pairs is None:
+        return ["unresolved"] * (2 * len(gb.FT_FREQS))
+    cells = []
+    for frequency, (collector, base) in zip(gb.FT_FREQS, pairs):
+        if collector is None or not base:
+            cells.extend(["n/a", "n/a"])
+        else:
+            gain = collector / base
+            cells.extend(["%.4g" % gain, "%.4g" % (gain * float(frequency) / 1e9)])
+    return cells
+
+
+def read_corners(report, path, read):
+    """Index usable data by process and temperature. Retained output from a failed solve is diagnostic."""
+    data = {}
+    ok = report is not None
+    for corner in (report or {}).get("corners", []):
+        try:
+            if corner["status"] != "pass":
+                raise ValueError(f"status {corner['status']}")
+            data[corner["process"], corner["temperature_c"]] = read(corner, path)
+        except (OSError, ValueError, KeyError) as error:
+            print(f"summarize.py: {path.name}: {corner.get('corner_id')}: unresolved ({error})",
+                  file=sys.stderr)
+            ok = False
+    return data, ok
+
+
+def request_digest(name, inputs, original_record):
+    """Hash the submitted request. Pre-snapshot runs recorded its raw file hash only in Markdown."""
+    filename = f"{name}.request.json"
+    if original_record is None:
+        return sha(inputs / filename)
+    path = re.escape(f"sim/device-npn13g2/{filename}")
+    matches = re.findall(rf"^- `{path}` `([0-9a-f]{{64}})`$", original_record.read_text(), re.MULTILINE)
+    if len(matches) != 1:
+        raise ValueError(f"expected one recorded digest for {filename}")
+    return matches[0]
+
+
 def main(argv):
     rid, git_sha, dirty, klt_ver, ng, prov_path, out_dir = argv[1:8]
     prov = json.load(open(prov_path))
@@ -163,41 +206,45 @@ def main(argv):
         L.append(f"- {n}: status **{r.get('status')}** ({r.get('passed')} pass / {r.get('failed')} fail / "
                  f"{r.get('errored')} error of {r.get('corner_count')}); ran on {where}, ngspice major "
                  f"`{env.get('engine_version')}`" + (f", batch job `{rem.get('job_id')}`" if rem else ""))
-    L += ["", "### Decks, requests and model inputs (sha256)", ""]
-    for fn in sorted(os.listdir(HERE)):
-        if fn.endswith((".spice", ".request.json")):
-            L.append(f"- `sim/device-npn13g2/{fn}` `{sha(os.path.join(HERE, fn))}`")
-    for f in prov["model_inputs"]:
-        L.append(f"- `{f['path']}` `{f['sha256']}`")
-    # gen_bench.py is exec'd above via spec_from_file_location; bench_gen.py and
-    # the model-window constants it and this renderer grade against live in
-    # sim/lib, and provenance.py renders the Commit bullet.
-    L.append(f"- `sim/device-npn13g2/gen_bench.py` `{sha(os.path.join(HERE, 'gen_bench.py'))}`")
-    L.append(f"- `sim/lib/artifact_paths.py` `{sha(os.path.join(HERE, '..', 'lib', 'artifact_paths.py'))}`")
-    L.append(f"- `sim/lib/device_limits.py` `{sha(os.path.join(HERE, '..', 'lib', 'device_limits.py'))}`")
-    L.append(f"- `sim/lib/provenance.py` `{sha(os.path.join(HERE, '..', 'lib', 'provenance.py'))}`")
-    L.append(f"- `sim/lib/bench_gen.py` `{sha(os.path.join(HERE, '..', 'lib', 'bench_gen.py'))}`")
-
     # Describe the run by how it was actually captured, so an archived `.meas`
     # run re-renders with its own method text.
     corners = [c for r in reports.values() for c in (r or {}).get("corners", [])]
     meas_run = any(map(_is_meas, corners)) and not any(map(_waveform, corners))
+    L += ["", "### Decks, requests and model inputs (sha256)", ""]
+    inputs = Path(out_dir) / "inputs"
+    original_record = None
+    if not inputs.is_dir():
+        original_record = Path(prov_path).with_name(f"{rid}.md")
+        L += ["Request file hashes come from the original record inventory.", ""]
+    for name, report in reports.items():
+        try:
+            request_hash = request_digest(name, inputs, original_record)
+        except (OSError, ValueError) as error:
+            print(f"summarize.py: {name} request provenance: {error}", file=sys.stderr)
+            request_hash = None
+        deck_hash = reported_digest(report or {})
+        for filename, digest in ((f"{name}.request.json", request_hash), (f"{name}.spice", deck_hash)):
+            if isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest):
+                L.append(f"- `sim/device-npn13g2/{filename}` `{digest}`")
+            else:
+                L.append(f"- `sim/device-npn13g2/{filename}` (run digest unavailable)")
+                ok = False
+    for f in prov["model_inputs"]:
+        L.append(f"- `{f['path']}` `{f['sha256']}`")
+    L += ["", "### Code used for this render (sha256)", ""]
+    L.append(f"- `sim/device-npn13g2/summarize.py` `{sha(__file__)}`")
+    L.append(f"- `sim/device-npn13g2/gen_bench.py` `{sha(os.path.join(HERE, 'gen_bench.py'))}`")
+    L.append(f"- `sim/lib/artifact_paths.py` `{sha(os.path.join(HERE, '..', 'lib', 'artifact_paths.py'))}`")
+    L.append(f"- `sim/lib/deck_provenance.py` `{sha(os.path.join(HERE, '..', 'lib', 'deck_provenance.py'))}`")
+    L.append(f"- `sim/lib/device_limits.py` `{sha(os.path.join(HERE, '..', 'lib', 'device_limits.py'))}`")
+    L.append(f"- `sim/lib/provenance.py` `{sha(os.path.join(HERE, '..', 'lib', 'provenance.py'))}`")
+    L.append(f"- `sim/lib/bench_gen.py` `{sha(os.path.join(HERE, '..', 'lib', 'bench_gen.py'))}`")
+
     ac_grid = ("`.ac dec` 10-100 GHz, h21 read at 20 and 50 GHz; " if meas_run else
                "`.ac lin 3` 20-50 GHz, h21 read at the 20 and 50 GHz grid points; ")
 
-    ic = {}   # (process, T, nx, vbe, vce) -> A
-    if reports["dc_family"]:
-        for c in reports["dc_family"]["corners"]:
-            if c["status"] != "pass":
-                ok = False
-            try:
-                cells = read_dc(c, report_paths["dc_family"])
-            except (OSError, ValueError, KeyError) as e:
-                print("summarize.py: %s: %s" % (c.get("corner_id"), e), file=sys.stderr)
-                ok = False
-                continue
-            for (nx, vbe, vce), v in cells.items():
-                ic[(c["process"], c["temperature_c"], nx, vbe, vce)] = v
+    ic, dc_ok = read_corners(reports["dc_family"], report_paths["dc_family"], read_dc)
+    ft, ft_ok = read_corners(reports["ft"], report_paths["ft"], read_ft)
 
     L += ["", "## Ic-Vce family (simulated, mA)", "",
           "Bench `dc_family.spice`: 4-terminal `npn13G2`, self-heating on (card default `selft=1`), "
@@ -209,6 +256,7 @@ def main(argv):
     vces = gb.VCE
     for proc in gb.PROCESS:
         for t in gb.TEMPS:
+            dc = ic.get((proc, t), {})
             for nx in gb.NX:
                 L += [f"**{proc}, {t:+d} C, Nx={nx}** (simulated)", "",
                       "| Vbe (V) | " + " | ".join(f"Vce {v:g} V" for v in vces) + " |",
@@ -216,8 +264,8 @@ def main(argv):
                 for vbe in gb.VBE:
                     row = []
                     for v in vces:
-                        x = ic.get((proc, t, nx, vbe, v))
-                        row.append("n/a" if x is None else "%.4g%s" % (x * 1e3, " †" if x >= IC_WIN_PER_NX * nx else ""))
+                        x = dc.get((nx, vbe, v))
+                        row.append("unresolved" if x is None else "%.4g%s" % (x * 1e3, " †" if x >= IC_WIN_PER_NX * nx else ""))
                     L.append(f"| {vbe:.2f} | " + " | ".join(row) + " |")
                 L.append("")
 
@@ -230,40 +278,22 @@ def main(argv):
           "Vce = 1.0 V. dT = Rth*Ic*Vce with Rth = 3.26e3*(4/Nx)^0.9 K/W (card), Tj = ambient + dT "
           f"(estimate; the simulated device self-heats internally). `†` = Tj above the +{TJ_MAX:g} C "
           "window ceiling; `‡` = ic above the window.", ""]
-    ft = {}
-    if reports["ft"]:
-        for c in reports["ft"]["corners"]:
-            if c["status"] != "pass":
-                ok = False
-            try:
-                cur = read_ft(c, report_paths["ft"])
-            except (OSError, ValueError, KeyError) as e:
-                print("summarize.py: %s: %s" % (c.get("corner_id"), e), file=sys.stderr)
-                ok = False
-                continue
-            for (nx, vbe), pairs in cur.items():
-                h = []
-                for f, (a, b) in zip(gb.FT_FREQS, pairs):
-                    h.append((a / b, a / b * float(f) / 1e9) if a is not None and b else None)
-                ft[(c["process"], c["temperature_c"], nx, vbe)] = h
     for proc in gb.PROCESS:
         for t in gb.TEMPS:
+            dc = ic.get((proc, t), {})
+            ac = ft.get((proc, t), {})
             L += [f"**{proc}, {t:+d} C** (simulated)", "",
                   "| Nx | Vbe (V) | Ic (mA) | h21 @20 GHz | fT @20 GHz (GHz) | h21 @50 GHz | fT @50 GHz (GHz) | dT (K) | Tj (C) |",
                   "|---|---|---|---|---|---|---|---|---|"]
             for nx in gb.NX:
                 for vbe in gb.VBE:
-                    i = ic.get((proc, t, nx, vbe, gb.FT_VCE))
-                    h = ft.get((proc, t, nx, vbe), [None, None])
+                    i = dc.get((nx, vbe, gb.FT_VCE))
                     dt = rth(nx) * i * gb.FT_VCE if i is not None else None
                     tj = t + dt if dt is not None else None
-                    cells = []
-                    for x in h:
-                        cells += ["n/a", "n/a"] if x is None else ["%.4g" % x[0], "%.4g" % x[1]]
                     L.append("| %d | %.2f | %s | %s | %s | %s | %s | %s | %s |" % (
-                        nx, vbe, "n/a" if i is None else "%.4g%s" % (i * 1e3, " ‡" if i >= IC_WIN_PER_NX * nx else ""),
-                        *cells, "n/a" if dt is None else "%.2f" % dt,
-                        "n/a" if tj is None else "%.1f%s" % (tj, " †" if tj > TJ_MAX else "")))
+                        nx, vbe, "unresolved" if i is None else "%.4g%s" % (i * 1e3, " ‡" if i >= IC_WIN_PER_NX * nx else ""),
+                        *gain_cells(ac.get((nx, vbe))), "unresolved" if dt is None else "%.2f" % dt,
+                        "unresolved" if tj is None else "%.1f%s" % (tj, " †" if tj > TJ_MAX else "")))
             L.append("")
     L += ["## Solver diagnostics", ""]
     diags = []
@@ -272,23 +302,20 @@ def main(argv):
             for d in c.get("diagnostics", []):
                 diags.append(f"- {n} `{c['corner_id']}`: status {c['status']}, {d['severity']} `{d['code']}`")
     L += sorted(set(diags)) or ["- none"]
+    if any("`singular_matrix`" in d for d in diags):
+        L += ["", "Only corners graded `pass` contribute currents to the tables. "
+              "A failed corner remains unresolved even when ngspice retained a waveform."]
     if meas_run:
-        L += ["", "A `singular_matrix` warning here was recovered by ngspice's dynamic gmin stepping (the "
-              "corner still reports `pass`); the tables for those corners are monotone in Vbe and Vce.", ""]
-        L += ["## Tool friction", "",
+        L += ["", "## Tool friction", "",
               "- `klt sim` captures swept curves only as one `.meas` per point; the `par()` 99-call cap and an "
               "out-of-interval `AT=` both surface as `produced no value`. Worked around with CCVS current probes "
               "and a `dec` AC sweep. Filed generically as 2AMLogic/klayout-tools#4084.", ""]
     else:
-        if any("`singular_matrix`" in d for d in diags):
-            L += ["", "A `singular_matrix` warning on a `pass` corner was recovered by ngspice's dynamic gmin "
-                  "stepping. A corner with any other status is unresolved."]
-        L += ["", "Both decks set `.nodeset all=0.0` (initial Newton guess only).", ""]
-        L += ["## Capture method", "",
+        L += ["", "## Capture method", "",
               "- Currents are read from the captured sweep (`options.waveforms`, `capture_only`): Ic = +i(Vs_*) "
               "from the dc waveform, and the magnitudes of Ic_ac and Ib_ac from the ac waveform.", ""]
     print("\n".join(L))
-    return 0 if ok else 1
+    return 0 if ok and dc_ok and ft_ok else 1
 
 
 if __name__ == "__main__":
