@@ -27,7 +27,8 @@ import pvt_cells  # noqa: E402
 import rf_extract as rx  # noqa: E402
 from provenance import sha  # noqa: E402
 from script_loader import load_script  # noqa: E402
-from test_psat_record import NOT_REACHED_POINTS, _limiter_points, _point  # noqa: E402
+from test_psat_record import (NOT_REACHED_POINTS, _draft_rows_render, _limiter_points,
+                              _point)  # noqa: E402
 
 BO = load_script("_backoff_record", "sim/psat-sweep/backoff_record.py")
 PR = load_script("_p1dbref_record_for_backoff", "sim/psat-sweep/p1dbref_record.py")
@@ -142,6 +143,24 @@ def test_reducing_the_committed_source_again_reproduces_the_published_record():
 
 
 # --- synthetic sources --------------------------------------------------------
+
+
+def test_derived_conditions_agree_with_the_current_matched_matrix(tmp_path):
+    matrix_md, _ = _draft_rows_render(tmp_path, [
+        (("hbt_typ", 27.0, 0.8), _limiter_points()),
+        (("hbt_wcs", 27.0, 0.72), NOT_REACHED_POINTS),
+    ])
+    assert "The DUT uses PDK devices (`cap_cmim`, `rppd`) for `Cin`, `Cblock` and `Rb`" in matrix_md
+
+    out = tmp_path / "rec-draft-backoff.json"
+    assert BO.main(["backoff_record.py", "deadbee", "0", str(tmp_path / "rec-draft.json"),
+                    str(out)]) == 0
+    derived_md = out.with_suffix(".md").read_text()
+    load = next(line for line in matrix_md.splitlines() if line.startswith("- Load:"))
+    assert load in derived_md.splitlines()
+    assert "DUT passive models" in derived_md and "`rec-draft.md`" in derived_md
+    assert "ideal passives" not in derived_md
+    assert "`Cin`" not in derived_md and "`Cblock`" not in derived_md
 
 
 def test_derive_reports_each_cell_and_keeps_the_sources_refusal(tmp_path):

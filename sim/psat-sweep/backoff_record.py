@@ -16,8 +16,8 @@ points again with `rf_extract.reduce_sweep` -- which reports those figures
 since the same change -- and writes the per-cell figures beside the source
 record, naming it by file name and SHA-256. The source record is not edited.
 
-The load and harmonic terminations are stated from the ``output_network`` the
-source record stores, not from today's netlist.
+The load and harmonic terminations come from the source's ``output_network``.
+The source Markdown describes the DUT passive models used in that run.
 
 What it checks on the way: every source cell must hold exactly one outcome (a
 reduction or a refusal); a cell the source record reduced must reduce to
@@ -160,16 +160,14 @@ def render(rid, git_sha, dirty, source, source_name, source_sha256, cells, range
       f"`{source_sha256}`), reduced again with `rf_extract.reduce_sweep` as it stands at "
       "the commit below, which reports the two rows the source record could not. "
       "Nothing was re-simulated, the source record's files are byte-unchanged, and this "
-      "record adds to them rather than replacing anything they say. The conditions of "
-      "the run itself -- models, backend, provenance -- are the source record's own "
-      f"(`{source_name}` and its `.md`).")
+      "record adds to them rather than replacing anything they say. "
+      f"See `{Path(source_name).with_suffix('.md')}` for the DUT passive models, "
+      "backend and provenance of that run.")
     w("")
-    w("**Provisional, like everything it is derived from.** The figures are through "
-      "**ideal passives, off-chip match**: the DUT's own `Lchoke`, `Cblock`, `Cin` and "
-      "every element of the off-chip L-section are lossless with no self-resonance, no "
-      "inductor model is used (DR 0001 D-1 still deferred), and the Supply row is DRAFT "
-      "(DR 0003 PROPOSED). No figure here is a result for an on-chip output network or "
-      "a pass claim for any row.")
+    w("**Provisional, like everything it is derived from.** The off-chip L-section "
+      "uses ideal, lossless elements with no self-resonance. The Supply row is DRAFT "
+      "(DR 0003 PROPOSED). No figure here is a result for an on-chip output network "
+      "or a pass claim for any row.")
     w("")
     w("## Conditions")
     w("")
