@@ -5,8 +5,8 @@ Usage: summarize.py <record-id> <git-sha> <dirty:0|1> <klt-version> <ngspice-ban
                     <provenance.json> <out-dir>
 
 Reads <out-dir>/{dc_family,ft}.report.json. Prints the record on stdout.
-Each bench's archived request selects captured sweeps or per-point measurements.
-Pre-snapshot runs retain their measurement inventory in the klt report.
+Each bench's archived request defines its corner grid and current source.
+Pre-snapshot runs used a fixed grid and retain their measurement inventory in the klt report.
 Exit 1 for a missing report, an unresolved corner, or unavailable input provenance.
 Stdlib only; run with -I.
 """
@@ -15,6 +15,7 @@ import os
 import re
 import sys
 from collections import defaultdict
+from itertools import product
 from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -31,7 +32,8 @@ from device_limits import IC_WIN_PER_NX, TJ_MAX, VBE_WIN, VCE_WIN, rth  # noqa: 
 from provenance import commit_line, sha  # noqa: E402
 
 
-CORNER_GRID = tuple((process, temp) for process in gb.PROCESS for temp in gb.TEMPS)
+# Device runs made before request snapshots all used this grid.
+LEGACY_GRID = tuple(product(("hbt_typ", "hbt_bcs", "hbt_wcs"), (-40, 27, 125)))
 
 
 def load(path):
@@ -42,6 +44,10 @@ def load(path):
         return None
 
 
+def _finite_number(value):
+    return type(value) in (int, float) and abs(value) <= sys.float_info.max
+
+
 def _col(cols, name, path, indices=None):
     if name not in cols:
         raise ValueError(f"{path}: column {name} missing from the captured sweep")
@@ -50,7 +56,7 @@ def _col(cols, name, path, indices=None):
     samples = []
     for k in rows:
         value = column[k]
-        if type(value) not in (int, float) or not -sys.float_info.max <= value <= sys.float_info.max:
+        if not _finite_number(value):
             raise ValueError(f"{path}: column {name}, row {k + 1} must contain a finite number")
         samples.append(value)
     return samples
@@ -67,23 +73,45 @@ def _at(axis, target, path, what):
     return matches[0]
 
 
-def capture_method(request_path, report):
-    """Choose one data source for the whole bench, before reading any corners."""
+def request_grid(corners):
+    """Expand the process × temperature grid used by a device bench."""
+    if not isinstance(corners, dict) or corners.keys() != {"process", "temperature_c"}:
+        raise ValueError("device request requires exactly the process and temperature_c corner axes")
+    processes, temps = corners["process"], corners["temperature_c"]
+    if not isinstance(processes, list) or not processes:
+        raise ValueError("corners.process must be a nonempty list")
+    names = [p.get("name") if isinstance(p, dict) else p for p in processes]
+    if any(not isinstance(name, str) or not name for name in names):
+        raise ValueError("corners.process contains an invalid process name")
+    if not isinstance(temps, list) or not temps or not all(map(_finite_number, temps)):
+        raise ValueError("corners.temperature_c must be a nonempty list of finite temperatures")
+    if len(set(names)) != len(names) or len(set(temps)) != len(temps):
+        raise ValueError("duplicate process or temperature in the requested corner grid")
+    # Match klt's corner labels: 27 and 27.0 are the same temperature, while
+    # distinct fractional temperatures must keep their full precision.
+    temps = [int(t) if isinstance(t, float) and t.is_integer() else t for t in temps]
+    return tuple(product(names, temps))
+
+
+def bench_request(request_path, report):
+    """Read the current source and ordered corner grid from the same request."""
     if not request_path.parent.is_dir():
         # Before run_device.sh saved requests, klt listed the requested .meas
         # results in the report-level inventory, independently of corner status.
-        return "measurements" if report.get("measurements") else "waveform"
+        method = "measurements" if report.get("measurements") else "waveform"
+        return method, LEGACY_GRID
     with request_path.open() as source:
         request = json.load(source)
     if not isinstance(request, dict) or not isinstance(request.get("options", {}), dict):
         raise ValueError(f"{request_path.name}: invalid request or options")
     options = request.get("options", {})
+    grid = request_grid(request.get("corners"))
     if options.get("capture_only") is True:
-        return "waveform"
+        return "waveform", grid
     if request.get("measurements"):
-        return "measurements"
+        return "measurements", grid
     if options.get("waveforms") is True:
-        return "waveform"
+        return "waveform", grid
     raise ValueError(f"{request_path.name}: no waveform capture or measurements requested")
 
 
@@ -174,27 +202,28 @@ def gain_cells(pairs):
 
 
 def read_bench(report, path, request_path, read):
-    """Return the capture method, data from unique passing corners, and diagnostics."""
-    if report is None:
-        return None, {}, []
+    """Keep one entry per requested corner, with None for unresolved data."""
     try:
-        method = capture_method(request_path, report)
+        method, grid = bench_request(request_path, report or {})
     except (OSError, ValueError) as error:
         return None, {}, [("request", str(error))]
 
+    data = dict.fromkeys(grid)
+    if report is None:
+        return None, data, []
     by_corner = defaultdict(list)
     problems = []
     for corner in report.get("corners", []):
-        key = corner.get("process"), corner.get("temperature_c")
-        if key not in CORNER_GRID or corner.get("supply_v"):
+        process, temp = corner.get("process"), corner.get("temperature_c")
+        if (not isinstance(process, str) or not _finite_number(temp)
+                or (process, temp) not in data or corner.get("supply_v")):
             problems.append((corner.get("corner_id") or "unknown corner", "unexpected corner"))
             continue
-        by_corner[key].append(corner)
+        by_corner[process, temp].append(corner)
 
-    data = {}
-    for process, temp in CORNER_GRID:
+    for process, temp in grid:
         key = process, temp
-        corner_id = f"{process}/novdd/{temp:g}C"
+        corner_id = f"{process}/novdd/{temp}C"
         matches = by_corner[key]
         if not matches:
             problems.append((corner_id, "missing corner"))
@@ -257,8 +286,9 @@ def main(argv):
         L.append(f"- {n}: status **{r.get('status')}** ({r.get('passed')} pass / {r.get('failed')} fail / "
                  f"{r.get('errored')} error of {r.get('corner_count')}); ran on {where}, ngspice major "
                  f"`{env.get('engine_version')}`" + (f", batch job `{rem.get('job_id')}`" if rem else ""))
-        if problems[n]:
-            L.append(f"  - Record data: {len(data[n])} of {len(CORNER_GRID)} requested corners usable.")
+        if problems[n] and data[n]:
+            usable = sum(values is not None for values in data[n].values())
+            L.append(f"  - Record data: {usable} of {len(data[n])} requested corners usable.")
     L += ["", "### Decks, requests and model inputs (sha256)", ""]
     original_record = None
     if not inputs.is_dir():
@@ -302,20 +332,19 @@ def main(argv):
           "the card's temperature window is already at its top, so any self-heating puts Tj outside "
           "it (labelled below).", ""]
     vces = gb.VCE
-    for proc in gb.PROCESS:
-        for t in gb.TEMPS:
-            dc = ic.get((proc, t), {})
-            for nx in gb.NX:
-                L += [f"**{proc}, {t:+d} C, Nx={nx}** (simulated)", "",
-                      "| Vbe (V) | " + " | ".join(f"Vce {v:g} V" for v in vces) + " |",
-                      "|---|" + "---|" * len(vces)]
-                for vbe in gb.VBE:
-                    row = []
-                    for v in vces:
-                        x = dc.get((nx, vbe, v))
-                        row.append("unresolved" if x is None else "%.4g%s" % (x * 1e3, " †" if x >= IC_WIN_PER_NX * nx else ""))
-                    L.append(f"| {vbe:.2f} | " + " | ".join(row) + " |")
-                L.append("")
+    for proc, t in ic:
+        dc = ic[proc, t] or {}
+        for nx in gb.NX:
+            L += [f"**{proc}, {t:+} C, Nx={nx}** (simulated)", "",
+                  "| Vbe (V) | " + " | ".join(f"Vce {v:g} V" for v in vces) + " |",
+                  "|---|" + "---|" * len(vces)]
+            for vbe in gb.VBE:
+                row = []
+                for v in vces:
+                    x = dc.get((nx, vbe, v))
+                    row.append("unresolved" if x is None else "%.4g%s" % (x * 1e3, " †" if x >= IC_WIN_PER_NX * nx else ""))
+                L.append(f"| {vbe:.2f} | " + " | ".join(row) + " |")
+            L.append("")
 
     L += ["## fT vs Ic at Vce = %.1f V (simulated)" % gb.FT_VCE, "",
           "Bench `ft.spice`: small-signal h21 = |Ic_ac / Ib_ac| from a 1 V ac base drive with the "
@@ -326,23 +355,22 @@ def main(argv):
           "Vce = 1.0 V. dT = Rth*Ic*Vce with Rth = 3.26e3*(4/Nx)^0.9 K/W (card), Tj = ambient + dT "
           f"(estimate; the simulated device self-heats internally). `†` = Tj above the +{TJ_MAX:g} C "
           "window ceiling; `‡` = ic above the window.", ""]
-    for proc in gb.PROCESS:
-        for t in gb.TEMPS:
-            dc = ic.get((proc, t), {})
-            ac = ft.get((proc, t), {})
-            L += [f"**{proc}, {t:+d} C** (simulated)", "",
-                  "| Nx | Vbe (V) | Ic (mA) | h21 @20 GHz | fT @20 GHz (GHz) | h21 @50 GHz | fT @50 GHz (GHz) | dT (K) | Tj (C) |",
-                  "|---|---|---|---|---|---|---|---|---|"]
-            for nx in gb.NX:
-                for vbe in gb.VBE:
-                    i = dc.get((nx, vbe, gb.FT_VCE))
-                    dt = rth(nx) * i * gb.FT_VCE if i is not None else None
-                    tj = t + dt if dt is not None else None
-                    L.append("| %d | %.2f | %s | %s | %s | %s | %s | %s | %s |" % (
-                        nx, vbe, "unresolved" if i is None else "%.4g%s" % (i * 1e3, " ‡" if i >= IC_WIN_PER_NX * nx else ""),
-                        *gain_cells(ac.get((nx, vbe))), "unresolved" if dt is None else "%.2f" % dt,
-                        "unresolved" if tj is None else "%.1f%s" % (tj, " †" if tj > TJ_MAX else "")))
-            L.append("")
+    for proc, t in ft:
+        dc = ic.get((proc, t)) or {}
+        ac = ft[proc, t] or {}
+        L += [f"**{proc}, {t:+} C** (simulated)", "",
+              "| Nx | Vbe (V) | Ic (mA) | h21 @20 GHz | fT @20 GHz (GHz) | h21 @50 GHz | fT @50 GHz (GHz) | dT (K) | Tj (C) |",
+              "|---|---|---|---|---|---|---|---|---|"]
+        for nx in gb.NX:
+            for vbe in gb.VBE:
+                i = dc.get((nx, vbe, gb.FT_VCE))
+                dt = rth(nx) * i * gb.FT_VCE if i is not None else None
+                tj = t + dt if dt is not None else None
+                L.append("| %d | %.2f | %s | %s | %s | %s | %s | %s | %s |" % (
+                    nx, vbe, "unresolved" if i is None else "%.4g%s" % (i * 1e3, " ‡" if i >= IC_WIN_PER_NX * nx else ""),
+                    *gain_cells(ac.get((nx, vbe))), "unresolved" if dt is None else "%.2f" % dt,
+                    "unresolved" if tj is None else "%.1f%s" % (tj, " †" if tj > TJ_MAX else "")))
+        L.append("")
     L += ["## Solver diagnostics", ""]
     diags = []
     for n, r in reports.items():

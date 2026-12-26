@@ -114,10 +114,12 @@ def test_corner_with_no_data_fails_as_value_error(read, corner):
         read(corner, None)
 
 
-def _archive(out_dir):
+def _archive(out_dir, grid=None):
     inputs = out_dir / "inputs"
     inputs.mkdir(parents=True)
     for bench, request, make_corner in (("dc_family", gb.dc_request(), _dc), ("ft", gb.ft_request(), _ft)):
+        if grid is not None:
+            request["corners"] = grid
         (inputs / f"{bench}.request.json").write_text(json.dumps(request))
         deck = f"* {bench} fixture\n"
         (inputs / f"{bench}.spice").write_text(deck)
@@ -347,6 +349,76 @@ def test_render_rejects_incomplete_corner_grid(tmp_path, capsys, bench, defect):
         assert f"{bench}.report.json: hbt_wcs/novdd/126C: unexpected corner" in result.err
     good_table = result.out.split("**hbt_bcs, +27 C**")[1].split("**")[0]
     assert "| 1 | 0.70 | 1 | 3 | 60 | 3 | 150 | 11.35 | 38.4 |" in good_table
+
+
+@pytest.mark.parametrize("bench", ["dc_family", "ft"])
+@pytest.mark.parametrize("axis", ["process", "temperature_c"])
+def test_render_checks_report_against_its_archived_grid(tmp_path, capsys, bench, axis):
+    archive = tmp_path / "archive"
+    _archive(archive)
+    path = archive / "inputs" / f"{bench}.request.json"
+    request = json.loads(path.read_text())
+    if axis == "temperature_c":
+        request["corners"][axis][-1] = 85
+        changes = [(process, 125, process, 85) for process in gb.PROCESS]
+    else:
+        request["corners"][axis][-1]["name"] = "hbt_other"
+        changes = [("hbt_wcs", temp, "hbt_other", temp) for temp in gb.TEMPS]
+    path.write_text(json.dumps(request))
+
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 1
+    assert "6 of 9 requested corners usable" in result.out
+    for old_process, old_temp, process, temp in changes:
+        assert f"{bench}.report.json: {old_process}/novdd/{old_temp}C: unexpected corner" in result.err
+        assert f"{bench}.report.json: {process}/novdd/{temp}C: missing corner" in result.err
+        if bench == "dc_family":
+            table = result.out.split(f"**{process}, {temp:+d} C, Nx=1**")[1].split("**")[0]
+            assert "| 0.70 |" + " unresolved |" * len(gb.VCE) in table
+            companion = result.out.split(f"**{old_process}, {old_temp:+d} C**")[1].split("**")[0]
+            assert "| 1 | 0.70 | unresolved | 3 | 60 | 3 | 150 |" in companion
+        else:
+            table = result.out.split(f"**{process}, {temp:+d} C**")[1].split("**")[0]
+            assert "| 1 | 0.70 |" + " unresolved |" * 7 in table
+            assert f"**{old_process}, {old_temp:+d} C**" not in result.out
+            companion = result.out.split(f"**{old_process}, {old_temp:+d} C, Nx=1**")[1].split("**")[0]
+            assert "| 0.70 | 0.4 | 0.6 | 0.8 | 1 |" in companion
+    good_table = result.out.split("**hbt_typ, +27 C**")[1].split("**")[0]
+    assert "| 1 | 0.70 | 1 | 3 | 60 | 3 | 150 |" in good_table
+
+
+def test_render_uses_requested_corners_for_both_tables(tmp_path, capsys):
+    archive = tmp_path / "archive"
+    grid = {"process": gb.dc_request()["corners"]["process"][:1], "temperature_c": [27.0, 27.00001]}
+    _archive(archive, grid)
+
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 0 and result.err == ""
+    assert result.out.count("** (simulated)") == 2 * (len(gb.NX) + 1)
+    for temp in ("+27", "+27.00001"):
+        assert f"**hbt_typ, {temp} C, Nx=1**" in result.out
+        table = result.out.split(f"**hbt_typ, {temp} C**")[1].split("**")[0]
+        assert "| 1 | 0.70 | 1 | 3 | 60 | 3 | 150 |" in table
+
+
+@pytest.mark.parametrize("axes,error", [
+    ({"supply_v": {"vdd": [1.2]}}, "process and temperature_c corner axes"),
+    ({"temperature_c": [27, 27.0]}, "duplicate"),
+    ({"temperature_c": [True]}, "finite temperatures"),
+])
+def test_invalid_archived_grid_fails_only_its_bench(tmp_path, capsys, axes, error):
+    archive = tmp_path / "archive"
+    _archive(archive)
+    path = archive / "inputs/ft.request.json"
+    request = json.loads(path.read_text())
+    request["corners"].update(axes)
+    path.write_text(json.dumps(request))
+
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 1 and error in result.err
+    assert "**hbt_typ, +27 C**" not in result.out
+    table = result.out.split("**hbt_typ, +27 C, Nx=1**")[1].split("**")[0]
+    assert "| 0.70 | 0.4 | 0.6 | 0.8 | 1 |" in table
 
 
 def test_render_uses_the_archived_input_bytes(tmp_path, capsys):

@@ -29,11 +29,13 @@ simulation and reads no simulated data.
 
 Both requests run from the decks and request files saved in
 `corners/<id>/inputs/`. Replay takes the netlist hashes from the klt reports
-and the request hashes from those saved files. Each request selects its bench's
+and the request hashes from those saved files. Each archived request supplies
+the process and temperature grid for its bench's tables and selects the
 current source. A capture-only request requires a waveform for every passing
 corner, even if the report includes per-point measurements. For runs that
-predate request snapshots, the klt report identifies the measurements and
-the original `records/<id>.md` inventory supplies the request hashes.
+predate request snapshots, replay uses the original nine-corner grid. The klt
+report identifies the measurements and the original `records/<id>.md`
+inventory supplies the request hashes.
 The record lists the code used for the render separately.
 
 Each bench must report every requested process and temperature corner exactly
