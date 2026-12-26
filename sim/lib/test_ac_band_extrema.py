@@ -806,6 +806,76 @@ def test_ambiguous_report_rows_leave_nominal_evidence_intact(
         assert "**unresolved report corner**" in abe.render_markdown(evidence)
 
 
+@pytest.mark.parametrize("damage", ["missing", "directory", "malformed", "read_error"])
+def test_unavailable_report_preserves_every_declared_cell_as_a_gap(
+    tmp_path, two_corner_sweep, monkeypatch, damage
+):
+    kind, report, _ = two_corner_sweep
+    rel = report.relative_to(tmp_path)
+    exc = None
+    if damage == "malformed":
+        report.write_text("{not json", encoding="utf-8")
+        with pytest.raises(json.JSONDecodeError) as excinfo:
+            json.loads("{not json")
+        exc = excinfo.value
+    elif damage == "read_error":
+        exc = PermissionError(13, "Permission denied")
+        read_text = Path.read_text
+
+        def denied(self, *args, **kwargs):
+            if self == report:
+                raise exc
+            return read_text(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", denied)
+    else:
+        report.unlink()
+        if damage == "directory":
+            report.mkdir()
+    if exc is None:
+        report_error = f"report file not found: {rel}"
+        cell_reason = f"report file missing: {rel}"
+    else:
+        report_error = f"report unreadable: {exc}"
+        cell_reason = f"report unreadable ({type(exc).__name__}): {exc}"
+
+    matrix_path = _write_matrix(
+        report.parent / "pvt-matrix.json", temps=(-40, 27), vccs=(0.72, 0.8)
+    )
+    evidence = abe.build_evidence(
+        repo_root=tmp_path, matrix_path=matrix_path, **{f"{kind}_report": report}
+    )
+    bench = evidence["benches"][kind]
+    assert bench["report_missing"] is True and bench["report_error"] == report_error
+    assert bench["declared_count"] == bench["gap_count"] == 4
+    assert bench["usable_count"] == 0
+    assert [c["cell"] for c in bench["cells"]] == abe.load_pvt_matrix(matrix_path)
+    assert [(c["status"], c["gap_kind"], c["gap_reason"]) for c in bench["cells"]] == [
+        ("gap", "missing_report", cell_reason)
+    ] * 4
+    assert all(c["value"] is c["freq_hz"] is None for c in bench["cells"])
+    assert bench["worst_cell"] is bench["full_sweep_worst_cell"] is None
+    assert bench["undeclared_corners"] == bench["unresolved_corners"] == []
+    assert bench["record_present"] is True and bench["pdk_present"] is True
+    prov = bench["provenance"]
+    assert prov["revision"] == "abc12345" and prov["dirty"] is False
+    assert prov["pdk_release"] == "v0.3.0" and prov["pdk_verified"] is True
+    assert prov["klt_version"] is prov["engine"] is prov["bench_netlist_path"] is None
+    assert prov["bench_netlist_verified"] is False
+
+    markdown = abe.render_markdown(evidence)
+    assert f"(MISSING ({report_error}))" in markdown
+    assert (
+        f"**missing report** (`{rel}` — {report_error}); all 4 declared cells preserved"
+        in markdown
+    )
+    assert markdown.count(f"GAP (missing report): {cell_reason}") == 4
+    for line in markdown.splitlines():
+        if "| GAP (" in line:
+            cols = [c.strip() for c in line.strip("|").split("|")]
+            assert cols[1:4] == ["—", "—", "—"]
+
+
 @pytest.mark.parametrize(
     "mutation", ["short_axis", "null_sample", "broadcast", "zero_source", "nested_axis"]
 )
