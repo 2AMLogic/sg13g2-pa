@@ -115,19 +115,22 @@ def test_corner_with_no_data_fails_as_value_error(read, corner):
 def _archive(out_dir):
     inputs = out_dir / "inputs"
     inputs.mkdir(parents=True)
-    for bench, make_corner in (("dc_family", _dc), ("ft", _ft)):
-        (inputs / f"{bench}.request.json").write_text(json.dumps({"netlist": f"{bench}.spice"}))
+    for bench, request, make_corner in (("dc_family", gb.dc_request(), _dc), ("ft", gb.ft_request(), _ft)):
+        (inputs / f"{bench}.request.json").write_text(json.dumps(request))
         deck = f"* {bench} fixture\n"
         (inputs / f"{bench}.spice").write_text(deck)
         corners = []
-        for process in ("hbt_typ", "hbt_bcs"):
-            run_dir = out_dir / bench / "klt-sim-test" / f"{process}_27C"
-            run_dir.mkdir(parents=True)
-            corner = make_corner(run_dir)
-            corner.update(corner_id=f"{process}/novdd/27C", process=process,
-                          temperature_c=27, status="pass")
-            corners.append(corner)
-        report = {"status": "pass", "passed": len(corners), "corners": corners,
+        for process in request["corners"]["process"]:
+            name = process["name"]
+            for temp in request["corners"]["temperature_c"]:
+                run_dir = out_dir / bench / "klt-sim-test" / f"{name}_{temp}C"
+                run_dir.mkdir(parents=True)
+                corner = make_corner(run_dir)
+                corner.update(corner_id=f"{name}/novdd/{temp}C", process=name,
+                              temperature_c=temp, supply_v={}, status="pass")
+                corners.append(corner)
+        report = {"status": "pass", "passed": len(corners), "failed": 0, "errored": 0,
+                  "corner_count": len(corners), "corners": corners,
                   "environment": {"netlist_sha256": hashlib.sha256(deck.encode()).hexdigest()}}
         (out_dir / f"{bench}.report.json").write_text(json.dumps(report))
 
@@ -192,7 +195,7 @@ def test_render_rejects_ambiguous_sweep_point(tmp_path, capsys, bench, row, coor
 
     rc, result = _render(archive, tmp_path, capsys)
     assert rc == 1
-    assert "hbt_typ/novdd/27C" in result.err
+    assert "hbt_typ/novdd/-40C" in result.err
     assert coordinate in result.err
     assert "multiple" in result.err
     assert "| 1 | 0.70 | 1 | 3 | 60 | 3 | 150 |" in result.out.split("**hbt_bcs, +27 C**")[1]
@@ -207,7 +210,7 @@ def test_render_rejects_invalid_required_current(tmp_path, capsys, bench, row, c
 
     rc, result = _render(archive, tmp_path, capsys)
     assert rc == 1
-    assert "hbt_typ/novdd/27C" in result.err
+    assert "hbt_typ/novdd/-40C" in result.err
     assert "finite number" in result.err
     # The other process corner still has both its DC and AC currents.
     assert "| 1 | 0.70 | 1 | 3 | 60 | 3 | 150 |" in result.out.split("**hbt_bcs, +27 C**")[1]
@@ -220,7 +223,7 @@ def test_render_reports_short_waveform_row_and_continues(tmp_path, capsys):
 
     rc, result = _render(archive, tmp_path, capsys)
     assert rc == 1
-    assert "hbt_typ/novdd/27C" in result.err
+    assert "hbt_typ/novdd/-40C" in result.err
     assert "row 11" in result.err
     assert "| 1 | 0.70 | 1 | 3 | 60 | 3 | 150 |" in result.out.split("**hbt_bcs, +27 C**")[1]
 
@@ -231,7 +234,7 @@ def test_failed_corner_with_retained_waveform_is_unresolved(tmp_path, capsys, be
     _archive(archive)
     path = archive / f"{bench}.report.json"
     report = json.loads(path.read_text())
-    report.update(status="error", errored=1, passed=1)
+    report.update(status="error", errored=1, passed=report["passed"] - 1)
     report["corners"][0].update(status="error", diagnostics=[
         {"severity": "error", "code": "singular_matrix"}])
     path.write_text(json.dumps(report))
@@ -239,9 +242,9 @@ def test_failed_corner_with_retained_waveform_is_unresolved(tmp_path, capsys, be
 
     rc, result = _render(archive, tmp_path, capsys)
     assert rc == 1
-    assert f"{bench} `hbt_typ/novdd/27C`: status error" in result.out
-    dc_table = result.out.split("**hbt_typ, +27 C, Nx=1**")[1].split("**")[0]
-    ft_table = result.out.split("**hbt_typ, +27 C**")[1].split("**")[0]
+    assert f"{bench} `hbt_typ/novdd/-40C`: status error" in result.out
+    dc_table = result.out.split("**hbt_typ, -40 C, Nx=1**")[1].split("**")[0]
+    ft_table = result.out.split("**hbt_typ, -40 C**")[1].split("**")[0]
     good_table = result.out.split("**hbt_bcs, +27 C**")[1].split("**")[0]
     assert "| 1 | 0.70 | 1 | 3 | 60 | 3 | 150 | 11.35 | 38.4 |" in good_table
     if bench == "dc_family":
@@ -249,7 +252,47 @@ def test_failed_corner_with_retained_waveform_is_unresolved(tmp_path, capsys, be
         assert "| 1 | 0.70 | unresolved | 3 | 60 | 3 | 150 | unresolved | unresolved |" in ft_table
     else:
         assert "| 0.70 | 0.4 | 0.6 | 0.8 | 1 | 1.2 | 1.4 | 1.6 | 2 |" in dc_table
-        assert "| 1 | 0.70 | 1 | unresolved | unresolved | unresolved | unresolved | 11.35 | 38.4 |" in ft_table
+        assert "| 1 | 0.70 | 1 | unresolved | unresolved | unresolved | unresolved | 11.35 | -28.6 |" in ft_table
+
+
+@pytest.mark.parametrize("bench", ["dc_family", "ft"])
+@pytest.mark.parametrize("defect", ["missing", "duplicate", "unexpected"])
+def test_render_rejects_incomplete_corner_grid(tmp_path, capsys, bench, defect):
+    archive = tmp_path / "archive"
+    _archive(archive)
+    path = archive / f"{bench}.report.json"
+    report = json.loads(path.read_text())
+    corners = report["corners"]
+    missing = next(c for c in corners if c["corner_id"] == "hbt_wcs/novdd/125C")
+    corners.remove(missing)
+    if defect == "duplicate":
+        # Keep the advertised count and the actual count at nine.
+        duplicate = next(c for c in corners if c["corner_id"] == "hbt_typ/novdd/27C")
+        corners.append(duplicate.copy())
+    elif defect == "unexpected":
+        corners.append(dict(missing, corner_id="hbt_wcs/novdd/126C", temperature_c=126))
+    path.write_text(json.dumps(report))
+
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 1
+    assert f"{bench}.report.json: hbt_wcs/novdd/125C: missing corner" in result.err
+    assert f"{bench} `hbt_wcs/novdd/125C`: missing corner" in result.out
+    unresolved = ("| 1 | 0.70 | unresolved | 3 | 60 | 3 | 150 | unresolved | unresolved |"
+                  if bench == "dc_family" else
+                  "| 1 | 0.70 | 1 | unresolved | unresolved | unresolved | unresolved |")
+    missing_table = result.out.split("**hbt_wcs, +125 C**")[1].split("**")[0]
+    assert unresolved in missing_table
+    if defect == "duplicate":
+        assert f"{bench}.report.json: hbt_typ/novdd/27C: duplicate corner" in result.err
+        duplicate_table = result.out.split("**hbt_typ, +27 C**")[1].split("**")[0]
+        assert unresolved in duplicate_table
+        assert "7 of 9 requested corners usable" in result.out
+    else:
+        assert "8 of 9 requested corners usable" in result.out
+    if defect == "unexpected":
+        assert f"{bench}.report.json: hbt_wcs/novdd/126C: unexpected corner" in result.err
+    good_table = result.out.split("**hbt_bcs, +27 C**")[1].split("**")[0]
+    assert "| 1 | 0.70 | 1 | 3 | 60 | 3 | 150 | 11.35 | 38.4 |" in good_table
 
 
 def test_render_uses_the_archived_input_bytes(tmp_path, capsys):

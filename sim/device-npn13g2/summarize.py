@@ -14,6 +14,7 @@ import json
 import os
 import re
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -28,6 +29,9 @@ from deck_provenance import reported_digest  # noqa: E402
 # (provenance marked there); never retype them here.
 from device_limits import IC_WIN_PER_NX, TJ_MAX, VBE_WIN, VCE_WIN, rth  # noqa: E402
 from provenance import commit_line, sha  # noqa: E402
+
+
+CORNER_GRID = tuple((process, temp) for process in gb.PROCESS for temp in gb.TEMPS)
 
 
 def load(path):
@@ -152,19 +156,38 @@ def gain_cells(pairs):
 
 
 def read_corners(report, path, read):
-    """Index usable data by process and temperature. Retained output from a failed solve is diagnostic."""
+    """Read only unique, passing corners of the requested process and temperature grid."""
+    if report is None:
+        return {}, []
+
+    by_corner = defaultdict(list)
+    problems = []
+    for corner in report.get("corners", []):
+        key = corner.get("process"), corner.get("temperature_c")
+        if key not in CORNER_GRID or corner.get("supply_v"):
+            problems.append((corner.get("corner_id") or "unknown corner", "unexpected corner"))
+            continue
+        by_corner[key].append(corner)
+
     data = {}
-    ok = report is not None
-    for corner in (report or {}).get("corners", []):
+    for process, temp in CORNER_GRID:
+        key = process, temp
+        corner_id = f"{process}/novdd/{temp:g}C"
+        matches = by_corner[key]
+        if not matches:
+            problems.append((corner_id, "missing corner"))
+            continue
+        if len(matches) > 1:
+            problems.append((corner_id, f"duplicate corner ({len(matches)} entries)"))
+            continue
+        corner = matches[0]
         try:
             if corner["status"] != "pass":
                 raise ValueError(f"status {corner['status']}")
-            data[corner["process"], corner["temperature_c"]] = read(corner, path)
+            data[key] = read(corner, path)
         except (OSError, ValueError, KeyError) as error:
-            print(f"summarize.py: {path.name}: {corner.get('corner_id')}: unresolved ({error})",
-                  file=sys.stderr)
-            ok = False
-    return data, ok
+            problems.append((corner_id, f"unresolved ({error})"))
+    return data, problems
 
 
 def request_digest(name, inputs, original_record):
@@ -185,6 +208,10 @@ def main(argv):
     ok = True
     report_paths = {n: Path(out_dir) / f"{n}.report.json" for n in ("dc_family", "ft")}
     reports = {n: load(path) for n, path in report_paths.items()}
+    ic, dc_problems = read_corners(reports["dc_family"], report_paths["dc_family"], read_dc)
+    ft, ft_problems = read_corners(reports["ft"], report_paths["ft"], read_ft)
+    usable = {"dc_family": len(ic), "ft": len(ft)}
+    problems = {"dc_family": dc_problems, "ft": ft_problems}
     L = [f"# npn13G2 single-device load-line study, record {rid}", "",
          "**Simulated** (ngspice via `klt sim`) device data plus an analytic load-line; not a PA",
          "result. All spec rows (Supply, Device flavour, Thermal) stay **DRAFT**: this record",
@@ -206,6 +233,8 @@ def main(argv):
         L.append(f"- {n}: status **{r.get('status')}** ({r.get('passed')} pass / {r.get('failed')} fail / "
                  f"{r.get('errored')} error of {r.get('corner_count')}); ran on {where}, ngspice major "
                  f"`{env.get('engine_version')}`" + (f", batch job `{rem.get('job_id')}`" if rem else ""))
+        if problems[n]:
+            L.append(f"  - Record data: {usable[n]} of {len(CORNER_GRID)} requested corners usable.")
     # Describe the run by how it was actually captured, so an archived `.meas`
     # run re-renders with its own method text.
     corners = [c for r in reports.values() for c in (r or {}).get("corners", [])]
@@ -242,9 +271,6 @@ def main(argv):
 
     ac_grid = ("`.ac dec` 10-100 GHz, h21 read at 20 and 50 GHz; " if meas_run else
                "`.ac lin 3` 20-50 GHz, h21 read at the 20 and 50 GHz grid points; ")
-
-    ic, dc_ok = read_corners(reports["dc_family"], report_paths["dc_family"], read_dc)
-    ft, ft_ok = read_corners(reports["ft"], report_paths["ft"], read_ft)
 
     L += ["", "## Ic-Vce family (simulated, mA)", "",
           "Bench `dc_family.spice`: 4-terminal `npn13G2`, self-heating on (card default `selft=1`), "
@@ -305,6 +331,13 @@ def main(argv):
     if any("`singular_matrix`" in d for d in diags):
         L += ["", "Only corners graded `pass` contribute currents to the tables. "
               "A failed corner remains unresolved even when ngspice retained a waveform."]
+    if any(problems.values()):
+        L += ["", "## Record diagnostics", ""]
+        for n, issues in problems.items():
+            for corner_id, reason in issues:
+                L.append(f"- {n} `{corner_id}`: {reason}")
+                print(f"summarize.py: {report_paths[n].name}: {corner_id}: {reason}", file=sys.stderr)
+        ok = False
     if meas_run:
         L += ["", "## Tool friction", "",
               "- `klt sim` captures swept curves only as one `.meas` per point; the `par()` 99-call cap and an "
@@ -315,7 +348,7 @@ def main(argv):
               "- Currents are read from the captured sweep (`options.waveforms`, `capture_only`): Ic = +i(Vs_*) "
               "from the dc waveform, and the magnitudes of Ic_ac and Ib_ac from the ac waveform.", ""]
     print("\n".join(L))
-    return 0 if ok and dc_ok and ft_ok else 1
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

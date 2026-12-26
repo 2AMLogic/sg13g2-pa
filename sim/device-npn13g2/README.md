@@ -33,9 +33,11 @@ and the request hashes from those saved files. For older measurement runs,
 the original `records/<id>.md` inventory supplies the request hashes.
 The record lists the code used for the render separately.
 
-A corner must pass before its currents can enter the tables. A failed DC
-corner leaves Ic, dT and Tj unresolved. A failed AC corner leaves h21 and fT
-unresolved. The other bench can still supply its values at the same bias point.
+Each bench must report every requested process and temperature corner exactly
+once. Missing, duplicate or unexpected corners make the render exit 1. Only
+unique, passing corners supply data. The tables mark Ic, dT and Tj unresolved
+where DC data is unavailable and h21 and fT unresolved where AC data is
+unavailable. The other bench can still supply its values at the same bias point.
 
 ## Files
 
