@@ -29,7 +29,10 @@ simulation and reads no simulated data.
 
 Both requests run from the decks and request files saved in
 `corners/<id>/inputs/`. Replay takes the netlist hashes from the klt reports
-and the request hashes from those saved files. For older measurement runs,
+and the request hashes from those saved files. Each request selects its bench's
+current source. A capture-only request requires a waveform for every passing
+corner, even if the report includes per-point measurements. For runs that
+predate request snapshots, the klt report identifies the measurements and
 the original `records/<id>.md` inventory supplies the request hashes.
 The record lists the code used for the render separately.
 

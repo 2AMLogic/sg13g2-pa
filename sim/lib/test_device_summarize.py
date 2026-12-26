@@ -14,6 +14,7 @@ _spec = importlib.util.spec_from_file_location("dev_summarize", SUM)
 S = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(S)
 gb = S.gb
+LEGACY_RUN = Path(SUM).parent / "corners" / "20261107-125027-93cf5ae"
 
 
 def _dc(tmp_path, drop_col=None, drop_point=None):
@@ -94,12 +95,13 @@ def _meas(values):
 
 def test_dc_reads_archived_meas_corner():
     corner = _meas({"ic_n4_v82_vce100": 2e-3, "ic_n4_v82_vce200": None})
-    assert S.read_dc(corner, None) == {(4, 0.82, 1.0): 2e-3}
+    assert S.read_dc(corner, None, method="measurements") == {(4, 0.82, 1.0): 2e-3}
 
 
 def test_ft_reads_archived_meas_corner():
     tg, f = gb.tag(4, 0.82), gb.FT_FREQS[0]
-    ft = S.read_ft(_meas({"icac_%s_f%s" % (tg, f): 3.0, "ibac_%s_f%s" % (tg, f): 1.0}), None)
+    corner = _meas({"icac_%s_f%s" % (tg, f): 3.0, "ibac_%s_f%s" % (tg, f): 1.0})
+    ft = S.read_ft(corner, None, method="measurements")
     assert ft[(4, 0.82)][0] == (3.0, 1.0)
     assert ft[(4, 0.82)][1] == (None, None)
 
@@ -226,6 +228,58 @@ def test_render_reports_short_waveform_row_and_continues(tmp_path, capsys):
     assert "hbt_typ/novdd/-40C" in result.err
     assert "row 11" in result.err
     assert "| 1 | 0.70 | 1 | 3 | 60 | 3 | 150 |" in result.out.split("**hbt_bcs, +27 C**")[1]
+
+
+@pytest.mark.parametrize("bench,expected_row", [
+    ("dc_family", "| 1 | 0.70 | unresolved | 3 | 60 | 3 | 150 | unresolved | unresolved |"),
+    ("ft", "| 1 | 0.70 | 1 | unresolved | unresolved | unresolved | unresolved | 11.35 | -28.6 |"),
+], ids=["dc_family", "ft"])
+def test_capture_only_request_rejects_legacy_corner(tmp_path, capsys, bench, expected_row):
+    archive = tmp_path / "archive"
+    _archive(archive)
+    path = archive / f"{bench}.report.json"
+    report = json.loads(path.read_text())
+    legacy = json.loads((LEGACY_RUN / path.name).read_text())["corners"][0]
+    assert legacy["corner_id"] == report["corners"][0]["corner_id"] == "hbt_typ/novdd/-40C"
+    assert legacy["measurements"] and not legacy["artifacts"]["waveform"]
+    report["corners"][0] = legacy
+    path.write_text(json.dumps(report))
+
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 1
+    assert f"{path.name}: hbt_typ/novdd/-40C: unresolved (corner has no captured waveform)" in result.err
+    assert "8 of 9 requested corners usable" in result.out
+    assert expected_row in result.out.split("**hbt_typ, -40 C**")[1].split("**")[0]
+    good_table = result.out.split("**hbt_bcs, +27 C**")[1].split("**")[0]
+    assert "| 1 | 0.70 | 1 | 3 | 60 | 3 | 150 | 11.35 | 38.4 |" in good_table
+
+
+def test_each_bench_uses_its_own_request_when_both_sources_exist(tmp_path, capsys):
+    archive = tmp_path / "archive"
+    _archive(archive)
+    request = gb.ft_request()
+    request["analysis"]["args"] = "dec 20 10e9 100e9"
+    request["options"].pop("capture_only")
+    deck = (LEGACY_RUN / "ft/hbt_typ_novdd_n40C/corner.cir").read_text()
+    request["measurements"] = [{"name": line.split()[2], "spice": line, "unit": "A"}
+                               for line in deck.splitlines() if line.startswith(".meas ")]
+    (archive / "inputs/ft.request.json").write_text(json.dumps(request))
+    # Every AC corner carries both the fixture waveform and legacy measurements.
+    path = archive / "ft.report.json"
+    report = json.loads(path.read_text())
+    old = json.loads((LEGACY_RUN / path.name).read_text())
+    measured = {c["corner_id"]: c["measurements"] for c in old["corners"]}
+    for corner in report["corners"]:
+        corner["measurements"] = measured[corner["corner_id"]]
+    path.write_text(json.dumps(report))
+
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 0 and result.err == ""
+    assert "`dc_family` reads currents from the captured sweep" in result.out
+    assert "`ft` reads currents from per-point `.meas` results" in result.out
+    assert "`.ac dec` 10-100 GHz" in result.out
+    table = result.out.split("**hbt_typ, -40 C**")[1].split("**")[0]
+    assert "| 1 | 0.70 | 1 | 0.3939 | 7.879 | 0.3944 | 19.72 | 11.35 | -28.6 |" in table
 
 
 @pytest.mark.parametrize("bench", ["dc_family", "ft"])

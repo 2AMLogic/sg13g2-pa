@@ -5,8 +5,8 @@ Usage: summarize.py <record-id> <git-sha> <dirty:0|1> <klt-version> <ngspice-ban
                     <provenance.json> <out-dir>
 
 Reads <out-dir>/{dc_family,ft}.report.json. Prints the record on stdout.
-A corner is read from its captured sweep, or from its `.meas` results for runs
-recorded before waveform capture (the committed archive is append-only).
+Each bench's archived request selects captured sweeps or per-point measurements.
+Pre-snapshot runs retain their measurement inventory in the klt report.
 Exit 1 for a missing report, an unresolved corner, or unavailable input provenance.
 Stdlib only; run with -I.
 """
@@ -67,18 +67,36 @@ def _at(axis, target, path, what):
     return matches[0]
 
 
-def _waveform(corner):
-    artifacts = corner.get("artifacts")
-    return artifacts.get("waveform") if isinstance(artifacts, dict) else None
+def capture_method(request_path, report):
+    """Choose one data source for the whole bench, before reading any corners."""
+    if not request_path.parent.is_dir():
+        # Before run_device.sh saved requests, klt listed the requested .meas
+        # results in the report-level inventory, independently of corner status.
+        return "measurements" if report.get("measurements") else "waveform"
+    with request_path.open() as source:
+        request = json.load(source)
+    if not isinstance(request, dict) or not isinstance(request.get("options", {}), dict):
+        raise ValueError(f"{request_path.name}: invalid request or options")
+    options = request.get("options", {})
+    if options.get("capture_only") is True:
+        return "waveform"
+    if request.get("measurements"):
+        return "measurements"
+    if options.get("waveforms") is True:
+        return "waveform"
+    raise ValueError(f"{request_path.name}: no waveform capture or measurements requested")
 
 
-def _is_meas(corner):
-    """True for a corner of a `.meas`-based run: results in `measurements`, no waveform."""
-    return not _waveform(corner) and bool(corner.get("measurements"))
+def _measurements(corner):
+    values = corner.get("measurements")
+    if not isinstance(values, list) or not values:
+        raise ValueError("corner has no requested measurements")
+    return {m["name"]: m["value"] for m in values}
 
 
 def _sweep(corner, report_path):
-    artifact = _waveform(corner)
+    artifacts = corner.get("artifacts")
+    artifact = artifacts.get("waveform") if isinstance(artifacts, dict) else None
     if not isinstance(artifact, str) or not artifact:
         raise ValueError("corner has no captured waveform")
     path = sidecar_path(artifact, report_path)
@@ -102,14 +120,14 @@ def _sweep(corner, report_path):
     return path, _col(cols, names[0], path), cols
 
 
-def read_dc(corner, report_path):
+def read_dc(corner, report_path, method="waveform"):
     """{(nx, vbe, vce): Ic} from the dc sweep waveform: Ic = +i(Vs_*) (current into the + terminal)."""
-    if _is_meas(corner):
+    if method == "measurements":
         out = {}
-        for m in corner["measurements"]:
-            g = re.fullmatch(r"ic_n(\d+)_v(\d+)_vce(\d+)", m["name"])
-            if g and m["value"] is not None:
-                out[(int(g[1]), int(g[2]) / 100.0, int(g[3]) / 100.0)] = m["value"]
+        for name, value in _measurements(corner).items():
+            g = re.fullmatch(r"ic_n(\d+)_v(\d+)_vce(\d+)", name)
+            if g and value is not None:
+                out[(int(g[1]), int(g[2]) / 100.0, int(g[3]) / 100.0)] = value
         return out
     path, axis, cols = _sweep(corner, report_path)
     indices = [_at(axis, vce, path, f"Vce={vce:g}") for vce in gb.VCE]
@@ -122,10 +140,10 @@ def read_dc(corner, report_path):
     return out
 
 
-def read_ft(corner, report_path):
+def read_ft(corner, report_path, method="waveform"):
     """klt's AC waveform stores magnitudes, so h21 needs only the two branch-current columns."""
-    if _is_meas(corner):
-        m = {x["name"]: x["value"] for x in corner["measurements"]}
+    if method == "measurements":
+        m = _measurements(corner)
         return {(nx, vbe): [(m.get(f"icac_{gb.tag(nx, vbe)}_f{f}"), m.get(f"ibac_{gb.tag(nx, vbe)}_f{f}"))
                             for f in gb.FT_FREQS]
                 for nx in gb.NX for vbe in gb.VBE}
@@ -155,10 +173,14 @@ def gain_cells(pairs):
     return cells
 
 
-def read_corners(report, path, read):
-    """Read only unique, passing corners of the requested process and temperature grid."""
+def read_bench(report, path, request_path, read):
+    """Return the capture method, data from unique passing corners, and diagnostics."""
     if report is None:
-        return {}, []
+        return None, {}, []
+    try:
+        method = capture_method(request_path, report)
+    except (OSError, ValueError) as error:
+        return None, {}, [("request", str(error))]
 
     by_corner = defaultdict(list)
     problems = []
@@ -184,10 +206,10 @@ def read_corners(report, path, read):
         try:
             if corner["status"] != "pass":
                 raise ValueError(f"status {corner['status']}")
-            data[key] = read(corner, path)
+            data[key] = read(corner, path, method)
         except (OSError, ValueError, KeyError) as error:
             problems.append((corner_id, f"unresolved ({error})"))
-    return data, problems
+    return method, data, problems
 
 
 def request_digest(name, inputs, original_record):
@@ -208,10 +230,12 @@ def main(argv):
     ok = True
     report_paths = {n: Path(out_dir) / f"{n}.report.json" for n in ("dc_family", "ft")}
     reports = {n: load(path) for n, path in report_paths.items()}
-    ic, dc_problems = read_corners(reports["dc_family"], report_paths["dc_family"], read_dc)
-    ft, ft_problems = read_corners(reports["ft"], report_paths["ft"], read_ft)
-    usable = {"dc_family": len(ic), "ft": len(ft)}
-    problems = {"dc_family": dc_problems, "ft": ft_problems}
+    inputs = Path(out_dir) / "inputs"
+    methods, data, problems = {}, {}, {}
+    for name, read in (("dc_family", read_dc), ("ft", read_ft)):
+        methods[name], data[name], problems[name] = read_bench(
+            reports[name], report_paths[name], inputs / f"{name}.request.json", read)
+    ic, ft = data["dc_family"], data["ft"]
     L = [f"# npn13G2 single-device load-line study, record {rid}", "",
          "**Simulated** (ngspice via `klt sim`) device data plus an analytic load-line; not a PA",
          "result. All spec rows (Supply, Device flavour, Thermal) stay **DRAFT**: this record",
@@ -234,13 +258,8 @@ def main(argv):
                  f"{r.get('errored')} error of {r.get('corner_count')}); ran on {where}, ngspice major "
                  f"`{env.get('engine_version')}`" + (f", batch job `{rem.get('job_id')}`" if rem else ""))
         if problems[n]:
-            L.append(f"  - Record data: {usable[n]} of {len(CORNER_GRID)} requested corners usable.")
-    # Describe the run by how it was actually captured, so an archived `.meas`
-    # run re-renders with its own method text.
-    corners = [c for r in reports.values() for c in (r or {}).get("corners", [])]
-    meas_run = any(map(_is_meas, corners)) and not any(map(_waveform, corners))
+            L.append(f"  - Record data: {len(data[n])} of {len(CORNER_GRID)} requested corners usable.")
     L += ["", "### Decks, requests and model inputs (sha256)", ""]
-    inputs = Path(out_dir) / "inputs"
     original_record = None
     if not inputs.is_dir():
         original_record = Path(prov_path).with_name(f"{rid}.md")
@@ -269,8 +288,11 @@ def main(argv):
     L.append(f"- `sim/lib/provenance.py` `{sha(os.path.join(HERE, '..', 'lib', 'provenance.py'))}`")
     L.append(f"- `sim/lib/bench_gen.py` `{sha(os.path.join(HERE, '..', 'lib', 'bench_gen.py'))}`")
 
-    ac_grid = ("`.ac dec` 10-100 GHz, h21 read at 20 and 50 GHz; " if meas_run else
-               "`.ac lin 3` 20-50 GHz, h21 read at the 20 and 50 GHz grid points; ")
+    ac_grid = {
+        "measurements": "`.ac dec` 10-100 GHz, h21 read at 20 and 50 GHz; ",
+        "waveform": "`.ac lin 3` 20-50 GHz, h21 read at the 20 and 50 GHz grid points; ",
+        None: "AC sweep unavailable; ",
+    }[methods["ft"]]
 
     L += ["", "## Ic-Vce family (simulated, mA)", "",
           "Bench `dc_family.spice`: 4-terminal `npn13G2`, self-heating on (card default `selft=1`), "
@@ -338,15 +360,13 @@ def main(argv):
                 L.append(f"- {n} `{corner_id}`: {reason}")
                 print(f"summarize.py: {report_paths[n].name}: {corner_id}: {reason}", file=sys.stderr)
         ok = False
-    if meas_run:
-        L += ["", "## Tool friction", "",
-              "- `klt sim` captures swept curves only as one `.meas` per point; the `par()` 99-call cap and an "
-              "out-of-interval `AT=` both surface as `produced no value`. Worked around with CCVS current probes "
-              "and a `dec` AC sweep. Filed generically as 2AMLogic/klayout-tools#4084.", ""]
-    else:
-        L += ["", "## Capture method", "",
-              "- Currents are read from the captured sweep (`options.waveforms`, `capture_only`): Ic = +i(Vs_*) "
-              "from the dc waveform, and the magnitudes of Ic_ac and Ib_ac from the ac waveform.", ""]
+    L += ["", "## Capture method", ""]
+    sources = {"waveform": "reads currents from the captured sweep",
+               "measurements": "reads currents from per-point `.meas` results",
+               None: "has no verified current data source"}
+    for name, method in methods.items():
+        L.append(f"- `{name}` {sources[method]}.")
+    L.append("")
     print("\n".join(L))
     return 0 if ok else 1
 
