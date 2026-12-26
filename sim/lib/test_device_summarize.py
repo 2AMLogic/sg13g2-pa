@@ -135,9 +135,13 @@ def _render(out_dir, tmp_path, capsys):
     return rc, capsys.readouterr()
 
 
-def _edit_waveform(out_dir, bench, row, *, col=None, value=None):
+def _first_waveform_path(out_dir, bench):
     report = json.loads((out_dir / f"{bench}.report.json").read_text())
-    path = Path(report["corners"][0]["artifacts"]["waveform"])
+    return Path(report["corners"][0]["artifacts"]["waveform"])
+
+
+def _edit_waveform(out_dir, bench, row, *, col=None, value=None):
+    path = _first_waveform_path(out_dir, bench)
     waveform = json.loads(path.read_text())
     point = waveform["points"][row]
     if col is None:
@@ -164,6 +168,27 @@ def test_render_reads_relocated_waveforms_even_with_conflicting_original(tmp_pat
     _edit_waveform(original, "ft", 0, col=1, value=1.0)
     assert _render(original, tmp_path, capsys)[1].out != expected.out
     assert _render(archive, tmp_path, capsys) == (0, expected)
+
+
+@pytest.mark.parametrize("bench,row,coordinate", [("dc_family", 10, "Vce=1"), ("ft", 0, "f=20e9 Hz")])
+@pytest.mark.parametrize("offset", [0, 5e-10], ids=["same-coordinate", "within-tolerance"])
+def test_render_rejects_ambiguous_sweep_point(tmp_path, capsys, bench, row, coordinate, offset):
+    archive = tmp_path / "archive"
+    _archive(archive)
+    path = _first_waveform_path(archive, bench)
+    waveform = json.loads(path.read_text())
+    duplicate = waveform["points"][row].copy()
+    duplicate[0] *= 1 + offset
+    duplicate[1] *= 2
+    waveform["points"].append(duplicate)
+    path.write_text(json.dumps(waveform))
+
+    rc, result = _render(archive, tmp_path, capsys)
+    assert rc == 1
+    assert "hbt_typ/novdd/27C" in result.err
+    assert coordinate in result.err
+    assert "multiple" in result.err
+    assert "| 1 | 0.70 | 1 | 3 | 60 | 3 | 150 |" in result.out.split("**hbt_bcs, +27 C**")[1]
 
 
 @pytest.mark.parametrize("bench,row,col", [("dc_family", 10, 1), ("ft", 0, 1), ("ft", 0, 2)])

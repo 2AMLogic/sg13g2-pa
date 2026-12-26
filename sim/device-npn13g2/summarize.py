@@ -52,11 +52,14 @@ def _col(cols, name, path, indices=None):
 
 
 def _at(axis, target, path, what):
-    """Index of the sweep point equal to ``target``; fail loudly if it is not on the grid."""
-    for k, x in enumerate(axis):
-        if abs(x - target) <= 1e-9 * max(1.0, abs(target)):
-            return k
-    raise ValueError("%s: %s not on the captured grid" % (path, what))
+    """Return the only row within the sweep tolerance of the requested coordinate."""
+    tolerance = 1e-9 * max(1.0, abs(target))
+    matches = [k for k, x in enumerate(axis) if abs(x - target) <= tolerance]
+    if not matches:
+        raise ValueError(f"{path}: {what} not on the captured grid")
+    if len(matches) > 1:
+        raise ValueError(f"{path}: multiple rows match {what} on the captured grid")
+    return matches[0]
 
 
 def _waveform(corner):
@@ -170,6 +173,7 @@ def main(argv):
     # the model-window constants it and this renderer grade against live in
     # sim/lib, and provenance.py renders the Commit bullet.
     L.append(f"- `sim/device-npn13g2/gen_bench.py` `{sha(os.path.join(HERE, 'gen_bench.py'))}`")
+    L.append(f"- `sim/lib/artifact_paths.py` `{sha(os.path.join(HERE, '..', 'lib', 'artifact_paths.py'))}`")
     L.append(f"- `sim/lib/device_limits.py` `{sha(os.path.join(HERE, '..', 'lib', 'device_limits.py'))}`")
     L.append(f"- `sim/lib/provenance.py` `{sha(os.path.join(HERE, '..', 'lib', 'provenance.py'))}`")
     L.append(f"- `sim/lib/bench_gen.py` `{sha(os.path.join(HERE, '..', 'lib', 'bench_gen.py'))}`")
