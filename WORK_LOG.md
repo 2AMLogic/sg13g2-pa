@@ -9,8 +9,20 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-25
+
+- **PR #391**: layout(pa): move collector and ground distribution to TopMetal1/TopMetal2 (#385)
+- **PR #390**: docs(sim): record a passing fleet smoke run and the incomplete item-9 attest
+- **PR #388**: chore(loom): drop the dead worktree:return npm script
+- **Issue #385** (closed): Move the PA collector and ground trunks to the thick top metals: they are 20 times over the DC current limit
+- **Issue #384** (closed): Remove the dead worktree:return npm script: its target .loom/scripts/worktree-return.sh does not exist
+- **Issue #380** (closed): Retire the offline AC band extrema generator and freeze its table (operator decision)
+
 ### 2026-12-24
 
+- **PR #383**: refactor(sim): drop the repo's corner-id collision screen
+- **PR #381**: fix(sim): state runner and client klt versions in the smoke record; record the refused batch submits
+- **Issue #382** (closed): Drop the repo's corner-id collision screen: pinned klt 0.10.0 spells supply values losslessly and refuses duplicates itself
 - **PR #378**: chore(loom): resync installed Loom to v0.20.176
 - **PR #377**: fix(sim): give unlaunched_shards and resumable their own scopes in the whole-run bullet
 - **Issue #375** (closed): Record prose contradicts itself on the scope of klt's `unlaunched_shards`

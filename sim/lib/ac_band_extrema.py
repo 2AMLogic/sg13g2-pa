@@ -281,10 +281,19 @@ def analyze_bench(
     record_rel = _rel_posix(rec_p, repo_root) if rec_p is not None else None
     pdk_rel = _rel_posix(pdk_p, repo_root) if pdk_p is not None else None
 
+    report_error = cell_reason = rep = None
     if not rp.is_file():
+        report_error = f"report file not found: {report_rel}"
+        cell_reason = f"report file missing: {report_rel}"
+    else:
+        try:
+            rep = json.loads(rp.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            report_error = f"report unreadable: {exc}"
+            cell_reason = f"report unreadable ({type(exc).__name__}): {exc}"
+    if report_error is not None:
         cells = [
-            _gap_entry(cell, "missing_report", f"report file missing: {report_rel}")
-            for cell in matrix_cells
+            _gap_entry(cell, "missing_report", cell_reason) for cell in matrix_cells
         ]
         return {
             "kind": kind,
@@ -295,43 +304,7 @@ def analyze_bench(
             "band_hi_hz": float(band_hi_hz),
             "report_path": report_rel,
             "report_missing": True,
-            "report_error": f"report file not found: {report_rel}",
-            "record_path": record_rel,
-            "record_present": rec_present,
-            "pdk_path": pdk_rel,
-            "pdk_present": pdk_present,
-            "provenance": provenance,
-            "cells": cells,
-            "declared_count": len(matrix_cells),
-            "usable_count": 0,
-            "gap_count": len(cells),
-            "worst_cell": None,
-            "full_sweep_worst_cell": None,
-            "undeclared_corners": [],
-            "unresolved_corners": [],
-        }
-
-    try:
-        rep = json.loads(rp.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        cells = [
-            _gap_entry(
-                cell,
-                "missing_report",
-                f"report unreadable ({type(exc).__name__}): {exc}",
-            )
-            for cell in matrix_cells
-        ]
-        return {
-            "kind": kind,
-            "bench_name": bench_name,
-            "metric_name": metric_name,
-            "metric_units": metric_units,
-            "band_lo_hz": float(band_lo_hz),
-            "band_hi_hz": float(band_hi_hz),
-            "report_path": report_rel,
-            "report_missing": True,
-            "report_error": f"report unreadable: {exc}",
+            "report_error": report_error,
             "record_path": record_rel,
             "record_present": rec_present,
             "pdk_path": pdk_rel,

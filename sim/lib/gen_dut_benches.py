@@ -329,7 +329,7 @@ def pvt_cell_count():
     return len(PVT_PROCESS_SECTIONS) * len(PVT_TEMP_C) * len(PVT_VCC_V)
 
 
-def drive_supply_axis(grid):
+def drive_supply_axis(grid, supplies=PVT_VCC_V):
     """A drive-sweep bench's `corners.supply_v`: the drive grid CROSSED with
     the supply points, as parallel per-index lists (klt sweeps multiple supply
     keys together by index, never as a cross product of their own).
@@ -337,32 +337,60 @@ def drive_supply_axis(grid):
     Supply-major, so the crossed expansion (process x supply x temperature)
     runs each cell's drive sweep as one contiguous run of units; `vcc` repeats
     the supply point across its whole sweep and `vamp` repeats the grid once
-    per supply point. The matched psat sweep and the P1dB reference probe
-    share this one crossing -- each passes its own grid, so each keeps its own
-    drive levels, rounding and ordering. The bare psat bench never comes here:
-    it stays nominal-only by design (see `psat_request`).
+    per supply point. Every psat request crosses its drive grid here, each
+    with its own grid, so each keeps its own drive levels, rounding and
+    ordering: the matched sweep and the P1dB reference probe over the declared
+    supply points, the bare sweep over the one nominal supply of the single
+    cell it runs (it stays nominal-only by design; see `psat_request`).
     """
     vamps, vccs = [], []
-    for vcc in PVT_VCC_V:
+    for vcc in supplies:
         for p in grid:
             vamps.append(round(amp_v(p), 9))
             vccs.append(vcc)
     return {"vamp": vamps, "vcc": vccs}
 
 
-def _psat_match_request(grid):
-    """Build the matched transient request for every PVT cell at each drive level."""
-    axis = drive_supply_axis(grid)
-    n_units = pvt_cell_count() * len(grid)
-    req = _matrix_request(
-        f"{PSAT_MATCH_NAME}.spice",
+def _psat_tran_request(netlist, grid, timeout_s, process, temperature_c, supplies,
+                       hosts=None, image_profile=None):
+    """One Psat transient request: every one of the request's cells at every
+    drive level of `grid`, one fleet unit per (cell, drive) pair.
+
+    The bare sweep, the matched sweep and the P1dB reference probe are the same
+    per-unit transient, so the analysis, the captured waveforms and the PDK
+    passive preload are stated once, here, in the one `bench_gen.request` call
+    that builds all three (issue #399). Everything that differs between them
+    is an argument: the `process` sections and `temperature_c` the cells are
+    crossed from, the `supplies` the grid is crossed with (`drive_supply_axis`),
+    each unit's `timeout_s`, the explicit `remote.hosts` -- `None` leaves
+    the host count to klt -- and the fleet image profile the timeout is judged
+    against, which `None` leaves at the fleet's default.
+    """
+    req = bench_gen.request(
+        netlist,
         {"kind": "tran", "args": f"{TRAN_STEP_S * 1e12:.6g}p {TRAN_STOP_S * 1e9:.6g}n"},
-        {"timeout_s": PSAT_MATCH_TIMEOUT_S, "keep_artifacts": True, "waveforms": True,
+        {"timeout_s": timeout_s, "keep_artifacts": True, "waveforms": True,
          "capture_only": True, "save_mode": "netlist"},
-        corners_extra={"supply_v": axis},
-    )
-    req["remote"] = {"hosts": batch_hosts(n_units, PSAT_MATCH_TIMEOUT_S)}
+        process=list(process), temperature_c=list(temperature_c),
+        corners_extra={"supply_v": drive_supply_axis(grid, supplies)},
+        batch=True, passives="corner", osdi=[bench_gen.OSDI_R3_CMC])
+    if hosts is not None:
+        req["remote"] = {"hosts": hosts}
+    if image_profile is not None:
+        req["batch"]["image_profile"] = image_profile
     return req
+
+
+def _psat_match_request(grid):
+    """The matched deck's request over the declared PVT matrix at a drive grid:
+    the matched sweep's and the P1dB reference probe's shared shape (issue
+    #263) -- 300 s a unit, `remote.hosts` derived from the crossed unit count
+    so every shard fits the fleet ceiling."""
+    n_units = pvt_cell_count() * len(grid)
+    return _psat_tran_request(
+        f"{PSAT_MATCH_NAME}.spice", grid, PSAT_MATCH_TIMEOUT_S,
+        PVT_PROCESS_SECTIONS, PVT_TEMP_C, PVT_VCC_V,
+        hosts=batch_hosts(n_units, PSAT_MATCH_TIMEOUT_S))
 
 
 def p1dbref_probe_request():
@@ -842,25 +870,37 @@ def psat_bench(variant="bare", text=None):
         "variant": "match",
         "name": name,
         "suffix": "-match",
-        # P_out and the harmonics come from the 50 ohm resistor's OWN V and I (the spec's
-        # "DFT of the load voltage/current"); `I_C` comes from the chip boundary.
-        "p_out_v": "v(outl)", "p_out_i": "i(vlsense)",
         "ic_sense_i": "i(vbsense)",
         "ic_sense_md": "i(RFOUT boundary)",
         "rdchoke_ohm": rdchoke_ohms(),
         "rsho_ohm": rsho_ohms(),
         "ic_formula_md": "(i(Lchoke) + (v(VCC)-v(COLL))/Rdchoke - i(RFOUT boundary) - v(RFOUT)/Rsho)",
         "tj_rise_v": tj_rise_v(text),
+        **match_load_facts(net),
+    }
+
+
+def match_load_facts(net):
+    """The matched bench's load-side facts, from a network block and nothing else.
+
+    Where the load power is measured, what the load is and what terminates the
+    harmonics. No netlist is read, so a record derived from an earlier run can
+    state that run's own conditions from the ``output_network`` it recorded.
+    """
+    return {
+        # P_out and the harmonics come from the 50 ohm resistor's OWN V and I (the spec's
+        # "DFT of the load voltage/current"); `I_C` comes from the chip boundary.
+        "p_out_v": "v(outl)", "p_out_i": "i(vlsense)",
         "network": net,
         "load_md": (
             f"Load: {RL_OHM:g} ohm resistive **through an ideal, lossless off-chip "
             f"L-section** (Ls {1e9 * net['ls_h']:.4f} nH series, Cp "
-            f"{1e12 * net['cp_f']:.4f} pF shunt, Q {net['q']:.3f}), so the "
-            f"design target at the collector is {net['ropt_ohm']:.4f} ohm at f0 (the "
-            "actual load, with the DUT's shunt branches, is tabulated in the record)."),
+            f"{1e12 * net['cp_f']:.4f} pF shunt, Q {net['q']:.3f}). The nominal "
+            f"collector load target is {net['ropt_ohm']:.4f} ohm at f0."),
         "terminations_md": (
             "**Harmonic terminations are NOT the labelled ideal-50-ohm default: the "
-            "output network sets them.** The load actually presented to the collector is "
+            "output network sets them.** Using the nominal on-chip blocking capacitance, "
+            "the ideal-element calculation gives collector impedances of "
             f"{z_md(net, '2 f0')} at 2 f0 and {z_md(net, '3 f0')} at 3 f0. Per "
             "`spec/target-spec.md` (\"Harmonic terminations\"), a bench that changes "
             "them says so and its P_out or PAE **is not compared** with a run under "
@@ -1097,20 +1137,13 @@ def ac_stability_deck():
                     ["Sweep: 50 points/decade, 10 MHz .. 30 GHz (spec: >= 40 pts/decade)."])
 
 
-def _request(netlist, analysis, options, corners_extra=None, batch=False):
-    """The nominal cell of this DUT's benches, in bench_gen's request skeleton."""
-    return bench_gen.request(netlist, analysis, options,
-                             process=[PROCESS_NOM], temperature_c=[TEMP_NOM_C],
-                             corners_extra=corners_extra, batch=batch, passives="corner",
-                             osdi=[bench_gen.OSDI_R3_CMC])
-
-
 def _matrix_request(netlist, analysis, options, corners_extra=None):
     """A bench's PVT-matrix request: the 27 declared cells, one fleet submit.
 
-    Every grid bench that covers the matrix goes through this shape -- the
-    axes are the declared triple, never a per-request corner list, so
-    `klt corner-matrix check --request` is clean by construction.
+    The axes are the declared triple, never a per-request corner list, so
+    `klt corner-matrix check --request` is clean by construction. The psat
+    transient requests state that same triple through `_psat_tran_request`
+    instead, which the nominal bare sweep shares (issue #399).
     """
     return bench_gen.request(netlist, analysis, options,
                              process=list(PVT_PROCESS_SECTIONS),
@@ -1130,24 +1163,14 @@ def psat_request(variant="bare"):
         # nominal-cell run remains the item-9 cold start and the termination
         # the matched record's figures are explicitly NOT compared against.
         grid = drive_grid_dbm()
-        req = _request(
-            f"{b['name']}.spice",
-            {"kind": "tran", "args": f"{TRAN_STEP_S * 1e12:.6g}p {TRAN_STOP_S * 1e9:.6g}n"},
-            {"timeout_s": PSAT_BARE_TIMEOUT_S, "keep_artifacts": True, "waveforms": True,
-             "capture_only": True, "save_mode": "netlist"},
-            corners_extra={"supply_v": {
-                "vamp": [round(amp_v(p), 9) for p in grid],
-                "vcc": [VCC_NOM_V] * len(grid),
-            }},
-            batch=True,
-        )
         # One drive point per `simlong` job: that profile's ceiling is what makes the
         # per-unit timeout above fittable at all, and one unit per job is the only
         # sharding that holds a bound equal to it.
-        req["batch"]["image_profile"] = PSAT_BARE_IMAGE_PROFILE
-        req["remote"] = {"hosts": batch_hosts(len(grid), PSAT_BARE_TIMEOUT_S,
-                                              BATCH_SIMLONG_MAX_JOB_S)}
-        return req
+        return _psat_tran_request(
+            f"{b['name']}.spice", grid, PSAT_BARE_TIMEOUT_S,
+            (PROCESS_NOM,), (TEMP_NOM_C,), (VCC_NOM_V,),
+            hosts=batch_hosts(len(grid), PSAT_BARE_TIMEOUT_S, BATCH_SIMLONG_MAX_JOB_S),
+            image_profile=PSAT_BARE_IMAGE_PROFILE)
     return _psat_match_request(drive_grid_match_dbm())
 
 

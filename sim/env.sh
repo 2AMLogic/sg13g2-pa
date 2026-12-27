@@ -395,16 +395,10 @@ sim_corner_matrix_check() {
   # What fails the bench is INCOMPLETE COVERAGE, not a failing corner: a
   # characterization sweep that records a failing or errored corner is the
   # run's honest output (the spec forbids narrowing the box to make cells
-  # pass). klt's own `complete` cannot say that: its `not_simulated` list
-  # conflates a tuple that never ran with a tuple whose corner ran and errored,
-  # so a matrix whose cells legitimately fail to converge can never check
-  # clean (2AMLogic/klayout-tools#7008). The gate therefore reads the verdict's
-  # tuple sets itself and accepts exactly the errored-cells case: missing /
-  # extra / duplicate all empty (a non-empty one is the tool finding the
-  # bench's own missing/duplicated-cell failure -- still a hard fail) AND
-  # every not_simulated tuple a corner the REPORT itself grades non-pass
-  # (cross-checked against the report, so a tuple that never ran still fails).
-  # Outcome quality is the record's job either way.
+  # pass). The gate decides on klt's `coverage_complete` alone (no missing,
+  # extra or duplicated tuple); a verdict without it fails. klt's `complete`
+  # is not consulted: it is false whenever a corner errored. Outcome quality
+  # is the record's job.
   #
   # A unit the fleet never ran (a capacity refusal, a lost shard) is not an
   # errored cell: klt lists it in the report with status `error`, so the tuple
@@ -449,44 +443,10 @@ if unrun:
           file=sys.stderr)
     sys.exit(1)
 
-ok = doc.get("coverage_complete")
-if ok is None:
-    ok = doc.get("complete")
-if ok is True:
+if doc.get("coverage_complete") is True:
     print(f"{sys.argv[2]}: corner-matrix {doc.get('mode')} check: covers all "
           f"{doc.get('matrix_size')} declared tuples")
     sys.exit(0)
-
-def report_corner_states(path):
-    try:
-        rep = json.load(open(path))
-    except Exception:
-        return None
-    corners = rep.get("corners")
-    if not isinstance(corners, list):
-        return None
-    return {c.get("corner_id"): c.get("status") for c in corners}
-
-not_simulated = doc.get("not_simulated") or []
-clean_sets = not doc.get("missing") and not doc.get("extra") and not doc.get("duplicate")
-if clean_sets and not_simulated and sys.argv[3]:
-    # The errored-cells case (2AMLogic/klayout-tools#7008): every
-    # not_simulated entry is a matrix tuple, and klt matches report corners to
-    # tuples by corner_id string -- so each one must be a corner the REPORT
-    # itself grades non-pass. An entry with no matching non-pass corner (a
-    # tuple that never ran, or a verdict shape this cross-check cannot
-    # confirm) still fails below.
-    states = report_corner_states(sys.argv[3])
-    if states is not None:
-        observed_non_pass = {cid for cid, st in states.items() if st != "pass"}
-        if set(not_simulated) and set(not_simulated) <= observed_non_pass:
-            print(f"{sys.argv[2]}: corner-matrix {doc.get('mode')} check: all "
-                  f"{doc.get('matrix_size')} declared tuples observed once; "
-                  f"{len(not_simulated)} errored (recorded as cells that did "
-                  "not simulate; klt cannot check this clean, "
-                  "2AMLogic/klayout-tools#7008): "
-                  + ", ".join(sorted(not_simulated)))
-            sys.exit(0)
 print(f"{sys.argv[2]}: CORNER_MATRIX_INCOMPLETE: "
       + json.dumps({k: doc.get(k) for k in ("missing", "extra", "duplicate",
                                             "not_simulated")})

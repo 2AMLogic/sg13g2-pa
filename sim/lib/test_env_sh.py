@@ -358,8 +358,7 @@ def test_skip_errored_from_needs_a_value():
 #
 # The `klt corner-matrix` gate: the stub IS klt (its stdout is the verdict the
 # test chooses), so what is under test is the gate's own reading of the
-# verdict -- and, for the errored-cells case, its cross-check of the verdict
-# against the report klt graded (issue #173, 2AMLogic/klayout-tools#7008).
+# verdict (issue #173) and its refusal of units the fleet never ran.
 
 CM_KLT_STUB = """#!/usr/bin/env bash
 cat "${VERDICT_JSON}"
@@ -408,75 +407,49 @@ ERRORED_CELL = {"corner_id": "hbt_wcs/0.800V/125C", "status": "error"}
 PASS_CELL = {"corner_id": "hbt_typ/0.800V/27C", "status": "pass"}
 
 
-def test_a_complete_verdict_passes():
-    failed, out = cm_check("report", {"mode": "report", "matrix_size": 2,
-                                      "coverage_complete": True, "complete": True,
-                                      "missing": [], "extra": [], "duplicate": []},
-                           report=_report([PASS_CELL, ERRORED_CELL]))
-    assert failed == 0, out
-    assert "covers all 2 declared tuples" in out
-
-
-def test_the_errored_cells_case_passes_and_cites_the_upstream_gap():
-    # klt cannot check a matrix whose cells legitimately fail clean
-    # (klayout-tools#7008): not_simulated conflates never-ran with
-    # ran-and-errored. The gate accepts the errored-cells case -- missing /
-    # extra / duplicate empty AND every not_simulated tuple a corner the
-    # report itself grades non-pass -- and says so.
+def test_a_covered_matrix_with_errored_cells_passes():
+    # klt 0.10.0: an errored corner leaves `complete` false and exits 3, while
+    # `coverage_complete` stays true.
     failed, out = cm_check(
         "report",
-        {"mode": "report", "matrix_size": 2, "coverage_complete": False,
+        {"mode": "report", "matrix_size": 2, "coverage_complete": True,
          "complete": False, "missing": [], "extra": [], "duplicate": [],
          "not_simulated": ["hbt_wcs/0.800V/125C"]},
         report=_report([PASS_CELL, ERRORED_CELL]),
         verdict_rc=3)
     assert failed == 0, out
-    assert "2 declared tuples observed once" in out
-    assert "1 errored" in out and "klayout-tools#7008" in out
+    assert "covers all 2 declared tuples" in out
 
 
-def test_a_not_simulated_tuple_that_never_ran_still_fails():
-    # The cross-check is the whole waiver: a not_simulated entry with no
-    # matching non-pass corner in the report is a coverage hole, not an
-    # errored cell.
-    failed, out = cm_check(
-        "report",
-        {"mode": "report", "matrix_size": 2, "coverage_complete": False,
-         "complete": False, "missing": [], "extra": [], "duplicate": [],
-         "not_simulated": ["hbt_wcs/0.800V/125C", "hbt_typ/0.720V/-40C"]},
-        report=_report([PASS_CELL, ERRORED_CELL]),
-        verdict_rc=3)
+@pytest.mark.parametrize("hole", ["missing", "extra", "duplicate"])
+def test_a_missing_extra_or_duplicated_tuple_fails(hole):
+    verdict = {"mode": "report", "matrix_size": 2, "coverage_complete": False,
+               "complete": False, "missing": [], "extra": [], "duplicate": []}
+    verdict[hole] = ["hbt_typ/0.720V/-40C"]
+    failed, out = cm_check("report", verdict,
+                           report=_report([PASS_CELL, ERRORED_CELL]),
+                           verdict_rc=3)
     assert failed == 1, out
-    assert "CORNER_MATRIX_INCOMPLETE" not in out  # the failure is on stderr
 
 
-def test_a_missing_or_duplicated_tuple_fails_even_with_errored_cells():
-    for verdict in (
-        {"mode": "report", "matrix_size": 3, "coverage_complete": False,
-         "complete": False, "missing": ["hbt_typ/0.720V/-40C"], "extra": [],
-         "duplicate": [], "not_simulated": ["hbt_wcs/0.800V/125C"]},
-        {"mode": "report", "matrix_size": 2, "coverage_complete": False,
-         "complete": False, "missing": [], "extra": [],
-         "duplicate": ["hbt_typ/0.800V/27C"], "not_simulated": []},
-    ):
-        failed, _ = cm_check("report", verdict,
-                             report=_report([PASS_CELL, ERRORED_CELL]),
-                             verdict_rc=3)
-        assert failed == 1, verdict
+def test_a_verdict_without_coverage_complete_fails():
+    # `complete` is no substitute for it.
+    failed, out = cm_check("report", {"mode": "report", "matrix_size": 2,
+                                      "complete": True, "missing": [],
+                                      "extra": [], "duplicate": []},
+                           report=_report([PASS_CELL, PASS_CELL]))
+    assert failed == 1, out
 
 
-@pytest.mark.parametrize("coverage_complete", [True, False])
-def test_a_unit_the_fleet_never_ran_fails_whatever_klt_says(coverage_complete):
+def test_a_unit_the_fleet_never_ran_fails_whatever_klt_says():
     # A lost shard's units are listed with status `error`, so klt 0.10.0 can
-    # call the coverage complete and the errored-cells cross-check can match.
+    # call the coverage complete.
     lost = dict(ERRORED_CELL, diagnostics=[{"code": "lost_shard"}])
     failed, out = cm_check(
         "report",
-        {"mode": "report", "matrix_size": 2,
-         "coverage_complete": coverage_complete, "missing": [], "extra": [],
-         "duplicate": [], "not_simulated": [lost["corner_id"]]},
-        report=_report([PASS_CELL, lost]),
-        verdict_rc=0 if coverage_complete else 3)
+        {"mode": "report", "matrix_size": 2, "coverage_complete": True,
+         "missing": [], "extra": [], "duplicate": []},
+        report=_report([PASS_CELL, lost]))
     assert failed == 1, out
     assert "covers all" not in out
 
@@ -492,18 +465,6 @@ def test_the_archived_reports_split_on_unrun_units(report, expected):
                                       "coverage_complete": True},
                            report=archived)
     assert failed == expected, out
-
-
-def test_request_mode_has_no_errored_cells_waiver():
-    # A not-complete request verdict fails; the waiver reads the REPORT's own
-    # corner statuses and a request has none.
-    failed, _ = cm_check(
-        "request",
-        {"mode": "request", "matrix_size": 2, "coverage_complete": None,
-         "complete": False, "missing": [], "extra": [], "duplicate": [],
-         "not_simulated": ["hbt_wcs/0.800V/125C"]},
-        verdict_rc=3)
-    assert failed == 1
 
 
 # --- sim_run_ac_bench -----------------------------------------------------
@@ -542,7 +503,7 @@ if [[ -n "${out}" && -n "${STUB_LOG:-}" ]]; then
 fi
 if [[ "${1:-}" == "corner-matrix" ]]; then
   if [[ -n "${STUB_MATRIX_MISSING:-}" ]]; then
-    printf '{"mode": "request", "matrix_size": 2, "observed_count": 1, "coverage_complete": null, "complete": false, "missing": ["stub/0.720V/-40C"], "extra": [], "duplicate": []}\\n'
+    printf '{"mode": "request", "matrix_size": 2, "observed_count": 1, "coverage_complete": false, "complete": false, "missing": ["stub/0.720V/-40C"], "extra": [], "duplicate": []}\\n'
     exit 3
   fi
   printf '{"mode": "stub", "matrix_size": 2, "observed_count": 2, "coverage_complete": true, "complete": true, "missing": [], "extra": [], "duplicate": []}\\n'

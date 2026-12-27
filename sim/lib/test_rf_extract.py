@@ -263,3 +263,117 @@ def test_sweep_nonlinear_start_rejected():
     with pytest.raises(rx.ExtractError) as e:
         rx.reduce_sweep(pts)
     assert e.value.code == "LINEAR_REGION_NOT_FOUND"
+
+
+# --- back-off PAE and harmonics (issue #386) --------------------------------
+#
+# The spec reports PAE and both harmonics at Psat - 6 dB. The synthetic sweep
+# below drives the soft limiter with a PAE and two harmonic levels that are
+# smooth, saturating functions of the drive (none of them affine in the
+# interpolation variable, so the interpolated value is an approximation whose
+# error the tolerances below state). The known answer is the function value at
+# the drive where the limiter's P_out is exactly Psat - 6 dB.
+
+BOFF_PIN = np.arange(-20, 30.01, 0.5)
+BOFF_U = lambda p: 10 ** ((p - 5.0) / 10)  # noqa: E731  drive relative to the knee
+BOFF_FUNCS = {
+    "pae": lambda p: 0.45 * BOFF_U(p) / (1 + BOFF_U(p)),
+    "h2_dbc": lambda p: -30.0 + 18.0 * BOFF_U(p) / (1 + BOFF_U(p)),
+    "h3_dbc": lambda p: -45.0 + 25.0 * BOFF_U(p) / (1 + BOFF_U(p)),
+}
+
+
+def driven_sweep(pin_dbm=BOFF_PIN, funcs=BOFF_FUNCS):
+    pts = compressing_sweep(pin_dbm)
+    for p, pi in zip(pts, pin_dbm):
+        for key, fn in funcs.items():
+            p[key] = fn(pi)
+    return pts
+
+
+def test_sweep_backoff_pae_and_harmonics_recovered():
+    r = rx.reduce_sweep(driven_sweep())
+    assert r["backoff_db"] == 6.0 and r["backoff_status"] == "reached"
+    # Psat is the sweep's last point (14.986 dBm), so back-off is 8.986 dBm;
+    # the limiter puts that out at P_in = 0.238 dBm, between the 0.0 and
+    # 0.5 dBm drive points. There the drive functions read PAE 11.268 %,
+    # H2 -25.493 dBc and H3 -38.740 dBc.
+    assert r["psat_dbm"] == pytest.approx(14.986, abs=0.001)
+    assert r["backoff_bracket"] == [40, 41]
+    assert r["backoff_p_out_dbm"] == pytest.approx(r["psat_dbm"] - 6.0, abs=1e-12)
+    assert r["backoff_p_in_dbm"] == pytest.approx(0.238, abs=0.005)
+    assert r["pae_at_backoff"] == pytest.approx(0.1127, abs=5e-4)
+    assert r["h2_dbc_at_backoff"] == pytest.approx(-25.493, abs=0.02)
+    assert r["h3_dbc_at_backoff"] == pytest.approx(-38.740, abs=0.02)
+    # the harmonics at Psat are the Psat point's own values, not interpolated
+    sat = driven_sweep()[r["psat_index"]]
+    assert r["h2_dbc_at_psat"] == sat["h2_dbc"] and r["h3_dbc_at_psat"] == sat["h3_dbc"]
+    assert r["h2_dbc_at_psat"] == pytest.approx(-12.057, abs=0.001)
+    assert r["h3_dbc_at_psat"] == pytest.approx(-20.079, abs=0.001)
+
+
+def test_sweep_backoff_not_reached_is_not_extrapolated():
+    # Linear gain of 36 dB from -20 dBm: the lowest drive point already puts
+    # out 16 dBm, 10 dB above Psat - 6 dB (Psat 19 dBm). Nothing is
+    # interpolated below the sweep, and the Psat point's own harmonics are
+    # still reported.
+    pts = [{"p_in_w": 1e-3 * 10 ** (p / 10), "p_out_w": 1e-3 * 10 ** ((p + 36) / 10),
+            "pae": 0.30, "h2_dbc": -20.0, "h3_dbc": -30.0}
+           for p in (-20.0, -19.0, -18.0, -17.0)]
+    r = rx.reduce_sweep(pts)
+    assert r["backoff_status"] == "not_reached"
+    assert r["backoff_bracket"] is None
+    for key in ("backoff_p_in_dbm", "backoff_p_out_dbm", "pae_at_backoff",
+                "h2_dbc_at_backoff", "h3_dbc_at_backoff"):
+        assert r[key] is None, key
+    assert r["h2_dbc_at_psat"] == -20.0 and r["h3_dbc_at_psat"] == -30.0
+
+
+def test_sweep_backoff_is_none_when_a_bracketing_point_is_none():
+    pts = driven_sweep()
+    lo, hi = rx.reduce_sweep(pts)["backoff_bracket"]
+    pts[lo]["h2_dbc"] = None                      # no 2nd-harmonic energy on one side
+    r = rx.reduce_sweep(pts)
+    assert r["backoff_status"] == "reached"
+    assert r["h2_dbc_at_backoff"] is None         # not read off the other side
+    assert r["h3_dbc_at_backoff"] is not None
+    assert r["pae_at_backoff"] is not None
+    pts[hi]["pae"] = None
+    r = rx.reduce_sweep(pts)
+    assert r["pae_at_backoff"] is None and r["h3_dbc_at_backoff"] is not None
+
+
+def test_sweep_backoff_reads_none_from_points_without_the_figures():
+    # Points that carry neither `pae` nor a harmonic key still reduce.
+    r = rx.reduce_sweep(compressing_sweep(BOFF_PIN))
+    assert r["backoff_status"] == "reached"
+    assert r["pae_at_backoff"] is None
+    assert r["h2_dbc_at_backoff"] is None and r["h3_dbc_at_backoff"] is None
+    assert r["h2_dbc_at_psat"] is None and r["h3_dbc_at_psat"] is None
+
+
+def _gain_points(p_out_dbm):
+    """A sweep at 0.5 dB drive steps with the given outputs; PAE 0.20, 0.21, ..."""
+    return [{"p_in_w": 1e-3 * 10 ** ((-20 + 0.5 * k) / 10), "p_out_w": 1e-3 * 10 ** (p / 10),
+             "pae": 0.20 + 0.01 * k, "h2_dbc": -20.0 - k, "h3_dbc": -30.0 - k}
+            for k, p in enumerate(p_out_dbm)]
+
+
+@pytest.mark.parametrize("offset", [0.0, 1e-12, -1e-12])
+def test_a_lowest_drive_on_the_back_off_level_is_that_measured_point(offset):
+    outputs = [0.5 * k for k in range(13)]
+    outputs[0] = offset
+    res = rx.reduce_sweep(_gain_points(outputs))
+    assert res["backoff_status"] == "reached" and res["backoff_bracket"] == [0, 0]
+    assert res["backoff_p_in_dbm"] == pytest.approx(-20.0)
+    assert res["pae_at_backoff"] == 0.20
+    assert (res["h2_dbc_at_backoff"], res["h3_dbc_at_backoff"]) == (-20.0, -30.0)
+
+
+def test_a_lowest_drive_above_the_level_is_not_reached_even_if_the_sweep_dips():
+    # Linear over the lowest three points, then one dip below Psat - 6 dB (3.5 dBm).
+    outputs = [4.0, 4.5, 5.0, 5.5, 3.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5]
+    res = rx.reduce_sweep(_gain_points(outputs))
+    assert res["psat_dbm"] == pytest.approx(9.5)
+    assert res["backoff_status"] == "not_reached" and res["backoff_bracket"] is None
+    assert res["pae_at_backoff"] is None

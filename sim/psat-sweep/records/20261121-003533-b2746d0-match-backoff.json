@@ -1,0 +1,989 @@
+{
+ "record_id": "20261121-003533-b2746d0-match-backoff",
+ "derived": true,
+ "bench": "psat_sweep_match",
+ "source_record": {
+  "file": "20261121-003533-b2746d0-match.json",
+  "sha256": "38d5f70c07ebc8b32918bd83322518bbebcddebef8d9d3ea127201302d1f9d13",
+  "record_id": "20261121-003533-b2746d0-match"
+ },
+ "backoff_db": 6.0,
+ "interpolation": "linear in P_out (dB) between the two bracketing drive points of the sweep: PAE as a fraction, the harmonics in dBc",
+ "cells": [
+  {
+   "cell": {
+    "process": "hbt_typ",
+    "temperature_c": -40.0,
+    "vcc": 0.72
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 13.727216883576403,
+    "psat_index": 94,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.2771460393981256,
+    "peak_pae": 0.27733878491969133,
+    "gain_linear_db": 23.930809527675073,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -34.01399912649299,
+    "p1db_out_dbm": -11.083189598817917,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     59,
+     60
+    ],
+    "backoff_p_in_dbm": -11.499771744397899,
+    "backoff_p_out_dbm": 7.7272168835764035,
+    "pae_at_backoff": 0.13634156980067214,
+    "h2_dbc_at_backoff": -14.590032736002357,
+    "h3_dbc_at_backoff": -25.22239996301362,
+    "h2_dbc_at_psat": -15.60313589051303,
+    "h3_dbc_at_psat": -25.340302050401764
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -11.646088298442878,
+    -11.227428177153357
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_typ",
+    "temperature_c": 27.0,
+    "vcc": 0.72
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 11.28565723181502,
+    "psat_index": 92,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.22034074296194892,
+    "peak_pae": 0.2219975042639309,
+    "gain_linear_db": 20.915370781487397,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -31.74776504300146,
+    "p1db_out_dbm": -11.832394261514064,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     59,
+     60
+    ],
+    "backoff_p_in_dbm": -11.984281500760629,
+    "backoff_p_out_dbm": 5.285657231815019,
+    "pae_at_backoff": 0.10505225221036818,
+    "h2_dbc_at_backoff": -14.399372567526271,
+    "h3_dbc_at_backoff": -24.881432662058792,
+    "h2_dbc_at_psat": -12.716065026727348,
+    "h3_dbc_at_psat": -25.66072773260785
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -12.266421753472294,
+    -11.823609338843625
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_typ",
+    "temperature_c": 125.0,
+    "vcc": 0.72
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 9.886983189939933,
+    "psat_index": 90,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.18759128069186462,
+    "peak_pae": 0.18925054772113065,
+    "gain_linear_db": 17.810746894457033,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -27.432555530969697,
+    "p1db_out_dbm": -10.621808636512664,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     63,
+     64
+    ],
+    "backoff_p_in_dbm": -10.845485763363028,
+    "backoff_p_out_dbm": 3.886983189939933,
+    "pae_at_backoff": 0.09148625791430075,
+    "h2_dbc_at_backoff": -13.21291696479317,
+    "h3_dbc_at_backoff": -24.71349649933381,
+    "h2_dbc_at_psat": -12.004463760493586,
+    "h3_dbc_at_psat": -25.055598478623423
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -10.967201481403704,
+    -10.516532596225163
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_typ",
+    "temperature_c": -40.0,
+    "vcc": 0.8
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 15.445332822218257,
+    "psat_index": 98,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.2965593265695282,
+    "peak_pae": 0.2972021423683208,
+    "gain_linear_db": 23.954802631260904,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -34.003674434811494,
+    "p1db_out_dbm": -11.04887180355059,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     63,
+     64
+    ],
+    "backoff_p_in_dbm": -9.86700774378047,
+    "backoff_p_out_dbm": 9.445332822218257,
+    "pae_at_backoff": 0.15261609272821014,
+    "h2_dbc_at_backoff": -14.716168080541667,
+    "h3_dbc_at_backoff": -25.38203234894969,
+    "h2_dbc_at_psat": -16.86479060666814,
+    "h3_dbc_at_psat": -25.353508439781194
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -9.926721144449175,
+    -9.503189488240125
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_typ",
+    "temperature_c": 27.0,
+    "vcc": 0.8
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 12.98035894940835,
+    "psat_index": 93,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.2400750277349066,
+    "peak_pae": 0.2400750277349066,
+    "gain_linear_db": 20.934718506915424,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -31.717284087475473,
+    "p1db_out_dbm": -11.78256558056005,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     63,
+     64
+    ],
+    "backoff_p_in_dbm": -10.246553053028954,
+    "backoff_p_out_dbm": 6.98035894940835,
+    "pae_at_backoff": 0.11590955736950122,
+    "h2_dbc_at_backoff": -14.283438229572667,
+    "h3_dbc_at_backoff": -24.869878437979587,
+    "h2_dbc_at_psat": -13.532370149268932,
+    "h3_dbc_at_psat": -25.887708014198893
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -10.515948924423936,
+    -10.078229406177496
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_typ",
+    "temperature_c": 125.0,
+    "vcc": 0.8
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 11.527817954421378,
+    "psat_index": 92,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.20431016611200833,
+    "peak_pae": 0.20499960868853986,
+    "gain_linear_db": 17.82883997938399,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -27.29191967468007,
+    "p1db_out_dbm": -10.46307969529608,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     66,
+     67
+    ],
+    "backoff_p_in_dbm": -9.210474767071851,
+    "backoff_p_out_dbm": 5.527817954421378,
+    "pae_at_backoff": 0.10076743485580117,
+    "h2_dbc_at_backoff": -13.02182050307175,
+    "h3_dbc_at_backoff": -24.71549876676037,
+    "h2_dbc_at_psat": -12.482490306765255,
+    "h3_dbc_at_psat": -25.76995081167635
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -9.619074325443492,
+    -9.165985833814407
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_typ",
+    "temperature_c": -40.0,
+    "vcc": 0.88
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 17.085380959944516,
+    "psat_index": 102,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.31678026586476893,
+    "peak_pae": 0.318531582620779,
+    "gain_linear_db": 23.978152971558483,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -33.992901978667604,
+    "p1db_out_dbm": -11.01474900710912,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     66,
+     67
+    ],
+    "backoff_p_in_dbm": -8.343722346897803,
+    "backoff_p_out_dbm": 11.085380959944516,
+    "pae_at_backoff": 0.1689193419888112,
+    "h2_dbc_at_backoff": -14.806085092992516,
+    "h3_dbc_at_backoff": -25.579706067462155,
+    "h2_dbc_at_psat": -18.427845596344348,
+    "h3_dbc_at_psat": -25.484811102324908
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -8.606076967779307,
+    -8.17607332557515
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_typ",
+    "temperature_c": 27.0,
+    "vcc": 0.88
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 14.83127420593495,
+    "psat_index": 96,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.26268647898235287,
+    "peak_pae": 0.26268647898235287,
+    "gain_linear_db": 20.953229888625913,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -31.68943656251309,
+    "p1db_out_dbm": -11.736206673887178,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     67,
+     68
+    ],
+    "backoff_p_in_dbm": -8.457611256194971,
+    "backoff_p_out_dbm": 8.83127420593495,
+    "pae_at_backoff": 0.13143634888107403,
+    "h2_dbc_at_backoff": -14.275547575805383,
+    "h3_dbc_at_backoff": -25.00357748468391,
+    "h2_dbc_at_psat": -14.788305276297,
+    "h3_dbc_at_psat": -25.880081905975626
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -8.74520181900324,
+    -8.302185890249286
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_typ",
+    "temperature_c": 125.0,
+    "vcc": 0.88
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 13.258721663306641,
+    "psat_index": 93,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.22441181150137218,
+    "peak_pae": 0.22441181150137218,
+    "gain_linear_db": 17.84559814843842,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -27.168956948255357,
+    "p1db_out_dbm": -10.323358799816937,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     70,
+     71
+    ],
+    "backoff_p_in_dbm": -7.654597652049703,
+    "backoff_p_out_dbm": 7.258721663306641,
+    "pae_at_backoff": 0.11243018346470307,
+    "h2_dbc_at_backoff": -13.059806383580716,
+    "h3_dbc_at_backoff": -24.81020519121852,
+    "h2_dbc_at_psat": -13.411948683023345,
+    "h3_dbc_at_psat": -26.260024068873804
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -7.780207927180392,
+    -7.3149630741794525
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_bcs",
+    "temperature_c": -40.0,
+    "vcc": 0.72
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 16.776313178913085,
+    "psat_index": 100,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.3636800486804367,
+    "peak_pae": 0.36501954995330965,
+    "gain_linear_db": 25.525175388367856,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -34.614589804955415,
+    "p1db_out_dbm": -10.089414416587559,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     62,
+     63
+    ],
+    "backoff_p_in_dbm": -9.905853391857324,
+    "backoff_p_out_dbm": 10.776313178913085,
+    "pae_at_backoff": 0.1776327410502061,
+    "h2_dbc_at_backoff": -15.688853741249664,
+    "h3_dbc_at_backoff": -26.631643374419895,
+    "h2_dbc_at_psat": -20.777224817178805,
+    "h3_dbc_at_psat": -25.743313580897613
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -10.166317299921875,
+    -9.732584440237817
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_bcs",
+    "temperature_c": 27.0,
+    "vcc": 0.72
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 14.411190628020638,
+    "psat_index": 95,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.29950555147518876,
+    "peak_pae": 0.29992252117768115,
+    "gain_linear_db": 22.80783936589797,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -32.7839631793256,
+    "p1db_out_dbm": -10.976123813427634,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     60,
+     61
+    ],
+    "backoff_p_in_dbm": -10.722935343842341,
+    "backoff_p_out_dbm": 8.411190628020638,
+    "pae_at_backoff": 0.15022617855531784,
+    "h2_dbc_at_backoff": -14.805548365674364,
+    "h3_dbc_at_backoff": -25.347336911399022,
+    "h2_dbc_at_psat": -15.827316742404365,
+    "h3_dbc_at_psat": -25.418512270367852
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -11.149937200566246,
+    -10.720108960424621
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_bcs",
+    "temperature_c": 125.0,
+    "vcc": 0.72
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 12.51557955057452,
+    "psat_index": 92,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.24981418392413643,
+    "peak_pae": 0.2503639596188474,
+    "gain_linear_db": 19.917897005243173,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -29.430993066019518,
+    "p1db_out_dbm": -10.513096060776345,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     62,
+     63
+    ],
+    "backoff_p_in_dbm": -10.48950229708316,
+    "backoff_p_out_dbm": 6.51557955057452,
+    "pae_at_backoff": 0.12117693599688527,
+    "h2_dbc_at_backoff": -14.437361920673885,
+    "h3_dbc_at_backoff": -24.92596031091888,
+    "h2_dbc_at_psat": -13.777080602190548,
+    "h3_dbc_at_psat": -25.877325063815725
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -10.904033227110537,
+    -10.450517908815256
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_bcs",
+    "temperature_c": -40.0,
+    "vcc": 0.8
+   },
+   "n_points": 103,
+   "reduction": null,
+   "reduction_error": {
+    "code": "SWEEP_STEP_TOO_COARSE",
+    "message": "SWEEP_STEP_TOO_COARSE: drive step above 1.0 dB before Psat"
+   },
+   "bracket_p_in_dbm": null
+  },
+  {
+   "cell": {
+    "process": "hbt_bcs",
+    "temperature_c": 27.0,
+    "vcc": 0.8
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 16.48819552582802,
+    "psat_index": 98,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.33156569607876246,
+    "peak_pae": 0.3319640526688987,
+    "gain_linear_db": 22.831029513457082,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -32.76724356795139,
+    "p1db_out_dbm": -10.936214054494307,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     65,
+     66
+    ],
+    "backoff_p_in_dbm": -8.79750180897471,
+    "backoff_p_out_dbm": 10.488195525828019,
+    "pae_at_backoff": 0.17402713717051438,
+    "h2_dbc_at_backoff": -14.91591311427984,
+    "h3_dbc_at_backoff": -25.617632155457912,
+    "h2_dbc_at_psat": -17.92211985628176,
+    "h3_dbc_at_psat": -25.579357070767067
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -8.91982963829399,
+    -8.478431887603403
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_bcs",
+    "temperature_c": 125.0,
+    "vcc": 0.8
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 14.651721070565147,
+    "psat_index": 94,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.27981613619126555,
+    "peak_pae": 0.2799216748661393,
+    "gain_linear_db": 19.938555994356726,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -29.343356883032595,
+    "p1db_out_dbm": -10.404800888675869,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     67,
+     68
+    ],
+    "backoff_p_in_dbm": -8.569354195512059,
+    "backoff_p_out_dbm": 8.651721070565147,
+    "pae_at_backoff": 0.1406562903083294,
+    "h2_dbc_at_backoff": -14.504367895942625,
+    "h3_dbc_at_backoff": -25.077476744459343,
+    "h2_dbc_at_psat": -15.385577227965756,
+    "h3_dbc_at_psat": -25.935080437742904
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -8.580827932344835,
+    -8.111322079396713
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_bcs",
+    "temperature_c": -40.0,
+    "vcc": 0.88
+   },
+   "n_points": 99,
+   "reduction": null,
+   "reduction_error": {
+    "code": "SWEEP_STEP_TOO_COARSE",
+    "message": "SWEEP_STEP_TOO_COARSE: drive step above 1.0 dB before Psat"
+   },
+   "bracket_p_in_dbm": null
+  },
+  {
+   "cell": {
+    "process": "hbt_bcs",
+    "temperature_c": 27.0,
+    "vcc": 0.88
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 18.273533603138713,
+    "psat_index": 102,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.3594323254205654,
+    "peak_pae": 0.3609442561155712,
+    "gain_linear_db": 22.853698475539204,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -32.7513091759452,
+    "p1db_out_dbm": -10.897610700405998,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     68,
+     69
+    ],
+    "backoff_p_in_dbm": -7.2500884854894565,
+    "backoff_p_out_dbm": 12.273533603138713,
+    "pae_at_backoff": 0.19093951103027665,
+    "h2_dbc_at_backoff": -15.089967767214793,
+    "h3_dbc_at_backoff": -25.963374239390962,
+    "h2_dbc_at_psat": -19.932509653773522,
+    "h3_dbc_at_psat": -25.90990301502309
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -7.4711548860411705,
+    -7.023791942808096
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_bcs",
+    "temperature_c": 125.0,
+    "vcc": 0.88
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 16.620229521275455,
+    "psat_index": 97,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.31002604105786924,
+    "peak_pae": 0.310460220585987,
+    "gain_linear_db": 19.95822014849689,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -29.267541505173913,
+    "p1db_out_dbm": -10.309321356677025,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     69,
+     70
+    ],
+    "backoff_p_in_dbm": -7.187073928441731,
+    "backoff_p_out_dbm": 10.620229521275455,
+    "pae_at_backoff": 0.16067619689095614,
+    "h2_dbc_at_backoff": -14.854995304919694,
+    "h3_dbc_at_backoff": -25.35496272154234,
+    "h2_dbc_at_psat": -17.112842321460437,
+    "h3_dbc_at_psat": -26.024109168835274
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -7.485119705848236,
+    -6.977159446078427
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_wcs",
+    "temperature_c": -40.0,
+    "vcc": 0.72
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 10.927353384582727,
+    "psat_index": 88,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.21293576575677364,
+    "peak_pae": 0.21294304827099966,
+    "gain_linear_db": 22.049276014806672,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -33.26021877618273,
+    "p1db_out_dbm": -12.21094276137606,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     57,
+     58
+    ],
+    "backoff_p_in_dbm": -12.826209691030432,
+    "backoff_p_out_dbm": 4.927353384582727,
+    "pae_at_backoff": 0.10047426453444748,
+    "h2_dbc_at_backoff": -14.574586672915398,
+    "h3_dbc_at_backoff": -24.86536599802657,
+    "h2_dbc_at_psat": -12.963462319132617,
+    "h3_dbc_at_psat": -25.54313826919816
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -13.182210518057904,
+    -12.742674721576542
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_wcs",
+    "temperature_c": 27.0,
+    "vcc": 0.72
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 9.041082108323648,
+    "psat_index": 89,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.1721647992002905,
+    "peak_pae": 0.17399838761307068,
+    "gain_linear_db": 18.709983027204608,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -30.28029580683361,
+    "p1db_out_dbm": -12.570312779629003,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     60,
+     61
+    ],
+    "backoff_p_in_dbm": -12.013258184289365,
+    "backoff_p_out_dbm": 3.041082108323648,
+    "pae_at_backoff": 0.08273065508033504,
+    "h2_dbc_at_backoff": -13.254444282605439,
+    "h3_dbc_at_backoff": -24.55165986450089,
+    "h2_dbc_at_psat": -11.486377794345772,
+    "h3_dbc_at_psat": -24.399796818588673
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -12.333024671019672,
+    -11.894596075666769
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_wcs",
+    "temperature_c": 125.0,
+    "vcc": 0.72
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 7.769092058385998,
+    "psat_index": 89,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.1445186465632311,
+    "peak_pae": 0.14668862675331815,
+    "gain_linear_db": 15.378961872160211,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -24.943251904146845,
+    "p1db_out_dbm": -10.564290031986634,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     64,
+     65
+    ],
+    "backoff_p_in_dbm": -10.607928058772488,
+    "backoff_p_out_dbm": 1.769092058385998,
+    "pae_at_backoff": 0.07312428803646547,
+    "h2_dbc_at_backoff": -11.965772465703846,
+    "h3_dbc_at_backoff": -23.9614182129637,
+    "h2_dbc_at_psat": -11.00156674993392,
+    "h3_dbc_at_psat": -23.164374784235825
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -10.937563205683139,
+    -10.497831944484977
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_wcs",
+    "temperature_c": -40.0,
+    "vcc": 0.8
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 12.35432170022132,
+    "psat_index": 92,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.22374833482998308,
+    "peak_pae": 0.22374833482998308,
+    "gain_linear_db": 22.068968898378717,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -33.24565103563759,
+    "p1db_out_dbm": -12.176682137258876,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     61,
+     62
+    ],
+    "backoff_p_in_dbm": -11.351176505050983,
+    "backoff_p_out_dbm": 6.35432170022132,
+    "pae_at_backoff": 0.1072599725586224,
+    "h2_dbc_at_backoff": -14.509448055600688,
+    "h3_dbc_at_backoff": -24.825437879292643,
+    "h2_dbc_at_psat": -13.30734071169477,
+    "h3_dbc_at_psat": -25.684406505690834
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -11.46434516329431,
+    -11.035102263755412
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_wcs",
+    "temperature_c": 27.0,
+    "vcc": 0.8
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 10.29720793233982,
+    "psat_index": 91,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.18011304313873872,
+    "peak_pae": 0.18124183034890065,
+    "gain_linear_db": 18.726530873653644,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -30.22123339463121,
+    "p1db_out_dbm": -12.494702520977565,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     63,
+     64
+    ],
+    "backoff_p_in_dbm": -10.687441336344571,
+    "backoff_p_out_dbm": 4.29720793233982,
+    "pae_at_backoff": 0.08704259281317163,
+    "h2_dbc_at_backoff": -13.035543156810915,
+    "h3_dbc_at_backoff": -24.517526566510423,
+    "h2_dbc_at_psat": -11.67153856832119,
+    "h3_dbc_at_psat": -24.848271250889088
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -11.029109412169673,
+    -10.596977067587831
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_wcs",
+    "temperature_c": 125.0,
+    "vcc": 0.8
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 9.047894008164242,
+    "psat_index": 91,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.15224574393799656,
+    "peak_pae": 0.1541460130368662,
+    "gain_linear_db": 15.395104686171784,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -24.78677043734637,
+    "p1db_out_dbm": -10.391665751174585,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     67,
+     68
+    ],
+    "backoff_p_in_dbm": -9.313442489307468,
+    "backoff_p_out_dbm": 3.047894008164242,
+    "pae_at_backoff": 0.07756003245436079,
+    "h2_dbc_at_backoff": -11.733692883450628,
+    "h3_dbc_at_backoff": -23.881661597206683,
+    "h2_dbc_at_psat": -11.161487128717425,
+    "h3_dbc_at_psat": -23.668866977111186
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -9.622039286793079,
+    -9.180724871328112
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_wcs",
+    "temperature_c": -40.0,
+    "vcc": 0.88
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 13.896922978030217,
+    "psat_index": 95,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.23849858229718518,
+    "peak_pae": 0.23849858229718518,
+    "gain_linear_db": 22.087787292273994,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -33.231563629933774,
+    "p1db_out_dbm": -12.14377633765978,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     65,
+     66
+    ],
+    "backoff_p_in_dbm": -9.753272509047322,
+    "backoff_p_out_dbm": 7.896922978030217,
+    "pae_at_backoff": 0.1170855399206213,
+    "h2_dbc_at_backoff": -14.448937750777972,
+    "h3_dbc_at_backoff": -24.80532745922866,
+    "h2_dbc_at_psat": -14.127526141481814,
+    "h3_dbc_at_psat": -25.728739119006477
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -9.759313003692192,
+    -9.32965444763622
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_wcs",
+    "temperature_c": 27.0,
+    "vcc": 0.88
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 11.637710821905756,
+    "psat_index": 93,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.1913286435051819,
+    "peak_pae": 0.1920785997075735,
+    "gain_linear_db": 18.74202005827338,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -30.167930529883026,
+    "p1db_out_dbm": -12.425910471609647,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     66,
+     67
+    ],
+    "backoff_p_in_dbm": -9.315836399380963,
+    "backoff_p_out_dbm": 5.637710821905756,
+    "pae_at_backoff": 0.09319508817880139,
+    "h2_dbc_at_backoff": -12.886611329235707,
+    "h3_dbc_at_backoff": -24.512010923285896,
+    "h2_dbc_at_psat": -11.978306299779543,
+    "h3_dbc_at_psat": -25.466539869313053
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -9.721914197407106,
+    -9.283675010653779
+   ]
+  },
+  {
+   "cell": {
+    "process": "hbt_wcs",
+    "temperature_c": 125.0,
+    "vcc": 0.88
+   },
+   "n_points": 106,
+   "reduction": {
+    "psat_dbm": 10.416488154551583,
+    "psat_index": 92,
+    "psat_at_sweep_end": false,
+    "pae_at_psat": 0.16424206152457976,
+    "peak_pae": 0.16493080463141047,
+    "gain_linear_db": 15.409683183266832,
+    "p1db_status": "reached",
+    "p1db_in_dbm": -24.655764197405134,
+    "p1db_out_dbm": -10.246081014138301,
+    "backoff_db": 6.0,
+    "backoff_status": "reached",
+    "backoff_bracket": [
+     70,
+     71
+    ],
+    "backoff_p_in_dbm": -7.980100175464759,
+    "backoff_p_out_dbm": 4.416488154551583,
+    "pae_at_backoff": 0.08365629254935392,
+    "h2_dbc_at_backoff": -11.594561624088298,
+    "h3_dbc_at_backoff": -23.863663778703483,
+    "h2_dbc_at_psat": -11.473787119455597,
+    "h3_dbc_at_psat": -24.562816394645726
+   },
+   "reduction_error": null,
+   "bracket_p_in_dbm": [
+    -8.293464001583597,
+    -7.8485701238390195
+   ]
+  }
+ ],
+ "ranges": {
+  "pae_at_backoff": [
+   0.07312428803646547,
+   0.19093951103027665
+  ],
+  "h2_dbc_at_backoff": [
+   -15.688853741249664,
+   -11.594561624088298
+  ],
+  "h3_dbc_at_backoff": [
+   -26.631643374419895,
+   -23.863663778703483
+  ],
+  "h2_dbc_at_psat": [
+   -20.777224817178805,
+   -11.00156674993392
+  ],
+  "h3_dbc_at_psat": [
+   -26.260024068873804,
+   -23.164374784235825
+  ]
+ }
+}
