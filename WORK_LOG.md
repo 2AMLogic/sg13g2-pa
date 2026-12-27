@@ -9,8 +9,22 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #402**: chore(loom): resync installed Loom to v0.20.187
+- **PR #400**: refactor(sim): build all three Psat requests with one transient builder
+- **PR #401**: refactor(sim): build AC replay gaps in one place when a report is unavailable (#398)
+- **PR #395**: feat(sim): report PAE at back-off and the harmonics from the Psat sweeps (#386)
+- **PR #397**: chore(loom): resync installed Loom to v0.20.186
+- **Issue #399** (closed): Use one transient request builder for the bare and matched Psat sweeps
+- **Issue #398** (closed): Build AC replay gaps in one place when a report is unavailable
+- **Issue #386** (closed): Report PAE at 6 dB back-off and the 2nd and 3rd harmonics from the committed Psat sweeps
+
 ### 2026-12-25
 
+- **PR #394**: chore(loom): resync installed Loom to v0.20.184
+- **PR #392**: sim: drop the unreachable errored-cells fallback in sim_corner_matrix_check
+- **Issue #389** (closed): Drop the unreachable errored-cells fallback in sim_corner_matrix_check: pinned klt's coverage_complete already covers it
 - **PR #391**: layout(pa): move collector and ground distribution to TopMetal1/TopMetal2 (#385)
 - **PR #390**: docs(sim): record a passing fleet smoke run and the incomplete item-9 attest
 - **PR #388**: chore(loom): drop the dead worktree:return npm script
