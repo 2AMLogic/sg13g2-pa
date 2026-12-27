@@ -352,10 +352,3 @@ triage role. Newest first.
 
 - **PR #50**: Bump Repo Skills 0.24.7 -> 0.25.1
 
-### 2026-10-27
-
-- **PR #46**: refactor(sim): share record prelude, log gate and provenance helpers across bench drivers
-- **PR #43**: ci: attest T1 item 10 repo hygiene with klt 0.8.0 and document reproduction
-- **Issue #44** (closed): Hoist duplicated record-id prelude from three sim drivers into sim/env.sh
-- **Issue #41** (closed): T1 item 10 (Repo hygiene): README reproduction section and klt signoff --attest 10
-
