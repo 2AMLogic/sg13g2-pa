@@ -9,6 +9,16 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-28
+
+- **PR #406**: chore(loom): resync installed Loom to v0.20.196
+- **PR #405**: layout: ERC supply spec and klt erc report; T1 item 11 met (Closes #42)
+- **Issue #42** (closed): T1 item 11 (Power delivery): PA klt erc supply spec plus LVS supply pairing
+
+### 2026-12-27
+
+- **PR #404**: chore(loom): resync installed Loom to v0.20.192
+
 ### 2026-12-26
 
 - **PR #402**: chore(loom): resync installed Loom to v0.20.187
