@@ -7,13 +7,16 @@
       "gen",
       "lvs",
       "extract",
-      "components"
+      "components",
+      "erc"
     ],
     "used_by": [
       "layout/smoke/README.md",
       "layout/pa/generate.sh",
       "layout/pa/check-connectivity.sh",
-      "layout/reports/drc-klt-0.10.9.json"
+      "layout/reports/drc-klt-0.10.9.json",
+      "layout/README.md",
+      "layout/reports/erc-klt-0.10.9.json"
     ]
   }
 }

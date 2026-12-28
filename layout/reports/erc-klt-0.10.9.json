@@ -1,0 +1,222 @@
+{
+  "schema_version": 2,
+  "file": {
+    "path": "layout/pa/sg13g2_pa.gds",
+    "scope": "repo"
+  },
+  "top": "sg13g2_pa",
+  "spec": "layout/erc/pa-supply-spec.json",
+  "pdk": null,
+  "findings_only": false,
+  "gate_role": "gate",
+  "gate_count": 0,
+  "antenna_tables_omitted": false,
+  "gates": [],
+  "nets": [
+    {
+      "name": "COLL",
+      "matched_islands": 1,
+      "expected_islands": 1,
+      "roles": [
+        "metal1",
+        "metal2",
+        "metal3",
+        "metal4",
+        "metal5",
+        "topmetal1",
+        "topmetal2"
+      ],
+      "unlabelled_islands": 0,
+      "unlabelled_area_um2": 0.0,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": 0
+    },
+    {
+      "name": "GND",
+      "matched_islands": 1,
+      "expected_islands": 1,
+      "roles": [
+        "metal1",
+        "metal2",
+        "metal3",
+        "metal4",
+        "metal5",
+        "topmetal1",
+        "topmetal2"
+      ],
+      "unlabelled_islands": 0,
+      "unlabelled_area_um2": 0.0,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": 0
+    },
+    {
+      "name": "VREF",
+      "matched_islands": 1,
+      "expected_islands": 1,
+      "roles": [
+        "metal1",
+        "metal2",
+        "metal3"
+      ],
+      "unlabelled_islands": 0,
+      "unlabelled_area_um2": 0.0,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": 0
+    }
+  ],
+  "erc_findings": [],
+  "erc_finding_count": 0,
+  "erc_status": "clean",
+  "status": "not_checked",
+  "coverage": {
+    "scope": "antenna",
+    "schema_version": 1,
+    "known": true,
+    "checked": [],
+    "skipped": [],
+    "inapplicable": [
+      {
+        "id": "antenna:[]",
+        "reason": "no_gates"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": true,
+    "nothing_checked_reasons": [
+      "no_gates"
+    ]
+  },
+  "erc_coverage": {
+    "scope": "connectivity",
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "erc.missing_tie:[\"substrate_tie\"]",
+      "erc.net_connectivity:[\"COLL\"]",
+      "erc.net_connectivity:[\"GND\"]",
+      "erc.net_connectivity:[\"VREF\"]",
+      "erc.supply_short",
+      "erc.supply_short.substrate"
+    ],
+    "skipped": [],
+    "inapplicable": [],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": [],
+    "missing_tie_checked": true,
+    "checked_by_assertion": [
+      "erc.missing_tie:[\"substrate_tie\"]"
+    ],
+    "checked_by_well_assertion": [
+      "erc.missing_tie:[\"substrate_tie\"]"
+    ],
+    "layers_in_stream_without_declaration": [
+      "51/0",
+      "63/0"
+    ],
+    "well_assertion_coverage": [
+      {
+        "id": "erc.missing_tie:[\"substrate_tie\"]",
+        "tap_layer": "1/0",
+        "drawn_tap_area_um2": 1885.3584,
+        "uncovered_tap_area_um2": 0.0,
+        "uncovered_tap_fraction": 0.0,
+        "extent_uncovered_fraction": 0.866729
+      }
+    ],
+    "well_selection_coverage": []
+  },
+  "ties_disclosure": null,
+  "provenance": {
+    "klt_version": "0.10.9",
+    "klt_git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+    "klt_reinstall_spec": "klayout-tools==0.10.9",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": {
+      "name": "sg13g2",
+      "content_hash": "sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208",
+      "released": true
+    },
+    "input": {
+      "content_hash": "sha256:69cc51cc116ce8d88b7bf3c4d25ebde25e7aeb4dcd3c9a7224c2cf66749b43f8",
+      "role": "layout"
+    },
+    "spec": {
+      "content_hash": "sha256:7108fae3036724363881f42a2079d291847dc29a3041a9b0a851caf249a725c1"
+    },
+    "devices": [
+      {
+        "name": "rppd",
+        "body_layer": "5/0",
+        "on": "gate",
+        "body_area_um2": 0.8375,
+        "source": "deck",
+        "superseded_by": null
+      },
+      {
+        "name": "cap_cmim",
+        "body_layer": "36/0",
+        "on": null,
+        "body_area_um2": 0.0,
+        "source": "deck",
+        "superseded_by": null
+      },
+      {
+        "name": "cap_cmim",
+        "body_layer": "129/0",
+        "on": null,
+        "body_area_um2": 0.0,
+        "source": "deck",
+        "superseded_by": null
+      }
+    ],
+    "net_exclusions": [],
+    "label_layers": [
+      {
+        "name": "metal1",
+        "label_layer": "8/25",
+        "label_text_count": 0
+      },
+      {
+        "name": "metal2",
+        "label_layer": "10/25",
+        "label_text_count": 0
+      },
+      {
+        "name": "metal3",
+        "label_layer": "30/25",
+        "label_text_count": 5
+      },
+      {
+        "name": "metal4",
+        "label_layer": "50/25",
+        "label_text_count": 0
+      },
+      {
+        "name": "metal5",
+        "label_layer": "67/25",
+        "label_text_count": 0
+      },
+      {
+        "name": "topmetal1",
+        "label_layer": "126/25",
+        "label_text_count": 0
+      },
+      {
+        "name": "topmetal2",
+        "label_layer": "134/25",
+        "label_text_count": 2
+      }
+    ],
+    "substrate_bodies": [
+      {
+        "kind": "substrate",
+        "id": "vsubs",
+        "ties": [
+          "substrate_tie"
+        ]
+      }
+    ]
+  }
+}

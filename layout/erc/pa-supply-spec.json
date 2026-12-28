@@ -1,0 +1,127 @@
+{
+  "_comment": [
+    "ERC supply spec for layout/pa/sg13g2_pa.gds (T1 item 11, issue #42). Read with `klt erc`",
+    "at klt.pin in layout/toolchain.json; see layout/README.md, \"ERC supply spec\". Layers are the",
+    "IHP-Open-PDK v0.3.0 SG13G2 GDS numbers the layout draws (layout/pa/route.py LAYERS). The spec is",
+    "hashed into the report's provenance.spec.content_hash: edit it, then re-run klt erc."
+  ],
+  "stackup": [
+    {
+      "_comment": "GatPoly, the stack's first conductor. The PA has no MOS gate: the only poly is Rb's rppd body, over field oxide, so poly AND Activ (active_layer) is empty and gates[] is empty. --deck sg13g2 carves the rppd body out of this role.",
+      "name": "gate",
+      "layer": "5/0",
+      "role": "gate",
+      "active_layer": "1/0"
+    },
+    {
+      "_comment": "Metal1 with the PDK's Metal1.text label layer. The stream's labels sit on 30/25 (RFIN, RFOUT, VCC, VB, VREF) and 134/25 (GND, COLL); the other text layers are declared so a label placed anywhere the PDK allows resolves.",
+      "name": "metal1",
+      "layer": "8/0",
+      "label_layer": "8/25"
+    },
+    {
+      "name": "metal2",
+      "layer": "10/0",
+      "label_layer": "10/25"
+    },
+    {
+      "name": "metal3",
+      "layer": "30/0",
+      "label_layer": "30/25"
+    },
+    {
+      "name": "metal4",
+      "layer": "50/0",
+      "label_layer": "50/25"
+    },
+    {
+      "name": "metal5",
+      "layer": "67/0",
+      "label_layer": "67/25"
+    },
+    {
+      "_comment": "TopMetal1 and TopMetal2 carry the COLL and GND buses (issue #385); TopMetal1 also carries the two MIM capacitors' top plates (Cin: VB, Cblock: COLL).",
+      "name": "topmetal1",
+      "layer": "126/0",
+      "label_layer": "126/25"
+    },
+    {
+      "name": "topmetal2",
+      "layer": "134/0",
+      "label_layer": "134/25"
+    }
+  ],
+  "vias": [
+    {
+      "_comment": "Cont joins GatPoly to Metal1 (Rb's two abutting heads to their end pads). Cont also lands Activ on Metal1 inside the HBT cells and the substrate tap, but Activ is no conductor in this model, so those cuts join nothing here.",
+      "name": "cont",
+      "layer": "6/0",
+      "between": ["gate", "metal1"]
+    },
+    {
+      "name": "via1",
+      "layer": "19/0",
+      "between": ["metal1", "metal2"]
+    },
+    {
+      "name": "via2",
+      "layer": "29/0",
+      "between": ["metal2", "metal3"]
+    },
+    {
+      "name": "via3",
+      "layer": "49/0",
+      "between": ["metal3", "metal4"]
+    },
+    {
+      "name": "via4",
+      "layer": "66/0",
+      "between": ["metal4", "metal5"]
+    },
+    {
+      "name": "topvia1",
+      "layer": "125/0",
+      "between": ["metal5", "topmetal1"]
+    },
+    {
+      "_comment": "MIM (36/0) and Vmim (129/0) are deliberately not declared: a capacitor's two plates are a device, not a wire, so Cin and Cblock do not join their nets in this model.",
+      "name": "topvia2",
+      "layer": "133/0",
+      "between": ["topmetal1", "topmetal2"]
+    }
+  ],
+  "nets": [
+    {
+      "_comment": "The collector supply rail: VCC reaches the die here through the off-chip Lchoke (decision record 0007). VCC itself is a labelled, unconnected placeholder pad north of the bus and is not a net of the LVS compare, so it is not declared. roles: every metal COLL is routed on, from the Metal1 collector posts up to the TopMetal2 bus. The lower metals are shared with VB, VREF, RFIN and RFOUT; declaring a role asserts that no conductor on it is unreachable from every label, and the report names any orphan under each declaring net.",
+      "name": "COLL",
+      "kind": "supply",
+      "roles": ["metal1", "metal2", "metal3", "metal4", "metal5", "topmetal1", "topmetal2"]
+    },
+    {
+      "_comment": "Ground: the 150 emitters and the substrate tap, through the south bus. Same roles as COLL.",
+      "name": "GND",
+      "kind": "supply",
+      "roles": ["metal1", "metal2", "metal3", "metal4", "metal5", "topmetal1", "topmetal2"]
+    },
+    {
+      "_comment": "The bias feed: the board's 1 mA Iref (from VCC) lands on this pin (decision record 0007), so it is the PA's separate bias supply node. Routed on Metal1 (XQref's posts and base straps, Rb's east end), Metal2 (bands, jumper) and Metal3 (pad); no top-metal role.",
+      "name": "VREF",
+      "kind": "supply",
+      "roles": ["metal1", "metal2", "metal3"]
+    }
+  ],
+  "ties": [
+    {
+      "_comment": "The PA sits in the native p-substrate: the stream draws no NWell (31/0), no nBuLay (32/0) and no p-well, so well_layer is null and the substrate region is asserted as the circuit's footprint (the routed array with its buses and pads, x -11.75 to 139.35, y -52.0 to 127.17 um; the MIM arrays outside it hold no substrate device). A tap is p+ active, Activ AND pSD (the PDK LVS deck's pactiv/ptap), and this block draws exactly one: the PDK ptap cell under the XQref row, Activ [108.61, -16.145, 109.39, -15.365], which its Cont cuts join to Metal1 and one Via1 to the GND emitter strap. tap_boxes excludes the 150 HBT cells' p+ base rings, which are Activ AND pSD too but are the devices' extrinsic base contacts (VB, VREF), not substrate taps.",
+      "name": "substrate_tie",
+      "well_layer": null,
+      "well_boxes": [[-11.75, -52.0, 139.35, 127.17]],
+      "tap_layer": "1/0",
+      "tap_requires": ["14/0"],
+      "tap_boxes": [[108.61, -16.145, 109.39, -15.365]],
+      "connect_to": "metal1",
+      "through": "cont",
+      "net": "GND"
+    }
+  ]
+}

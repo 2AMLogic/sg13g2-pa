@@ -16,7 +16,9 @@ pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.
   `../layout/reports/drc-klt-0.10.9.json`), 4 (LVS clean, from
   `../layout/reports/lvs-runset-klt-0.10.9.json`), 9 (testbenches shipped,
   from `evidence/item9.json`) and 10 (repo hygiene, from `evidence/item10.json`)
-  are cited today. **Item 5 (corner verification) is deliberately not
+  are cited today, and 11 (power delivery) cites two parts as a list, the
+  ERC report and the item-4 LVS report. **Item 5 (corner verification) is
+  deliberately not
   cited**: the provisional PVT matrix (#173) put per-cell records on all
   three DUT benches, and `klt signoff --manifest` grades item 5 on every
   ratified row meeting its cell in every corner -- the matrix honestly
@@ -46,6 +48,15 @@ pinned `klayout-tools` wheel](https://github.com/2AMLogic/klayout-tools/blob/v0.
   hash, the report's `provenance.input.content_hash`; the reference netlist is
   bound separately (`reference_drift`, below). Generated, never hand-edited.
   See "T1 item 4 (LVS clean)" below.
+- **`../layout/reports/erc-klt-0.10.9.json`** and **`../layout/erc/pa-supply-spec.json`**:
+  item 11's ERC part. The manifest cites the report, and the report's
+  `spec` names the supply spec it ran on; `klt signoff` reads that document
+  off disk and re-hashes it against the report's `provenance.spec
+  .content_hash` before trusting its declarations. As with items 3 and 4
+  there is no wrapper: the manifest's `content_hash` for the ERC part is the
+  **stream's** hash, the report's `provenance.input.content_hash`. The LVS
+  part of item 11 is the item-4 report itself, cited a second time.
+  Generated, never hand-edited. See "T1 item 11 (power delivery)" below.
 - **`../attest/item1.json`**: the item-1 attestation inventory (the xschem
   schematic and `xschemrc`, plus the netlist derived from them with its
   `klt netlist --check` freshness command, `local_only`).
@@ -239,6 +250,34 @@ Both exit `0` with `status: match` on the committed report. Regenerate the
 report, and then the record, whenever the GDS, the reference or the pin
 moves.
 
+Item 11 (the ERC report; as for items 3 and 4 the report *is* the envelope,
+and there is no attest step). It needs no PDK: the curated `sg13g2` deck
+ships with `klt`. From the repository root:
+
+```console
+uvx --from "klayout-tools==0.10.9" klt erc --validate-spec layout/erc/pa-supply-spec.json
+uvx --from "klayout-tools==0.10.9" klt erc --deck sg13g2 --top sg13g2_pa \
+    --format json -o layout/reports/erc-klt-0.10.9.json \
+    layout/pa/sg13g2_pa.gds layout/erc/pa-supply-spec.json > /dev/null
+```
+
+Exit `4` is the run's by-design status (the antenna half has no gate to
+grade); gate on `erc_status: clean` in the report. Freshness:
+
+```console
+uvx --from "klayout-tools==0.10.9" klt erc --check layout/reports/erc-klt-0.10.9.json
+uvx --from "klayout-tools==0.10.9" klt erc --check layout/reports/erc-klt-0.10.9.json --rerun
+```
+
+Both exit `0` with `status: match` on the committed report; the first
+re-hashes the stream, the spec and the deck against the report's
+provenance, the second also replays the run and diffs the verdict-bearing
+fields. Regenerate the report, and then the record, whenever the GDS, the
+spec or the pin moves. Run the command from the repository root: the report
+records the spec's path as given, and `klt signoff` resolves it relative to
+the report's own directory, then the checkout root, then its own working
+directory.
+
 Item 9 (runs every cold start for real, so it needs `scripts/setup-env.sh`
 done, ngspice, a `python3` with numpy on `PATH`, and the batch fleet for the grid
 benches; allow about two hours when the fleet is busy (106 minutes on
@@ -334,12 +373,16 @@ edited input fails there too. Both checks run on a stock runner without the
 PDK: item 1's only PDK-dependent check (`klt netlist --check`) is marked
 `local_only` in the inventory, so `--check` skips it and compares hashes only.
 Items 2, 3 and 9 are not re-attested in the gate — item 2 needs the GDS generator,
-item 3 the DRC deck, and item 9 runs the benches.
+item 3 the DRC deck, and item 9 runs the benches. Item 11's ERC report is not
+re-run there either; the record render does re-hash the stream it names and the
+spec document it read against the report's own pins, so an edited spec or a
+re-routed stream flips the item to `stale_evidence` and the byte-compare fails.
 
 ## Current verdict
 
-`tier: null`, 5 of 11 T1 items met: design sources, layout stream, DRC, **LVS**
-(since 2026-12-22) and repo hygiene. Items 5-8 and 11 have `no_evidence`.
+`tier: null`, 6 of 11 T1 items met: design sources, layout stream, DRC, **LVS**
+(since 2026-12-22), **power delivery** (since 2026-12-28) and repo hygiene.
+Items 5-8 have `no_evidence`.
 
 **Item 9 (testbenches shipped) is `unmet` / `stale_evidence` since
 2026-12-22, and was `met` before.** The schematic's `Rb`, `Cin` and `Cblock`
@@ -690,8 +733,12 @@ item-4 grade is not affected. `power_connectivity.status` is
 **`unchecked`**: `no subcircuit instance in the runset's extracted netlist
 declares a power/ground-named pin -- the extraction carries no instance-level
 power connectivity to check`. The checklist accepts `unchecked` for this item
-(the question was never asked, not "verified"); item 11 needs `"match"` and
-stays downstream in #42. `body_verification` is **`null`**: the
+(the question was never asked, not "verified"). For item 11 the analog
+column does not need `"match"` either: that requirement belongs to the
+branch citing a place-and-route PDN, and this block's branch instead reads
+the supply pairing out of `net_correspondence` ("T1 item 11 (power
+delivery)" below), which `unchecked` leaves intact. `body_verification` is
+**`null`**: the
 `klayout-runset` engine emits no `body_verification` block (the foundry runset
 does its own extraction and compare), so no body was verified by this report
 and none is claimed.
@@ -1184,4 +1231,142 @@ the curated deck (0 of 15 HBTs recognised, no compare), the closing-run
 attempt of 2026-12-10 on the runset (15 of 15 recognised, no compare: the
 reader refused the ideal passive cards), and the closing run of 2026-12-22
 above (`match`). Item 11 (ERC and supply pairing, #42) consumes the closing
-report and is a separate item; nothing here claims it.
+report as its LVS half; it is a separate item with its own claim, in "T1
+item 11 (power delivery)" below, and nothing in this section claims it.
+
+## T1 item 11 (power delivery)
+
+### The claim
+
+`manifests/sg13g2-pa.json` cites item 11 as a list of two parts:
+[`../layout/reports/erc-klt-0.10.9.json`](../layout/reports/erc-klt-0.10.9.json),
+a `klt erc` run on the supply spec
+[`../layout/erc/pa-supply-spec.json`](../layout/erc/pa-supply-spec.json), and
+the item-4 LVS report
+[`../layout/reports/lvs-runset-klt-0.10.9.json`](../layout/reports/lvs-runset-klt-0.10.9.json),
+cited a second time. The record renders item 11 **`met`** (since 2026-12-28):
+the ERC part at `erc_status: clean` with every declared supply one island, no
+supply-side finding, the declared tie checked and the substrate path
+evaluated clean; the LVS part `status: match` on the PDK's own runset, with
+`COLL`, `GND` and `VREF` each paired in its `net_correspondence`. This is the
+analog column: no place-and-route part is cited, so the LVS half is that the
+reference carried the supplies, and the record states
+`power_connectivity_status: "unchecked"` beside the `met` without grading
+on it.
+
+The spec declares three supplies: `COLL`, the collector supply rail (the DRAFT
+Supply row names a single rail; `VCC` reaches it on the die through the
+off-chip `Lchoke`, decision record 0007), `GND`, and `VREF`, the bias feed
+the board's 1 mA `Iref` lands on. `VCC` is not declared: on the die it is a
+labelled placeholder pad that nothing connects to, and the LVS compare does
+not pair it. The stackup covers every metal the supplies are routed on,
+Metal1 to TopMetal2, and each supply declares those metals as its `roles`.
+
+### The report of record (2026-12-28, `klt` 0.10.9)
+
+- Report: [`../layout/reports/erc-klt-0.10.9.json`](../layout/reports/erc-klt-0.10.9.json),
+  schema_version 2, `erc_status: clean`, `erc_finding_count: 0`, `status:
+  not_checked` (the antenna half: `coverage.inapplicable` is `antenna:[]`,
+  reason `no_gates`, because the PA has no MOS gate). The run exits `4` by
+  design for that `not_checked`; `klt signoff` grades item 11 on the
+  connectivity half and does not read the antenna status. The citation's
+  `exit_status: 0` is the grader's inference for a readable, non-error
+  envelope, not the run's own exit code
+  ([klayout-tools#11672](https://github.com/2AMLogic/klayout-tools/issues/11672)).
+- Stream: `layout/pa/sg13g2_pa.gds`, sha256 `69cc51cc...`, the hash items 2,
+  3 and 4 pin. Spec sha256 `7108fae3...`, pinned in the report's
+  `provenance.spec.content_hash`.
+- Tool: `klt` 0.10.9 (`klt_git_commit af4268097dde4c1abbd3bc862dd3fa95b6c5e952`,
+  `klt_reinstall_spec klayout-tools==0.10.9`), pip klayout module 0.30.14,
+  deck `sg13g2` (`--deck sg13g2`: the device-marker carve-out for `Rb`, and
+  the deck's `substrate_isolation` layer), content hash
+  `sha256:bcfa8067d9f73bdf8a5918df39d0209799a1b422e7191274f401bd5e8b01d208`,
+  the 0.10.9 deck item 3's DRC names. No PDK install is needed.
+- Command (from the repository root; see "Regenerate"):
+  `uvx --from klayout-tools==0.10.9 klt erc --deck sg13g2 --top sg13g2_pa --format json -o layout/reports/erc-klt-0.10.9.json layout/pa/sg13g2_pa.gds layout/erc/pa-supply-spec.json`.
+  A second run is byte-identical. Freshness: `klt erc --check
+  layout/reports/erc-klt-0.10.9.json` reports `match` on the stream, spec and
+  deck hashes, and `--check --rerun` replays the run and reports `match` with
+  no drift.
+- What it found, quoted from the report: `nets[]` `COLL`, `GND` and `VREF`
+  each `matched_islands: 1` of `expected_islands: 1`, and
+  `unlabelled_islands: 0` on the roles each owns (Metal1 to TopMetal2 for
+  `COLL` and `GND`, Metal1 to Metal3 for `VREF`); `erc.supply_short` clean;
+  `erc.supply_short.substrate` `checked`, with one derived substrate body
+  `vsubs` reached by the `substrate_tie` alone (`provenance.substrate_bodies`);
+  `erc.missing_tie:["substrate_tie"]` `checked`, `erc_coverage.skipped` and
+  `inapplicable` empty.
+- What the citation carries: `power_delivery.supply_nets` `[COLL, GND,
+  VREF]`; `supply_unlabelled_islands` `{COLL: 0, GND: 0, VREF: 0}`, the
+  severed-rail negative, measured over the whole conductor of each supply's
+  roles and not only over what carries a label; `ties_checked_by_assertion`
+  and `ties_checked_by_well_assertion` both `["erc.missing_tie:
+  [\"substrate_tie\"]"]`; `substrate_continuity` `{checked: true,
+  by_assertion: false}`.
+- LVS half: the item-4 report's `net_correspondence` pairs `COLL`, `GND` and
+  `VREF`, each by name and as a pin, and `options.power_connectivity` is not
+  disabled. The pairing is a participation test, not a second opinion: it is
+  implied by the compare's `match` and would be destroyed by any mismatch.
+
+### What the `met` does and does not cover
+
+Simulated tooling output on a curated deck, not a signoff.
+
+- **The tie check rests partly on the caller's word.** The block draws no
+  well of any kind, so the substrate region is a `well_boxes` assertion (the
+  circuit's footprint, x -11.75 to 139.35 and y -52.0 to 127.17, 13.3% of the
+  top cell's extent) and the tap site a `tap_boxes` assertion (the one `ptap`
+  cell's Activ). The run holds both to its degeneracy test, walks the tap's
+  connection to `GND` through its Cont, Metal1 and Via1, and the record names
+  the tie under both assertion lists, so the weaker provenance is read from
+  the verdict of record and not discovered in the envelope.
+- **Substrate-tap adequacy is not shown, and was not the question.** The
+  check proves the one tap exists in the asserted region and reaches `GND`.
+  Decision record 0007 leaves open whether one tap is enough for the HBTs'
+  substrate resistance; that stands. On a scratch copy of the spec that
+  asserts the array alone as the substrate region, the same stream reports
+  `erc.missing_tie`: the array has no tap of its own. The committed assertion
+  is the circuit, and this is said here rather than left in the envelope.
+- **No device is recognised.** The model is metal and vias: the MIM
+  capacitors' plates do not join their nets (MIM and Vmim are not declared),
+  the HBT terminals are reached where the routing meets the cell's Metal1 and
+  Metal2, and a fault inside a cell's contact bars is invisible here. The
+  per-terminal connectivity is the probe record's
+  ([`../layout/reports/connectivity-klt-0.10.9-20261225.json`](../layout/reports/connectivity-klt-0.10.9-20261225.json),
+  508 of 508 probes), which this run complements: it adds the label-resolved
+  island count, the unlabelled remainder on every routed metal, the supply
+  short on metal and through the substrate, and the tie.
+- **The antenna question was not asked** (`no_gates`), and no antenna
+  verdict is claimed.
+- **What the negative controls showed** (scratch copies of the stream, the
+  committed spec, 2026-12-28; not kept as evidence): a COLL bus cut west of
+  the pin is `erc.unlabelled_conductor` with the orphan located; the same cut
+  with a second label is `erc.unconnected_net`, two islands; the tap erased
+  is `erc.missing_tie`; the tap's Via1 erased is `erc.missing_tie` and an
+  orphaned Metal1 pad; one collector post erased is `erc.unlabelled_conductor`
+  on the cell's 0.444 um2 collector bar. With one label per supply, the
+  island count alone reads the first and the last of these clean; `roles`
+  is what catches them. The table is in [`../layout/README.md`](../layout/README.md),
+  "ERC supply spec".
+
+No spec row was relaxed, no finding was suppressed and no layout was edited
+to obtain the `met`.
+
+### What would take item 11 back to `unmet`
+
+- The GDS changes, or the spec is edited after the run. `klt erc --check`
+  reports `drifted`, the record re-hash of the stream or the spec disagrees
+  with the report's pins, and the item is `stale_evidence` until `klt erc` is
+  re-run and the report and the record regenerated (checked: an edited spec
+  renders `stale_evidence`).
+- The re-run finds something: a supply that is not one island, orphaned
+  conductor on an owned metal, a supply short on metal or through the
+  substrate, or a missing tie (`supply_not_continuous`); a tie the run could
+  not check or was not asked about (`supply_spec_incomplete`,
+  `tie_coverage_incomplete`); a substrate path it could not decide
+  (`substrate_isolation_undecidable`). Each is reported as found; none is
+  waived.
+- The LVS half fails. The item-4 report not matching renders
+  `lvs_did_not_pass` when the ERC half is complete; an unpinned or modified
+  runset, or a drifted reference, renders as item 4 does.
+- The `klt` pin moves. Regenerate the report, then the record, at the new pin.

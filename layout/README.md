@@ -1,7 +1,8 @@
 # layout
 
 `smoke/` runs DRC and LVS on a PDK reference cell. `pa/` holds the PA layout.
-Both use `klayout-tools==0.10.9` as recorded in `toolchain.json`.
+`erc/` holds the ERC supply spec the PA's `klt erc` run reads (T1 item 11).
+All use `klayout-tools==0.10.9` as recorded in `toolchain.json`.
 
 ## `pa/`: PA core placement, routing and bias branch (T1 item 2)
 
@@ -215,6 +216,10 @@ uvx --from klayout-tools==0.10.9 python layout/pa/route.py --check-rules \
     layout/pa/sg13g2_pa.gds
 klt lvs --format json - < layout/pa/lvs-runset.request.json \
     > layout/reports/lvs-runset-klt-0.10.9.json
+uvx --from klayout-tools==0.10.9 klt erc --deck sg13g2 --top sg13g2_pa \
+    --format json -o layout/reports/erc-klt-0.10.9.json \
+    layout/pa/sg13g2_pa.gds layout/erc/pa-supply-spec.json
+uvx --from klayout-tools==0.10.9 klt erc --check layout/reports/erc-klt-0.10.9.json --rerun
 klayout -b -r "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/ihp-sg13g2.drc" \
     -rd input=layout/pa/sg13g2_pa.gds -rd topcell=sg13g2_pa -rd tables=main \
     -rd threads=2 -rd report=<new>.lyrdb
@@ -243,7 +248,10 @@ stream (checked for this change). The
 electromigration record is `python3 -I layout/pa/em.py --provenance
 layout/pa/provenance.json --record <psat-sweep record.json> --netlist
 design/netlist/sg13g2-pa.spice --out layout/reports/em-<date>.json --markdown`;
-it also refuses to overwrite.
+it also refuses to overwrite. The `klt erc` run needs no PDK install (the
+curated `sg13g2` deck ships with `klt`); it exits `4` by design, because the
+antenna half has no gate to grade, and its verdict is `erc_status`
+("ERC supply spec", below). `--check --rerun` replays it and reports `match`.
 
 ### What this layout is, and is not
 
@@ -357,6 +365,12 @@ Stated for the committed stream, GDS sha256 `69cc51cc...` (2026-12-25, `klt`
   `reports/lvs-klt-0.9.1.error.json`); the earlier closing-run attempt
   (2026-12-10, `reports/lvs-runset-klt-0.9.1.error.json`) stopped in the
   runset's reader on the netlist's ideal passive cards.
+- **ERC is `clean` on the supply spec (item 11).** `reports/erc-klt-0.10.9.json`
+  on `erc/pa-supply-spec.json`: `COLL`, `GND` and `VREF` each one island with
+  no unlabelled conductor on any metal they are routed on, no supply short on
+  metal or through the substrate, and the one substrate tap checked and
+  reaching `GND`. The claim, its bounds and the altered-copy exercises: "ERC
+  supply spec" below.
 - **Router-drawn conductors meet the DRAFT EM DC limits; the PDK cell does
   not.** The EM row stays DRAFT and no pass is claimed.
   `reports/em-20261225.json` applies the (P) §2.15 limits from
@@ -410,3 +424,110 @@ Stated for the committed stream, GDS sha256 `69cc51cc...` (2026-12-25, `klt`
   The DC-vs-RMS reading of the row is still undecided (DR 0001, D-2). The
   earlier records `reports/em-20261222*.json` and `em-20261207*.json` describe
   the earlier streams; on the Metal3 trunks the trunk ratio was 20.4 at DC.
+
+### ERC supply spec (T1 item 11)
+
+`erc/pa-supply-spec.json` is the PA's `klt erc` supply spec, read on the
+committed stream (GDS sha256 `69cc51cc...`, `klt` 0.10.9, `--deck sg13g2`)
+into `reports/erc-klt-0.10.9.json`: **`erc_status: clean`, 0 findings**. The
+run is the ERC half of item 11; the LVS half is the item-4 report, whose
+`net_correspondence` pairs `COLL`, `GND` and `VREF`. The claim and the
+record of the signoff: `manifests/README.md`, "T1 item 11 (power delivery)".
+Simulated tooling output on a curated deck, not a signoff.
+
+**What the spec declares.**
+
+- **Stackup:** GatPoly (5/0) as the stack's first conductor, with Activ
+  (1/0) as `active_layer`, then Metal1 to TopMetal2 with their vias (Cont,
+  Via1 to Via4, TopVia1, TopVia2) and the PDK's text layers. The PA has no
+  MOS gate: the only poly is `Rb`'s `rppd` body over field oxide, so
+  `gates` is empty, the antenna half has nothing to grade (`status:
+  not_checked`, `coverage.inapplicable: antenna:[] no_gates`, exit `4`) and
+  the run is gated on `erc_status`. `--deck sg13g2` carves the `rppd` body
+  out of the gate role (`provenance.devices`, 0.8375 um2), so `Rb`'s two
+  heads reach their end pads without bridging `VB` and `VREF`. MIM (36/0)
+  and Vmim (129/0) are deliberately not declared: a capacitor's plates are a
+  device, not a wire, so `Cin` and `Cblock` do not join their nets here.
+- **Supplies (`kind: supply`):** `COLL`, the collector supply rail, which
+  `VCC` reaches through the off-chip `Lchoke` (decision record 0007);
+  `GND`; and `VREF`, the bias feed, where the board's 1 mA `Iref` lands.
+  `VCC` is not declared: on the die it is a labelled placeholder pad north
+  of the bus that nothing on chip connects to, and it is no net of the LVS
+  compare. `VB`, `RFIN` and `RFOUT` are not supplies and are not declared.
+- **`roles` (the severed-rail check):** every metal each supply is routed
+  on, `COLL` and `GND` from the Metal1 posts to the TopMetal2 bus, `VREF`
+  Metal1 to Metal3. Declaring a role asserts that no conductor on it is
+  unreachable from every label; the lower metals are shared with the bias
+  and RF nets, so an orphan of any of them is reported under each declaring
+  supply.
+- **Tie:** the PA sits in the native p-substrate (the stream draws no
+  NWell, nBuLay or PWell), so `well_layer` is `null` and the substrate
+  region is asserted (`well_boxes`) as the circuit's footprint, x -11.75 to
+  139.35 and y -52.0 to 127.17; the MIM arrays outside it hold no substrate
+  device. A tap is p+ active, Activ and pSD, and this block draws exactly
+  one, the PDK `ptap` cell under the `XQref` row, Activ `[108.61, -16.145,
+  109.39, -15.365]`, named by `tap_boxes`: the 150 HBT cells' p+ base rings
+  are Activ and pSD too, but they are the devices' extrinsic base contacts,
+  not substrate taps. The tap reaches `GND` through its Cont cuts, Metal1
+  and one Via1 into the `XQref` emitter strap (`connect_to: metal1`,
+  `through: cont`, `net: GND`).
+
+**What the report says.**
+
+- Each supply resolves to **one** labelled island (`matched_islands: 1`)
+  and owns its roles with **`unlabelled_islands: 0`** on each: no conductor
+  on Metal1 to TopMetal2 is unreachable from every label. `erc.supply_short`
+  is clean, and so is `erc.supply_short.substrate`: with the deck's
+  isolation layer (nBuLay) drawing nothing, the run derives one substrate
+  body, `vsubs`, and only the `substrate_tie` reaches it (`provenance
+  .substrate_bodies`), not by caller assertion (`substrate_continuity
+  .by_assertion: false` in the record).
+- `erc.missing_tie:["substrate_tie"]` is `checked`, and the record names
+  it under `ties_checked_by_assertion` (the `tap_boxes`) and
+  `ties_checked_by_well_assertion` (the `well_boxes`): part of what the tie
+  check rests on is the caller's word about where the tap and the substrate
+  region are, which the citation states rather than leaves inside the
+  envelope. `extent_uncovered_fraction` is 0.867: the asserted region is
+  13.3% of the top cell's extent, not the whole block, so it is not the
+  degenerate assertion `klt erc` refuses to count.
+- `erc_coverage.layers_in_stream_without_declaration` names `51/0`
+  (HeatTrans, which the HBT base cell also marks with a text) and `63/0`
+  (the instance and terminal name texts): the drawn layers carrying text
+  that the spec declares nowhere. Reported, not graded. Five of the
+  seven declared text layers carry no label in this stream, which the run
+  warns of on stderr and records as `label_text_count: 0`; they are
+  declared so a label placed anywhere the PDK allows resolves.
+
+**What it does not say.**
+
+- **Substrate-tap adequacy.** The tie check proves that the one tap exists
+  inside the asserted region and reaches `GND`. It does not show the tap is
+  enough for the HBTs' substrate resistance; decision record 0007 leaves
+  that open, and the check does not close it. A finer assertion, the array
+  alone (x -0.45 to 120.25, y -0.45 to 89.55), reports `erc.missing_tie` on
+  this stream: the array has no tap of its own. That assertion is not the
+  committed one, and nothing here is relaxed to hide it.
+- **Inside the devices.** The model has no device recognition and Activ is
+  no conductor in it: the HBT terminals are reached where the routing meets
+  the cell's Metal1 and Metal2, and a fault in a cell's own contact bars is
+  invisible here. That is the probe record's reach ("Connectivity: `match`"
+  above), which this run complements rather than repeats.
+- **Antenna.** Not asked: there is no gate.
+
+**Altered copies (scratch runs, 2026-12-28, the committed spec, not kept as
+evidence).** Each copy differs from the stream by one edit, and the run
+reports it:
+
+| Edit | Finding |
+|---|---|
+| COLL bus cut at x = 100 to 124 um on TopMetal1 and TopMetal2, west of the pin | `erc.unlabelled_conductor` on `COLL`, `GND` and `VREF`: one orphan, the 140 collectors' network from Metal1 up (574 shapes on TopMetal1, bbox x -0.45 to 120.25) |
+| the same cut, with a second `COLL` label on the west part | `erc.unconnected_net`: `COLL` resolves to 2 islands, both located |
+| the `ptap` erased (Activ, pSD, Cont, Metal1, Via1) | `erc.missing_tie`: no tap contact drawn inside the region |
+| the tap's Via1 erased | `erc.missing_tie` (tap not connected to `GND`) and `erc.unlabelled_conductor` on the orphaned 0.36 um2 Metal1 pad |
+| one collector post (Metal1, `XQ1` unit 1) erased | `erc.unlabelled_conductor`: the cell's 0.444 um2 collector bar orphaned at `[2.425, 4.34, 4.275, 4.58]` |
+
+The first and last rows are what `roles` adds over the island count: with
+one label per supply, `erc.unconnected_net` alone reads both copies clean.
+The spec itself is validated by `klt erc --validate-spec
+layout/erc/pa-supply-spec.json` (`status: valid`), and the committed report
+reproduces byte for byte on a second run.
