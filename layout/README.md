@@ -466,10 +466,15 @@ Simulated tooling output on a curated deck, not a signoff.
   139.35 and y -52.0 to 127.17; the MIM arrays outside it hold no substrate
   device. A tap is p+ active, Activ and pSD, and this block draws exactly
   one, the PDK `ptap` cell under the `XQref` row, Activ `[108.61, -16.145,
-  109.39, -15.365]`, named by `tap_boxes`: the 150 HBT cells' p+ base rings
-  are Activ and pSD too, but they are the devices' extrinsic base contacts,
-  not substrate taps. The tap reaches `GND` through its Cont cuts, Metal1
-  and one Via1 into the `XQref` emitter strap (`connect_to: metal1`,
+  109.39, -15.365]`. The spec does **not** narrow the tie to that site with
+  `tap_boxes`: every Activ and pSD shape in the region is examined, so a
+  second p+ contact wired to another net is reported as a supply short
+  through the substrate (a `tap_boxes` restriction hid exactly that, see the
+  wrong-rail row below). The 150 HBT cells' outer p+ rings are Activ and pSD
+  too, but no Cont cut touches them (each base contact sits inside its
+  ring), so they join no net: of 151 merged Activ-and-pSD shapes in the
+  stream only the `ptap` has a cut. It reaches `GND` through those cuts,
+  Metal1 and one Via1 into the `XQref` emitter strap (`connect_to: metal1`,
   `through: cont`, `net: GND`).
 
 **What the report says.**
@@ -483,13 +488,15 @@ Simulated tooling output on a curated deck, not a signoff.
   .substrate_bodies`), not by caller assertion (`substrate_continuity
   .by_assertion: false` in the record).
 - `erc.missing_tie:["substrate_tie"]` is `checked`, and the record names
-  it under `ties_checked_by_assertion` (the `tap_boxes`) and
-  `ties_checked_by_well_assertion` (the `well_boxes`): part of what the tie
-  check rests on is the caller's word about where the tap and the substrate
-  region are, which the citation states rather than leaves inside the
-  envelope. `extent_uncovered_fraction` is 0.867: the asserted region is
-  13.3% of the top cell's extent, not the whole block, so it is not the
-  degenerate assertion `klt erc` refuses to count.
+  it under `ties_checked_by_well_assertion` (the `well_boxes`): part of what
+  the tie check rests on is the caller's word about where the substrate
+  region is, which the citation states rather than leaves inside the
+  envelope (`ties_checked_by_assertion` is empty). The report's
+  `well_assertion_coverage` entry gives, of 1885.3584 um2 of drawn tap-layer
+  (Activ) geometry, `uncovered_tap_area_um2: 0.0` outside the asserted box,
+  `uncovered_tap_fraction: 0.0`. Separately, `extent_uncovered_fraction` is
+  0.867: the asserted region is 13.3% of the top cell's extent, not the whole
+  block, so it is not the degenerate assertion `klt erc` refuses to count.
 - `erc_coverage.layers_in_stream_without_declaration` names `51/0`
   (HeatTrans, which the HBT base cell also marks with a text) and `63/0`
   (the instance and terminal name texts): the drawn layers carrying text
@@ -505,7 +512,7 @@ Simulated tooling output on a curated deck, not a signoff.
   enough for the HBTs' substrate resistance; decision record 0007 leaves
   that open, and the check does not close it. A finer assertion, the array
   alone (x -0.45 to 120.25, y -0.45 to 89.55), reports `erc.missing_tie` on
-  this stream: the array has no tap of its own. That assertion is not the
+  this stream (tap not connected to `GND`): the array has no tap of its own. That assertion is not the
   committed one, and nothing here is relaxed to hide it.
 - **Inside the devices.** The model has no device recognition and Activ is
   no conductor in it: the HBT terminals are reached where the routing meets
@@ -515,19 +522,22 @@ Simulated tooling output on a curated deck, not a signoff.
 - **Antenna.** Not asked: there is no gate.
 
 **Altered copies (scratch runs, 2026-12-28, the committed spec, not kept as
-evidence).** Each copy differs from the stream by one edit, and the run
-reports it:
+evidence).** Each copy differs from the stream by one edit (flattened, for
+the erasures), and the run reports it:
 
 | Edit | Finding |
 |---|---|
 | COLL bus cut at x = 100 to 124 um on TopMetal1 and TopMetal2, west of the pin | `erc.unlabelled_conductor` on `COLL`, `GND` and `VREF`: one orphan, the 140 collectors' network from Metal1 up (574 shapes on TopMetal1, bbox x -0.45 to 120.25) |
 | the same cut, with a second `COLL` label on the west part | `erc.unconnected_net`: `COLL` resolves to 2 islands, both located |
-| the `ptap` erased (Activ, pSD, Cont, Metal1, Via1) | `erc.missing_tie`: no tap contact drawn inside the region |
+| the `ptap` erased (Activ, pSD, Cont, Metal1, Via1) | `erc.missing_tie` (tap not connected to `GND`: the unwired HBT rings are all that is left) |
 | the tap's Via1 erased | `erc.missing_tie` (tap not connected to `GND`) and `erc.unlabelled_conductor` on the orphaned 0.36 um2 Metal1 pad |
 | one collector post (Metal1, `XQ1` unit 1) erased | `erc.unlabelled_conductor`: the cell's 0.444 um2 collector bar orphaned at `[2.425, 4.34, 4.275, 4.58]` |
+| wrong-rail tap: the `ptap`'s Activ, pSD, Cont and Metal1 copied to (3.35, 7.70), under `XQ1`'s Metal1 collector post | `erc.supply_short` between `COLL` and `GND`, `via: substrate` (`vsubs`), both contact sites located |
 
-The first and last rows are what `roles` adds over the island count: with
+The first and collector-post rows are what `roles` adds over the island count: with
 one label per supply, `erc.unconnected_net` alone reads both copies clean.
+The wrong-rail row is why the tie has no `tap_boxes`: with the tap site
+restricted to the real `ptap`, that copy reports `erc_status: clean`.
 The spec itself is validated by `klt erc --validate-spec
 layout/erc/pa-supply-spec.json` (`status: valid`), and the committed report
 reproduces byte for byte on a second run.

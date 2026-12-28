@@ -690,9 +690,7 @@
           "strap_layers": [],
           "tapcell_master": null,
           "power_connectivity_status": "unchecked",
-          "ties_checked_by_assertion": [
-            "erc.missing_tie:[\"substrate_tie\"]"
-          ],
+          "ties_checked_by_assertion": [],
           "ties_checked_by_well_assertion": [
             "erc.missing_tie:[\"substrate_tie\"]"
           ],

@@ -1274,7 +1274,7 @@ Metal1 to TopMetal2, and each supply declares those metals as its `roles`.
   envelope, not the run's own exit code
   ([klayout-tools#11672](https://github.com/2AMLogic/klayout-tools/issues/11672)).
 - Stream: `layout/pa/sg13g2_pa.gds`, sha256 `69cc51cc...`, the hash items 2,
-  3 and 4 pin. Spec sha256 `7108fae3...`, pinned in the report's
+  3 and 4 pin. Spec sha256 `54542d93...`, pinned in the report's
   `provenance.spec.content_hash`.
 - Tool: `klt` 0.10.9 (`klt_git_commit af4268097dde4c1abbd3bc862dd3fa95b6c5e952`,
   `klt_reinstall_spec klayout-tools==0.10.9`), pip klayout module 0.30.14,
@@ -1300,7 +1300,7 @@ Metal1 to TopMetal2, and each supply declares those metals as its `roles`.
   VREF]`; `supply_unlabelled_islands` `{COLL: 0, GND: 0, VREF: 0}`, the
   severed-rail negative, measured over the whole conductor of each supply's
   roles and not only over what carries a label; `ties_checked_by_assertion`
-  and `ties_checked_by_well_assertion` both `["erc.missing_tie:
+  empty and `ties_checked_by_well_assertion` `["erc.missing_tie:
   [\"substrate_tie\"]"]`; `substrate_continuity` `{checked: true,
   by_assertion: false}`.
 - LVS half: the item-4 report's `net_correspondence` pairs `COLL`, `GND` and
@@ -1315,10 +1315,13 @@ Simulated tooling output on a curated deck, not a signoff.
 - **The tie check rests partly on the caller's word.** The block draws no
   well of any kind, so the substrate region is a `well_boxes` assertion (the
   circuit's footprint, x -11.75 to 139.35 and y -52.0 to 127.17, 13.3% of the
-  top cell's extent) and the tap site a `tap_boxes` assertion (the one `ptap`
-  cell's Activ). The run holds both to its degeneracy test, walks the tap's
-  connection to `GND` through its Cont, Metal1 and Via1, and the record names
-  the tie under both assertion lists, so the weaker provenance is read from
+  top cell's extent). Of 1885.3584 um2 of drawn tap-layer (Activ) geometry,
+  `uncovered_tap_area_um2` outside that box is 0.0 and
+  `uncovered_tap_fraction` is 0.0. The tap site is not asserted: the spec
+  carries no `tap_boxes`, so any p+ contact in the region that is wired to
+  another net is reported. The run walks the `ptap`'s connection to `GND`
+  through its Cont, Metal1 and Via1, and the record names the tie in
+  `ties_checked_by_well_assertion`, so the weaker provenance is read from
   the verdict of record and not discovered in the envelope.
 - **Substrate-tap adequacy is not shown, and was not the question.** The
   check proves the one tap exists in the asserted region and reaches `GND`.
@@ -1342,10 +1345,11 @@ Simulated tooling output on a curated deck, not a signoff.
   committed spec, 2026-12-28; not kept as evidence): a COLL bus cut west of
   the pin is `erc.unlabelled_conductor` with the orphan located; the same cut
   with a second label is `erc.unconnected_net`, two islands; the tap erased
-  is `erc.missing_tie`; the tap's Via1 erased is `erc.missing_tie` and an
+  is `erc.missing_tie`; a copy of the tap wired to `COLL` is
+  `erc.supply_short` through the substrate; the tap's Via1 erased is `erc.missing_tie` and an
   orphaned Metal1 pad; one collector post erased is `erc.unlabelled_conductor`
   on the cell's 0.444 um2 collector bar. With one label per supply, the
-  island count alone reads the first and the last of these clean; `roles`
+  island count alone reads the bus cut and the erased post clean; `roles`
   is what catches them. The table is in [`../layout/README.md`](../layout/README.md),
   "ERC supply spec".
 

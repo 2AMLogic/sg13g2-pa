@@ -104,9 +104,7 @@
     "nothing_checked": false,
     "nothing_checked_reasons": [],
     "missing_tie_checked": true,
-    "checked_by_assertion": [
-      "erc.missing_tie:[\"substrate_tie\"]"
-    ],
+    "checked_by_assertion": [],
     "checked_by_well_assertion": [
       "erc.missing_tie:[\"substrate_tie\"]"
     ],
@@ -143,7 +141,7 @@
       "role": "layout"
     },
     "spec": {
-      "content_hash": "sha256:7108fae3036724363881f42a2079d291847dc29a3041a9b0a851caf249a725c1"
+      "content_hash": "sha256:54542d9390107aca7a469528431d294925b0c004e498abf1eb7610225578a3fa"
     },
     "devices": [
       {

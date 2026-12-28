@@ -112,13 +112,12 @@
   ],
   "ties": [
     {
-      "_comment": "The PA sits in the native p-substrate: the stream draws no NWell (31/0), no nBuLay (32/0) and no p-well, so well_layer is null and the substrate region is asserted as the circuit's footprint (the routed array with its buses and pads, x -11.75 to 139.35, y -52.0 to 127.17 um; the MIM arrays outside it hold no substrate device). A tap is p+ active, Activ AND pSD (the PDK LVS deck's pactiv/ptap), and this block draws exactly one: the PDK ptap cell under the XQref row, Activ [108.61, -16.145, 109.39, -15.365], which its Cont cuts join to Metal1 and one Via1 to the GND emitter strap. tap_boxes excludes the 150 HBT cells' p+ base rings, which are Activ AND pSD too but are the devices' extrinsic base contacts (VB, VREF), not substrate taps.",
+      "_comment": "The PA sits in the native p-substrate: the stream draws no NWell (31/0), no nBuLay (32/0) and no p-well, so well_layer is null and the substrate region is asserted as the circuit's footprint (the routed array with its buses and pads, x -11.75 to 139.35, y -52.0 to 127.17 um; the MIM arrays outside it hold no substrate device). A tap is p+ active, Activ AND pSD (the PDK LVS deck's pactiv/ptap), and this block draws exactly one: the PDK ptap cell under the XQref row, Activ [108.61, -16.145, 109.39, -15.365], which its Cont cuts join to Metal1 and one Via1 to the GND emitter strap. No tap_boxes: every Activ AND pSD shape in the asserted region is examined, so a second p+ contact wired to another net is reported as a supply short through the substrate. The 150 HBT cells' outer p+ rings are Activ AND pSD too, but no Cont cut touches them (each base contact sits inside its ring), so they join no net.",
       "name": "substrate_tie",
       "well_layer": null,
       "well_boxes": [[-11.75, -52.0, 139.35, 127.17]],
       "tap_layer": "1/0",
       "tap_requires": ["14/0"],
-      "tap_boxes": [[108.61, -16.145, 109.39, -15.365]],
       "connect_to": "metal1",
       "through": "cont",
       "net": "GND"
