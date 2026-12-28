@@ -25,6 +25,16 @@
     "10": {
       "file": "evidence/item10.json",
       "content_hash": "sha256:2e22edbe48e98a44909fcd9d8c7e55bd7c321940be98d9c5b95f2667cc2c6661"
-    }
+    },
+    "11": [
+      {
+        "file": "layout/reports/erc-klt-0.10.9.json",
+        "content_hash": "sha256:69cc51cc116ce8d88b7bf3c4d25ebde25e7aeb4dcd3c9a7224c2cf66749b43f8"
+      },
+      {
+        "file": "layout/reports/lvs-runset-klt-0.10.9.json",
+        "content_hash": "sha256:69cc51cc116ce8d88b7bf3c4d25ebde25e7aeb4dcd3c9a7224c2cf66749b43f8"
+      }
+    ]
   }
 }
