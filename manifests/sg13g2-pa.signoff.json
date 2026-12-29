@@ -471,6 +471,16 @@
               "path": "sim/psat-sweep/psat_sweep_match.request.json",
               "content_hash": "sha256:91f4c1ad5f21651aaedde06ba6d516f5da5f04a79137afe1658ceb3507be8c88",
               "status": "stale"
+            },
+            {
+              "path": "sim/smoke/inverter_dc.request.json",
+              "content_hash": "sha256:c97b50c7db116a3e543540c77ec2aeeb4caa5ddb65024bb35a0a1ae4636caf44",
+              "status": "stale"
+            },
+            {
+              "path": "sim/smoke/inverter_tran.request.json",
+              "content_hash": "sha256:010c5c63a34682e04273d48ea1eaf87aa682416baa7b77ac56e4f938baeb4398",
+              "status": "stale"
             }
           ]
         }
