@@ -315,9 +315,9 @@ sim_run_one() {
   # Runs `klt sim` on <name>.request.json (in the caller's SCRIPT_DIR) into
   # ${OUT}/<name>, with the report and stderr beside it. One invocation: a batch
   # submit refused for fleet capacity is waited out by klt itself -- every grid
-  # bench asks for a 600 s wait, through the request's `batch.capacity_wait_s`
-  # or a `--wait-for-capacity 600` passed in here (sim/README.md, "Running
-  # grids") -- so there is no shell-level resubmit and no job pool. Any failure,
+  # bench asks for a 600 s wait through the request's `batch.capacity_wait_s`
+  # (sim/README.md, "Running grids") -- so there is no shell-level resubmit and
+  # no job pool. Any failure,
   # including a capacity refusal that outlasts that wait, is reported and sets
   # the caller's `failed=1`; nothing is ever retried locally.
   #
