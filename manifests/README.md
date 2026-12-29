@@ -392,7 +392,9 @@ so every DUT bench request changed: each process corner now loads the paired
 requests preload the resistor's compiled OSDI model. `klt signoff` re-hashes
 the request files the item-9 envelope recorded, finds all ten DUT-bench
 requests changed, and renders the item stale (`artifact_binding.members` names
-them). The envelope is not regenerated because its attest runs every bench
+them). The two inverter smoke requests are stale members too: they gained
+`batch.capacity_wait_s: 600` (#112), with no change to their decks, corners or
+measurements. The envelope is not regenerated because its attest runs every bench
 cold and the batch fleet has not had the capacity: on 2026-12-22, and again on
 2026-12-25, when `sim/mc-pilot`, `sim/psat-sweep` and `sim/smoke` failed their
 cold starts on `batch_no_capacity` (600 s capacity wait exhausted). The attest
