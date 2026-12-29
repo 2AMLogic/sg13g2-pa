@@ -182,7 +182,7 @@
     "args": "2p 204.812n"
   },
   "options": {
-    "timeout_s": 7080,
+    "timeout_s": 480,
     "keep_artifacts": true,
     "waveforms": true,
     "capture_only": true,
@@ -198,6 +198,6 @@
     "image_profile": "simlong"
   },
   "remote": {
-    "hosts": 72
+    "hosts": 6
   }
 }

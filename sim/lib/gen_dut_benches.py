@@ -151,13 +151,14 @@ PSAT_SIMLONG_MAX_UNIT_TIMEOUT_S = 7080
 # ~40x the worst measured unit; 300 s lets whole shards fit the ceiling, so
 # `remote.hosts` below is a handful rather than one per point.
 PSAT_MATCH_TIMEOUT_S = 300
-# Per-unit timeout for the bare sweep. Through the PDK `rppd` bias resistor (decision
-# record 0008) one drive point's transient is minutes, not the ~7 s the ideal-resistor
-# deck ran, and 1800 s no longer covers it. The operator ruling of 2026-12-24 on #202
-# runs the bare sweep on `simlong` at the most a one-unit job can carry, so this is
-# that profile's limit and not a measured figure: one drive point per job, each with the
-# whole ceiling to itself. The trial corner of that ruling is what measures the unit.
-PSAT_BARE_TIMEOUT_S = PSAT_SIMLONG_MAX_UNIT_TIMEOUT_S
+# Per-unit timeout for the bare sweep. A drive point's transient through the PDK `rppd`
+# bias resistor (decision record 0008) took 9.4-10.7 s of ngspice engine time on the
+# fleet across 71 corners (run 20261228-084445-ea2a9445, reported on PR #186), so 480 s
+# is about 45x the worst measured unit. It is well inside the 2026-12-24 ruling's ceiling
+# of 7080 s per corner (`PSAT_SIMLONG_MAX_UNIT_TIMEOUT_S`). The 2026-12-29 decision on
+# #202 (`repack`) replaced the one-point-per-job shape: at 7080 s the 72 points needed 72
+# jobs, and the `simlong` vCPU slice could not admit them.
+PSAT_BARE_TIMEOUT_S = 480
 # The fleet image profile the bare sweep runs under, as `batch.image_profile` names it.
 PSAT_BARE_IMAGE_PROFILE = "simlong"
 # Top of the matched drive grid, dBm available. The matched sweep EXTENDS the bare grid
@@ -1163,9 +1164,8 @@ def psat_request(variant="bare"):
         # nominal-cell run remains the item-9 cold start and the termination
         # the matched record's figures are explicitly NOT compared against.
         grid = drive_grid_dbm()
-        # One drive point per `simlong` job: that profile's ceiling is what makes the
-        # per-unit timeout above fittable at all, and one unit per job is the only
-        # sharding that holds a bound equal to it.
+        # `batch_hosts` packs the grid into as few `simlong` jobs as that profile's
+        # ceiling allows at this timeout: six jobs of 12 points for the 72-point grid.
         return _psat_tran_request(
             f"{b['name']}.spice", grid, PSAT_BARE_TIMEOUT_S,
             (PROCESS_NOM,), (TEMP_NOM_C,), (VCC_NOM_V,),
