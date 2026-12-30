@@ -31,9 +31,13 @@ python3 -I "${SCRIPT_DIR}/gen_bench.py" --check
 
 sim_begin_record
 
+# Submit the archived bytes so that replay can identify the original inputs.
+mkdir -p "${OUT}/inputs"
+cp "${SCRIPT_DIR}"/{dc_family,ft}.{request.json,spice} "${OUT}/inputs/"
+
 failed=0
-sim_run_one dc_family
-sim_run_one ft
+SCRIPT_DIR="${OUT}/inputs" sim_run_one dc_family
+SCRIPT_DIR="${OUT}/inputs" sim_run_one ft
 
 sim_gate_logs --tolerate-recovered-gmin
 
