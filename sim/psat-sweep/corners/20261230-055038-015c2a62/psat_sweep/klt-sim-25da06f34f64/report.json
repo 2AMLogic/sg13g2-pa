@@ -1,0 +1,334 @@
+{
+  "schema_version": 4,
+  "netlist": {
+    "path": null,
+    "scope": "external"
+  },
+  "status": "pass",
+  "corner_count": 8,
+  "passed": 8,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {},
+    "by_severity": {},
+    "corners_with_diagnostics": 0
+  },
+  "metrics": {
+    "sim__corner__count": 8,
+    "sim__corner__passed_count": 8,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Sat Dec 26 16:39:28 UTC 2026\n******",
+      "binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "thread_pin",
+      "lines": [
+        "set num_threads=1"
+      ],
+      "sha256": "sha256:2ef8c1ce0b4d65b62053c99e75b2bad1d1158582c6ca6cfc19b1e255c84ecfbc"
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "absent"
+    },
+    "models_lib_sha256": null,
+    "models_lib_sha256_scope": "local",
+    "netlist_sha256": "171694a10e2d08747a85f638cb1c1b401e470c1487b1de1d04799e4c5ddf7f1d",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "171694a10e2d08747a85f638cb1c1b401e470c1487b1de1d04799e4c5ddf7f1d"
+      }
+    ],
+    "threads_per_worker": 1,
+    "max_workers": 8,
+    "netlist_identity": "sha256:5d8834d1432b450ffca6cc1b83c9903969ef6b861c7e49919a32a85873fa6cee",
+    "osdi_preload": [
+      {
+        "name": "r3_cmc.osdi",
+        "path": null,
+        "scope": "external",
+        "sha256": "4fead17bc2e9cbfe3df6f106e9dbd6f2cdcd48c002af9c56c2ca0b0712fce350"
+      }
+    ],
+    "corner_section_libs": [
+      {
+        "name": "cornerHBT.lib",
+        "path": null,
+        "scope": "external",
+        "sha256": "bae3d705445de8d6b8de4aa798a0e3e5e7cab617d6495d9c56473bc5377de462"
+      },
+      {
+        "name": "cornerCAP.lib",
+        "path": null,
+        "scope": "external",
+        "sha256": "4fc4a0f17ca2aef66ca38c2d2e7cead3307b69508d304ed073129565ec1c3e56"
+      },
+      {
+        "name": "cornerRES.lib",
+        "path": null,
+        "scope": "external",
+        "sha256": "2c18502104146804444a567abfe7d00520752bf75426809f9d79f40198fe9c1e"
+      }
+    ],
+    "device_multiplier": {
+      "findings": [],
+      "note": "2 instance(s) pass m=/mult= to a subcircuit whose text is not in the scanned include closure (models supplied outside it): XCblock (cap_cmim), XCin (cap_cmim). Their vendor-mult/m= pair was not cross-checked."
+    },
+    "engine_host": "local",
+    "backend": {
+      "resolved": "local-parallel",
+      "source": "flag",
+      "requested": "local-parallel"
+    },
+    "timeout_preflight_warning": "options.timeout_s (480s) looks implausible for a tran analysis with ~1.02e+05 timepoints (2p step, 204.812n window) -- even 50 timepoints/s (a generous floor, not a real engine-rate estimate) would need 2.05e+03s per corner. This is only a coarse, advisory pre-grid heuristic -- it does not block the sweep, and a plausible-looking budget can still turn out to be too short in practice."
+  },
+  "coverage": {
+    "corners_simulated": 8,
+    "measurements_declared": 0,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "corner:[0,\"hbt_typ/vamp=0.020942571_vcc=0.800V/27C\"]/waveform_capture",
+      "corner:[1,\"hbt_typ/vamp=0.022963072_vcc=0.800V/27C\"]/waveform_capture",
+      "corner:[2,\"hbt_typ/vamp=0.025178508_vcc=0.800V/27C\"]/waveform_capture",
+      "corner:[3,\"hbt_typ/vamp=0.027607685_vcc=0.800V/27C\"]/waveform_capture",
+      "corner:[4,\"hbt_typ/vamp=0.091417638_vcc=0.800V/27C\"]/waveform_capture",
+      "corner:[5,\"hbt_typ/vamp=0.095726018_vcc=0.800V/27C\"]/waveform_capture",
+      "corner:[6,\"hbt_typ/vamp=0.100237447_vcc=0.800V/27C\"]/waveform_capture",
+      "corner:[7,\"hbt_typ/vamp=0.104961492_vcc=0.800V/27C\"]/waveform_capture"
+    ],
+    "skipped": [],
+    "inapplicable": [],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": [],
+    "capture_only": true
+  },
+  "provenance": {
+    "klt_version": "0.10.9",
+    "klt_git_commit": "af4268097dde4c1abbd3bc862dd3fa95b6c5e952",
+    "klt_reinstall_spec": "klayout-tools==0.10.9",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "ihp-sg13g2",
+      "source": "PDK_ROOT environment variable",
+      "version": "store:0.3.0",
+      "install": {
+        "sha256": "db6e037261ae9fa06b4c4e55f68e11ade71d1adf43c3a02e9c8be6bedd415342",
+        "version": "0.3.0",
+        "via": null,
+        "synced": null
+      },
+      "store_layout": "flat"
+    },
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:171694a10e2d08747a85f638cb1c1b401e470c1487b1de1d04799e4c5ddf7f1d",
+      "role": "netlist"
+    }
+  },
+  "measurements": [],
+  "corners": [
+    {
+      "corner_id": "hbt_typ/vamp=0.020942571_vcc=0.800V/27C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vamp": 0.020942571,
+        "vcc": 0.8
+      },
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 9.828,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p020942571_vcc0p800V_27C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p020942571_vcc0p800V_27C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p020942571_vcc0p800V_27C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p020942571_vcc0p800V_27C/corner.cir",
+        "raw_bytes": 29281800
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "hbt_typ/vamp=0.022963072_vcc=0.800V/27C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vamp": 0.022963072,
+        "vcc": 0.8
+      },
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 9.414,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p022963072_vcc0p800V_27C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p022963072_vcc0p800V_27C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p022963072_vcc0p800V_27C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p022963072_vcc0p800V_27C/corner.cir",
+        "raw_bytes": 29281761
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "hbt_typ/vamp=0.025178508_vcc=0.800V/27C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vamp": 0.025178508,
+        "vcc": 0.8
+      },
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 9.39,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p025178508_vcc0p800V_27C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p025178508_vcc0p800V_27C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p025178508_vcc0p800V_27C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p025178508_vcc0p800V_27C/corner.cir",
+        "raw_bytes": 29281715
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "hbt_typ/vamp=0.027607685_vcc=0.800V/27C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vamp": 0.027607685,
+        "vcc": 0.8
+      },
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 9.34,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p027607685_vcc0p800V_27C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p027607685_vcc0p800V_27C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p027607685_vcc0p800V_27C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p027607685_vcc0p800V_27C/corner.cir",
+        "raw_bytes": 29281671
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "hbt_typ/vamp=0.091417638_vcc=0.800V/27C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vamp": 0.091417638,
+        "vcc": 0.8
+      },
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 9.41,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p091417638_vcc0p800V_27C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p091417638_vcc0p800V_27C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p091417638_vcc0p800V_27C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p091417638_vcc0p800V_27C/corner.cir",
+        "raw_bytes": 29280481
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "hbt_typ/vamp=0.095726018_vcc=0.800V/27C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vamp": 0.095726018,
+        "vcc": 0.8
+      },
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 9.356,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p095726018_vcc0p800V_27C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p095726018_vcc0p800V_27C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p095726018_vcc0p800V_27C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p095726018_vcc0p800V_27C/corner.cir",
+        "raw_bytes": 29280406
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "hbt_typ/vamp=0.100237447_vcc=0.800V/27C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vamp": 0.100237447,
+        "vcc": 0.8
+      },
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 9.398,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p100237447_vcc0p800V_27C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p100237447_vcc0p800V_27C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p100237447_vcc0p800V_27C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p100237447_vcc0p800V_27C/corner.cir",
+        "raw_bytes": 29280312
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "hbt_typ/vamp=0.104961492_vcc=0.800V/27C",
+      "process": "hbt_typ",
+      "supply_v": {
+        "vamp": 0.104961492,
+        "vcc": 0.8
+      },
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 9.355,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p104961492_vcc0p800V_27C/ngspice.log",
+        "raw": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p104961492_vcc0p800V_27C/waveform.raw",
+        "waveform": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p104961492_vcc0p800V_27C/waveform.raw.json",
+        "deck": "/var/tmp/eda-job-klt-sim-25da06f34f64/outputs/artifacts/hbt_typ_vamp0p104961492_vcc0p800V_27C/corner.cir",
+        "raw_bytes": 29280221
+      },
+      "monte_carlo": null
+    }
+  ]
+}
