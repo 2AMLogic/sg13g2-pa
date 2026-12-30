@@ -13,7 +13,8 @@ layout verification of that assembly. The spec rows retain their existing status
 | `Rdchoke`, 150 Ω | `VCC` to `COLL` | Across the board choke at the collector feed |
 
 These are ideal resistors in the electrical model. Each connection is available
-at an existing pad. This placement permits the lossy network to be tested with
+at an existing labelled metal port. Here “pad” means the block's pin landing.
+Bond pads and package interconnect belong to die integration. This placement permits the lossy network to be tested with
 the routed die and keeps its resistor values independent of a poly resistor
 geometry. Board traces, package parasitics and resistor tolerances have yet to
 be modelled. DR 0007 specifies the board choke and bias source.
