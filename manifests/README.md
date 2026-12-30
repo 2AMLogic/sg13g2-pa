@@ -227,7 +227,7 @@ python3 -I layout/pa/lvs_reference.py --check
 ```
 
 Exit `0` and `status: match` when `layout/pa/lvs-reference.spice` and its
-provenance are what decision record 0007 derives from the committed netlist;
+provenance are what decision records 0007 and 0009 derive from the committed netlist;
 exit `1` and `status: drifted` otherwise. The unit tests run the same check.
 The run itself needs the PDK and the standalone KLayout application (after
 `source sim/env.sh`, from the repository root; the request is read from

@@ -48,7 +48,11 @@ def run_script(script, toolchain, files=None, version="0.0.0-other", rc=0):
     Return (exit status, stdout, stderr, the stub's argv lines)."""
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        for rel in [script, "sim/env.sh", "design/netlist/sg13g2-pa.spice"]:
+        inputs = [script, "sim/env.sh", "design/netlist/sg13g2-pa.spice"]
+        if script == "layout/pa/check-connectivity.sh":
+            inputs += ["layout/pa/lvs_reference.py", "layout/pa/lvs-reference.spice",
+                       "layout/pa/lvs-reference.provenance.json"]
+        for rel in inputs:
             (tmp / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO / rel, tmp / rel)
         (tmp / TOOLCHAIN).parent.mkdir(parents=True, exist_ok=True)

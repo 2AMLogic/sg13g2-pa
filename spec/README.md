@@ -14,6 +14,8 @@
   records the operator's ruling that `Lchoke` and `Iref` are off-chip.
   [`0008-schematic-pdk-passive-models.md`](decision-records/0008-schematic-pdk-passive-models.md)
   records that the schematic states `Rb`, `Cin` and `Cblock` as PDK devices.
+  [0009](decision-records/0009-board-stabilisation.md) specifies the board
+  stabilisation components and the mapping from the assembly to the die pads.
 
 See the repo README for scope. Agents do not relax a RATIFIED row to make a
 result pass; a spec change needs a new decision record.

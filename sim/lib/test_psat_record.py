@@ -8,11 +8,10 @@ BOTH extraction nodes:
 * **`P_out`/H2/H3.** In the bare deck `Vlsense` is a 0 V source directly on `out`, so
   `v(out) * i(vlsense)` is the load power. With a network in between, `v(out)` and the
   load current are at different nodes and their product is not a power at all.
-* **Per-device `I_C`.** `stress()` takes it as `(i(Lchoke) - <boundary>) / N_UNITS`,
-  which is KCL at `COLL` only when `<boundary>` is `Cblock`'s current. In the bare deck
-  the load branch *is* that current; through an L-section the shunt capacitor takes part
-  of it, so the load current under-reports every `I_C` **silently** -- no KeyError, no
-  ExtractError, just a wrong `Ic pk mA` column and a wrong `frac_ic_outside`.
+* **Per-device `I_C`.** `stress()` sums the currents entering COLL through Lchoke
+  and Rdchoke, subtracts the external boundary and Rsho currents, and divides
+  by the number of devices. In the matched bench the boundary current includes
+  current diverted through Cmatch before the load.
 
 Neither failure raises anything, so the tests below are what catch them: the synthetic
 waveform deliberately gives every candidate trace a DIFFERENT amplitude, so a record
@@ -95,8 +94,26 @@ def _waveform(path, *, v_out=V_OUT_A, v_outl=V_OUTL_A, v_in=0.1,
     return traces
 
 
+def _snapshot(tmp_path, variant, edit):
+    """A run whose measured deck is the committed one passed through ``edit``."""
+    name = gdb.psat_bench_name(variant) + ".spice"
+    inputs = Path(tmp_path) / "inputs"
+    inputs.mkdir()
+    (inputs / name).write_text(edit((Path(REPO) / "sim/psat-sweep" / name).read_text()))
+
+
 def _run_psat(report, rep_path, out_json, variant="match", rid="rid"):
-    """Write ``report`` to ``rep_path`` and run psat_record.main; returns (rc, stdout)."""
+    """Write ``report`` to ``rep_path`` and run psat_record.main; returns (rc, stdout).
+
+    A report that names no deck hash is given the committed deck's, as klt would."""
+    env = report.setdefault("environment", {})
+    if (variant in gdb.PSAT_VARIANTS and "netlist_sha256" not in env
+            and "provenance" not in report):
+        name = gdb.psat_bench_name(variant) + ".spice"
+        deck = os.path.join(os.path.dirname(rep_path), "inputs", name)
+        if not os.path.exists(deck):
+            deck = os.path.join(REPO, "sim/psat-sweep", name)
+        env["netlist_sha256"] = sha(deck)
     with open(rep_path, "w") as fh:
         json.dump(report, fh)
     buf = io.StringIO()
@@ -130,20 +147,59 @@ def _render(tmp_path, variant, remote="n/a", model_env=None, **wave):
     return md, json.load(open(out_json))
 
 
+@pytest.mark.parametrize("hashes", ["absent", "disagree", "unknown"])
+def test_an_unverified_deck_is_refused_rather_than_read_from_the_checkout(tmp_path, hashes):
+    """The KCL branches come from the measured deck; without it there is no I_C."""
+    wav = str(tmp_path / "waveform.raw.json")
+    _waveform(wav)
+    good = sha(os.path.join(REPO, "sim/psat-sweep/psat_sweep.spice"))
+    env, extra = {"netlist_sha256": "0" * 64}, {}
+    if hashes == "absent":
+        env, extra = {}, {"provenance": {}}
+    elif hashes == "disagree":
+        extra = {"provenance": {"input": {"content_hash": "sha256:" + good}}}
+    report = {"environment": env, "corners": [], **extra}
+    out_json = tmp_path / "rec.json"
+    rc, md = _run_psat(report, str(tmp_path / "report.json"), str(out_json), "bare")
+    assert rc == 2 and md == "" and not out_json.exists()
+
+
+def test_the_bare_record_states_both_termination_planes(tmp_path):
+    md, _doc = _render(str(tmp_path), "bare")
+    assert "ideal 50 ohm at 2 f0 and 3 f0" in md
+    assert "`RFOUT` pad sees **47.62 ohm**" in md
+
+
 # --- the node that carries per-device I_C (AC 10) --------------------------
 
 
 @pytest.mark.parametrize("variant,sense_amp", [("bare", I_LOAD_A), ("match", I_BOUND_A)])
 def test_ic_is_taken_from_the_variants_own_boundary_trace(tmp_path, variant, sense_amp):
-    """`(i(Lchoke) - <this variant's boundary>) / N_UNITS`, and not the other one's."""
+    """`(i(Lchoke) + (v(VCC)-v(COLL))/Rdchoke - <boundary> - v(RFOUT)/Rsho) / N_UNITS`.
+
+    The bias-feed damping resistor `Rdchoke` hangs on `COLL` (issue #172), so KCL
+    there closes through its branch current too; it is derived from the saved
+    node pair rather than an extra saved vector, as `(v(VCC)-v(COLL))/Rdchoke`. `Rsho` (RFOUT to GND) takes
+    `v(RFOUT)/Rsho` of Cblock's current before the boundary. In the synthetic trace the
+    Rdchoke term is `-0.5/Rdchoke * sin(...)` and the Rsho term `V_OUT_A/Rsho * sin(...)`,
+    both in phase with the boundary current, so the negative crest is the I_C peak -- and it is NOT the
+    other variant's node that is read.
+    """
     _md, doc = _render(str(tmp_path), variant)
     st = doc["points"][0]["stress"]
-    want = (I_CHOKE + sense_amp) / gdb.output_array()[0]
+    rd_term = (0.5) / gdb.psat_bench(variant)["rdchoke_ohm"]
+    rs_term = V_OUT_A / gdb.psat_bench(variant)["rsho_ohm"]
+    want = (I_CHOKE + sense_amp + rd_term + rs_term) / gdb.output_array()[0]
     assert st["ic_pk_a"] == pytest.approx(want, rel=1e-6)
     # ...and it is NOT what the other variant's node would have given. This is the
     # assertion that fails if the matched deck's I_C silently keeps using the load branch.
-    other = (I_CHOKE + (I_BOUND_A if variant == "bare" else I_LOAD_A)) / gdb.output_array()[0]
+    other = (I_CHOKE + (I_BOUND_A if variant == "bare" else I_LOAD_A) + rd_term + rs_term) / gdb.output_array()[0]
     assert st["ic_pk_a"] != pytest.approx(other, rel=1e-3)
+    # ...and a reducer that forgot the Rdchoke branch entirely (the pre-#172 KCL)
+    # gives a different peak; this is the assertion that fails if `stress()` stops
+    # closing KCL through the bias-feed damping resistor.
+    stale = (I_CHOKE + sense_amp - rd_term) / gdb.output_array()[0]   # the wrong-sign Rdchoke, no Rsho
+    assert st["ic_pk_a"] != pytest.approx(stale, rel=1e-3)
 
 
 # --- the node that carries P_out and the harmonics ------------------------
@@ -175,6 +231,8 @@ def test_the_bare_records_load_and_terminations_line_has_not_moved(tmp_path):
     `20261107-125209-93cf5ae.md` is append-only evidence and is never re-rendered, so
     this compares against its committed line rather than retyping the sentence.
     """
+    # That run's DUT had neither board shunt.
+    _snapshot(tmp_path, "bare", lambda text: re.sub(r"(?m)^(Rsho|Rdchoke) .*\n", "", text))
     md, _doc = _render(str(tmp_path), "bare")
     committed = [ln for ln in open(COMMITTED_BARE).read().splitlines()
                  if ln.startswith("- Load:")]
@@ -200,9 +258,9 @@ def test_the_matched_record_states_the_terminations_and_refuses_the_comparison(t
     assert "no longer the labelled ideal-50-ohm" in md
     # Both impedances, at f0 / 2 f0 / 3 f0, at BOTH nodes.
     assert "Into the network at `RFOUT`" in md and "Seen by `COLL` through `Cblock`" in md
-    for lab, _f, z_rfout, z_coll in gdb.match_impedances(net):
-        assert f"{z_rfout.real:.3f} {z_rfout.imag:+.3f}j ohm" in md
-        assert f"{z_coll.real:.3f} {z_coll.imag:+.3f}j ohm" in md
+    for r in gdb.match_impedances(net):
+        for z in (r.z_external, r.z_coll_target, r.z_rfout, r.z_coll):
+            assert f"{z.real:.3f} {z.imag:+.3f}j ohm" in md
     # And the explicit refusal to compare with the bare record.
     assert "20261107-125209-93cf5ae" in md
     assert "are not compared" in md
@@ -225,7 +283,9 @@ def test_the_matched_record_states_the_chip_boundary_and_the_ideality(tmp_path):
     md, _doc = _render(str(tmp_path), "match", model_env=models)
     assert "chip boundary is `RFOUT`" in md
     # which elements are on which side: the choke ideal, the capacitors PDK devices (DR 0008)
-    assert "`Lchoke` (ideal), `Cblock` and `Cin`" in md
+    assert "`Cblock` and `Cin` are on the die" in md
+    assert "board supplies `Lchoke` (ideal)" in md
+    assert "four stabilisation resistors are on the board" in md
     assert "`cornerCAP.lib`" in md and "`cornerRES.lib`" in md
     assert "`Vbsense`, `Lmatch`" in md
     assert "decision record 0008" in md and "`cap_cmim`, `rppd`" in md
@@ -254,7 +314,7 @@ def test_the_matched_record_derives_ropt_and_cites_the_load_line_row(tmp_path):
     """AC 2: the number and its provenance, not a pasted constant."""
     md, doc = _render(str(tmp_path), "match")
     net = gdb.match_network()
-    assert f"Ropt = {net['ropt_ohm']:.4f} ohm at the collector" in md
+    assert f"collector design target Ropt = {net['ropt_ohm']:.4f} ohm" in md
     assert net["loadline_record"] in md
     assert "swing_mode saturated" in md
     # It says, in the record, that the recommended array's figure was not used.
@@ -265,8 +325,8 @@ def test_the_matched_record_derives_ropt_and_cites_the_load_line_row(tmp_path):
     assert doc["bench"] == "psat_sweep_match"
     # The choke is described by what the arithmetic covers, not by a reactance
     # copied from the original design point (issue #187).
-    assert "series `Cblock` but not the DUT's shunt `Lchoke`" in md
-    assert "issue #116" in md
+    assert "actual collector load includes the DUT shunts" in md
+    assert "issue #116" in md.lower()
     assert "+j1534" not in md and "0.12 %" not in md
 
 
@@ -380,6 +440,7 @@ def test_tj_peak_is_read_from_the_benchs_thermal_trace_after_a_rename(tmp_path, 
     that fails while `stress()` keeps a literal instance name of its own."""
     monkeypatch.setattr(gdb, "NETLIST", _renamed_dut(tmp_path))
     assert gdb.psat_bench(variant)["tj_rise_v"] == RENAMED_TJ_KEY
+    _snapshot(tmp_path, variant, lambda text: text.replace("XQ1 COLL VB", "XQoutA COLL VB", 1))
     _md, doc = _render(tmp_path, variant, tj_key=RENAMED_TJ_KEY, tj_rise=RENAMED_TJ_RISE)
     # The waveform really has only the new thermal key, not both.
     wav = json.load(open(os.path.join(str(tmp_path), "waveform.raw.json")))
@@ -461,7 +522,8 @@ def _findings_render(tmp_path, specs, remote="n/a", report_dir=None):
             pin_w = 10 ** (pin_dbm / 10) / 1000
             pout_w = (10 ** (sp["pout_dbm"][pi] / 10) / 1000 if "pout_dbm" in sp
                       else pin_w * 10 ** (sp["gains_db"][pi] / 10))
-            vamp = math.sqrt(8 * gdb.RS_OHM * pin_w / sp["s11_ratio"])
+            ratio = sp["s11_ratios"][pi] if "s11_ratios" in sp else sp["s11_ratio"]
+            vamp = math.sqrt(8 * gdb.RS_OHM * pin_w / ratio)
             wav = os.path.join(str(tmp_path), f"mw{si}-{pi}.json")
             _sweep_waveform(wav, pin_w, pout_w, h3_ratio=sp.get("h3_ratio", 0.0))
             corners.append({"corner_id": cid, "process": sp["proc"],
@@ -483,6 +545,22 @@ def _findings_render(tmp_path, specs, remote="n/a", report_dir=None):
 ALL_MET = {"proc": "hbt_typ", "temp": 27.0, "vcc": 0.8,
            "pins_dbm": [-20, -19, -18, -17], "gains_db": [36] * 4,
            "s11_ratio": 0.95}
+
+
+@pytest.mark.parametrize("cell_count", [1, 2])
+def test_s11_at_psat_uses_the_peak_output_point(tmp_path, cell_count):
+    sweep = dict(ALL_MET, pins_dbm=[-20, -19.5, -19, -18.5, -18],
+                 gains_db=[20, 20, 20, 18, 17], s11_ratios=[0.5, 0.6, 0.9, 0.7, 0.8])
+    md, doc = _findings_render(tmp_path, [sweep, dict(sweep, temp=125)][:cell_count])
+    for cell in doc.get("cells", [doc]):
+        index = cell["reduction"]["psat_index"]
+        assert index == 2
+        assert cell["points"][index]["s11_large_db"] == pytest.approx(-10, abs=0.001)
+    assert md.count("Large-signal S11 at Psat = -10.00 dB") == cell_count
+    assert "Seen by `COLL` through `Cblock`" in md
+    nominal = doc["cells"][0] if cell_count == 2 else doc
+    assert "\n".join(PSAT._stress_table(nominal["points"])) in md
+    assert md.count("Ic pk mA | Tj max C | outside window") == 1
 
 
 def test_the_matrix_record_links_each_finding_to_its_tracker(tmp_path):

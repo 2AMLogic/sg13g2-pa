@@ -57,6 +57,7 @@ PDK devices (decision record 0008), and every bench says so.
 """
 import hashlib
 import json
+import collections
 import math
 import os
 import pathlib
@@ -121,7 +122,7 @@ TRAN_STOP_S = (N_PERIODS + 0.1) * T_PERIOD_S
 # Nothing here is tuned to a result. The resistance comes from the load-line record's
 # nominal cell and the DUT's own array size; the two element values are the closed-form
 # L-section for that resistance, with the DUT's on-chip `Cblock` absorbed into the
-# series branch so the COLLECTOR, not RFOUT, sees a real load-line resistance.
+# series branch to cancel its reactance at f0 before accounting for DUT shunts.
 LOADLINE_RECORD = (REPO / "sim" / "device-npn13g2" / "records"
                    / "20261107-125027-93cf5ae.loadline.json")
 # The load-line cell to size against: the nominal supply, nominal tolerance,
@@ -137,15 +138,29 @@ LOADLINE_SWING_MODE = "saturated"
 # copy here shows up as a warning on the run rather than as a silently oversized job.
 BATCH_MAX_JOB_S = 3600.0
 BATCH_JOB_OVERHEAD_S = 120.0
-# Per-unit timeouts for the matched sweep and the bare sweep. The committed bare-deck
-# run measured 6.87-7.54 s per drive point (72 corners, `psat_sweep.report.json`
-# `runtime_s`), and the matched deck simulates the same transient with two extra ideal
-# passives, so 300 s is ~40x the worst measured unit. The bare deck's 1800 s is ~250x
-# it, which is what forces that request's one-unit-per-job sharding
-# (`recommended_hosts: 72`); 300 s lets whole shards fit the ceiling, so
+# The `simlong` image profile's ceiling (`batch.image_profile: "simlong"`; the fleet's
+# `BATCH_SIMLONG_MAX_JOB_SECONDS`), the longest whole-job ceiling a `klt sim` job can
+# run under. A one-unit job's bound is `options.timeout_s + overhead` and a bound equal
+# to the ceiling is inside it, so the longest per-unit timeout it can carry is the
+# difference, 7080 s.
+BATCH_SIMLONG_MAX_JOB_S = 7200.0
+PSAT_SIMLONG_MAX_UNIT_TIMEOUT_S = 7080
+# Per-unit timeout for the matched sweep. The committed bare-deck run measured
+# 6.87-7.54 s per drive point (72 corners, `psat_sweep.report.json` `runtime_s`), and the
+# matched deck simulates the same transient with two extra ideal passives, so 300 s is
+# ~40x the worst measured unit; 300 s lets whole shards fit the ceiling, so
 # `remote.hosts` below is a handful rather than one per point.
 PSAT_MATCH_TIMEOUT_S = 300
-PSAT_BARE_TIMEOUT_S = 1800
+# Per-unit timeout for the bare sweep. A drive point's transient through the PDK `rppd`
+# bias resistor (decision record 0008) took 9.4-10.7 s of ngspice engine time on the
+# fleet across 71 corners (run 20261228-084445-ea2a9445, reported on PR #186), so 480 s
+# is about 45x the worst measured unit. It is well inside the 2026-12-24 ruling's ceiling
+# of 7080 s per corner (`PSAT_SIMLONG_MAX_UNIT_TIMEOUT_S`). The 2026-12-29 decision on
+# #202 (`repack`) replaced the one-point-per-job shape: at 7080 s the 72 points needed 72
+# jobs, and the `simlong` vCPU slice could not admit them.
+PSAT_BARE_TIMEOUT_S = 480
+# The fleet image profile the bare sweep runs under, as `batch.image_profile` names it.
+PSAT_BARE_IMAGE_PROFILE = "simlong"
 # Top of the matched drive grid, dBm available. The matched sweep EXTENDS the bare grid
 # upward; it does not shift it (see `drive_grid_match_dbm`). Both ends are set by the
 # first matched run, `sim/psat-sweep/records/20261114-032358-651c0cf-match.{md,json}`,
@@ -273,7 +288,7 @@ def drive_grid_match_dbm():
     pts += [round(coarse_top + fine * (k + 1), 1) for k in range(n_fine)]
     return pts
 
-def batch_hosts(unit_count, per_unit_timeout_s):
+def batch_hosts(unit_count, per_unit_timeout_s, ceiling_s=BATCH_MAX_JOB_S):
     """The smallest ``remote.hosts`` whose largest shard stays inside the fleet ceiling.
 
     Mirrors `klt`'s own pre-submit assessment (`sim_batch._assess_job_ceiling`): a job's
@@ -283,6 +298,9 @@ def batch_hosts(unit_count, per_unit_timeout_s):
     length: adding drive points cannot quietly push a shard past the ceiling, where every
     unit of an over-running job is reported ``batch_job_timeout``.
 
+    ``ceiling_s`` is the ceiling of the request's ``batch.image_profile``: the default
+    profile's ``BATCH_MAX_JOB_S``, or ``BATCH_SIMLONG_MAX_JOB_S`` under ``simlong``.
+
     A job's unit capacity is that bound solved for ``units``,
     ``floor((ceiling - overhead) / timeout)``. A nonpositive timeout has no such
     capacity, so it is refused rather than divided by.
@@ -291,13 +309,13 @@ def batch_hosts(unit_count, per_unit_timeout_s):
         raise ValueError(
             f"per_unit_timeout_s must be positive, got {per_unit_timeout_s:g}s: a zero or "
             f"negative timeout gives a job no finite unit capacity against the fleet's "
-            f"{BATCH_MAX_JOB_S:g}s whole-job ceiling")
-    per_job = math.floor((BATCH_MAX_JOB_S - BATCH_JOB_OVERHEAD_S) / per_unit_timeout_s)
+            f"{ceiling_s:g}s whole-job ceiling")
+    per_job = math.floor((ceiling_s - BATCH_JOB_OVERHEAD_S) / per_unit_timeout_s)
     if per_job < 1:
         raise ValueError(
             f"a single unit's bound ({per_unit_timeout_s:g}s + "
             f"{BATCH_JOB_OVERHEAD_S:g}s) already exceeds the fleet's whole-job ceiling "
-            f"({BATCH_MAX_JOB_S:g}s); no remote.hosts value fits -- lower the timeout")
+            f"({ceiling_s:g}s); no remote.hosts value fits -- lower the timeout")
     return math.ceil(unit_count / per_job)
 
 
@@ -335,7 +353,7 @@ def drive_supply_axis(grid, supplies=PVT_VCC_V):
 
 
 def _psat_tran_request(netlist, grid, timeout_s, process, temperature_c, supplies,
-                       hosts=None):
+                       hosts=None, image_profile=None):
     """One Psat transient request: every one of the request's cells at every
     drive level of `grid`, one fleet unit per (cell, drive) pair.
 
@@ -345,8 +363,9 @@ def _psat_tran_request(netlist, grid, timeout_s, process, temperature_c, supplie
     that builds all three (issue #399). Everything that differs between them
     is an argument: the `process` sections and `temperature_c` the cells are
     crossed from, the `supplies` the grid is crossed with (`drive_supply_axis`),
-    each unit's `timeout_s`, and the explicit `remote.hosts` -- `None` leaves
-    the host count to klt.
+    each unit's `timeout_s`, the explicit `remote.hosts` -- `None` leaves
+    the host count to klt -- and the fleet image profile the timeout is judged
+    against, which `None` leaves at the fleet's default.
     """
     req = bench_gen.request(
         netlist,
@@ -358,6 +377,8 @@ def _psat_tran_request(netlist, grid, timeout_s, process, temperature_c, supplie
         batch=True, passives="corner", osdi=[bench_gen.OSDI_R3_CMC])
     if hosts is not None:
         req["remote"] = {"hosts": hosts}
+    if image_profile is not None:
+        req["batch"]["image_profile"] = image_profile
     return req
 
 
@@ -581,6 +602,85 @@ def cblock_farads(text=None):
     return m * (_CMIM_CJ_F_PER_M2 * w * l + _CMIM_CJSW_F_PER_M * 2 * (w + l))
 
 
+# The DUT's bias-feed damping resistor, across Lchoke (VCC-COLL). Issue #172 added it
+# so the collector's low-frequency resonance with Lchoke is damped; the psat stress
+# extractor closes KCL at COLL through its branch current, derived from the saved node
+# pair as (v(VCC)-v(COLL))/Rdchoke, so its VALUE is read from the netlist here for the
+# same reason Cblock's is: a hand-copied resistance silently mis-reports per-device I_C.
+_RDCHOKE_RE = re.compile(
+    r"^Rdchoke\s+(?:VCC\s+COLL|COLL\s+VCC)\s+(\S+)", re.IGNORECASE | re.MULTILINE)
+
+
+def rdchoke_ohms(text=None):
+    """The DUT's ``Rdchoke`` (across Lchoke) in ohms, read from the netlist.
+
+    Either node order matches (xschem emits ``VCC COLL`` today; the resistor is
+    symmetric). Exactly one line is required: with the damping branch absent the
+    extractor's KCL at COLL is silently wrong for every RF sample, and with two it
+    is not the circuit that was simulated.
+    """
+    hits = _RDCHOKE_RE.findall(netlist_text() if text is None else text)
+    if len(hits) != 1:
+        raise ValueError(f"expected exactly one `Rdchoke VCC COLL <value>` line in "
+                         f"{NETLIST}, found {len(hits)}; the psat stress extractor "
+                         "closes KCL at COLL through the bias-feed damping branch and "
+                         "cannot be derived without it")
+    return _spice_value(hits[0])
+
+
+_RSHO_RE = re.compile(
+    r"^Rsho\s+(?:RFOUT\s+GND|GND\s+RFOUT)\s+(\S+)", re.IGNORECASE | re.MULTILINE)
+
+
+def rsho_ohms(text=None):
+    """The DUT's ``Rsho`` (RFOUT to GND shunt) in ohms, read from the netlist.
+
+    The psat stress extractor closes KCL at RFOUT as well as COLL: the current
+    Cblock delivers to RFOUT splits between the chip boundary and this shunt, so
+    its value is read here, never hand-copied.
+    """
+    hits = _RSHO_RE.findall(netlist_text() if text is None else text)
+    if len(hits) != 1:
+        raise ValueError(f"expected exactly one `Rsho RFOUT GND <value>` line in "
+                         f"{NETLIST}, found {len(hits)}; the psat stress extractor "
+                         "closes KCL at RFOUT through it and cannot be derived without it")
+    return _spice_value(hits[0])
+
+
+_LCHOKE_RE = re.compile(
+    r"^Lchoke\s+(?:VCC\s+COLL|COLL\s+VCC)\s+(\S+)", re.IGNORECASE | re.MULTILINE)
+
+
+def lchoke_henries(text=None):
+    """The DUT's ``Lchoke`` (VCC-COLL bias feed) in henries, read from the netlist.
+
+    Needed to state the load the collector actually sees: Lchoke (with Rdchoke across
+    it) is a shunt branch on COLL, so the load is not just the external network
+    through Cblock.
+    """
+    hits = _LCHOKE_RE.findall(netlist_text() if text is None else text)
+    if len(hits) != 1:
+        raise ValueError(f"expected exactly one `Lchoke VCC COLL <value>` line in "
+                         f"{NETLIST}, found {len(hits)}; the collector load cannot "
+                         "be stated without it")
+    return _spice_value(hits[0])
+
+
+def shunt_branches(text=None):
+    """The shunt branches present in ``text``'s DUT: ``{key: value or None}``.
+
+    ``text`` is the netlist or the deck a run measured. ``None`` means the DUT
+    has no such element (a pre-#172 deck has neither ``Rsho`` nor ``Rdchoke``).
+    A card of that name that the strict reader cannot read, or two of them,
+    still raises.
+    """
+    text = netlist_text() if text is None else text
+    readers = (("rsho_ohm", "Rsho", rsho_ohms), ("rdchoke_ohm", "Rdchoke", rdchoke_ohms),
+               ("lchoke_h", "Lchoke", lchoke_henries))
+    return {key: read(text) if re.search(rf"^{name}\s", text, re.I | re.M) else None
+            for key, name, read in readers}
+
+
 def loadline_cell(doc=None):
     """The load-line study's nominal cell, from the committed record.
 
@@ -621,8 +721,8 @@ def match_network(text=None, cell=None):
                                                             GND
 
     ``ls_h`` carries the plain L-section reactance ``q*ropt`` **plus** ``Cblock``'s
-    ``1/(w0*Cblock)``, so at f0 the collector sees ``ropt_ohm`` with no residual
-    reactance. That absorption is closed form, not a tuned cancellation.
+    ``1/(w0*Cblock)``, so the external network in series with Cblock gives
+    ``ropt_ohm`` at f0. ``match_impedances`` includes the DUT's shunt branches.
     """
     n_units, nx = output_array(text)
     cell = loadline_cell() if cell is None else cell
@@ -649,6 +749,7 @@ def match_network(text=None, cell=None):
         "ls_plain_h": q * ropt / w0,
         "cblock_f": cblock,
         "cblock_x_ohm": -1.0 / (w0 * cblock),
+        "shunts": shunt_branches(text),
         # The analytic ceiling this load line goes with: the cell's per-Nx fundamental
         # power times the array. Hand arithmetic over the record, not a simulated result.
         "pout_ceiling_w": pout["pout_per_nx_w"] * nx_total,
@@ -671,14 +772,34 @@ def match_network(text=None, cell=None):
     }
 
 
-def match_impedances(net=None, freqs=None):
-    """``[(label, f_hz, z_into_network_at_RFOUT, z_seen_by_COLL), ...]``.
+ImpedanceRow = collections.namedtuple(
+    "ImpedanceRow", "label f_hz z_external z_rfout z_coll_target z_coll")
 
-    Both are needed and they are not the same number: ``Cblock`` is a third of the
-    load line at f0, so a record that quoted only one of them would not say what the
-    array is actually loaded by. Arithmetic over ideal elements, not simulated.
+
+def match_impedances(net=None, freqs=None):
+    """``[ImpedanceRow, ...]``: the impedances that differ between the nodes.
+
+    Four are kept distinct, because a record that quoted only one would not say what
+    the array is actually loaded by (arithmetic over ideal elements, not simulated):
+
+    - ``z_external``: the off-chip termination alone (Lmatch + Cmatch || Rl), looking
+      into the chip boundary from RFOUT's far side.
+    - ``z_rfout``: that termination with the DUT's ``Rsho`` shunt in parallel at RFOUT.
+
+    The shunt branches are ``net["shunts"]``, read from the DUT the network was
+    derived for; the live netlist is never consulted for a network passed in. A
+    network without that key was recorded before the shunts were modelled (every
+    such matrix record measured a DUT with neither ``Rsho`` nor ``Rdchoke``) and
+    is replayed as it was computed then, with no shunt branch.
+    - ``z_coll_target``: ``z_external`` in series with ``Cblock`` -- the design target
+      the L-section is derived to make real ``ropt_ohm`` at f0. NOT the collector load.
+    - ``z_coll``: the load actually presented to the collector: ``z_rfout`` in series
+      with ``Cblock``, then in parallel with the shunt branches on COLL (``Rdchoke``
+      and ``Lchoke``, both across VCC-COLL, VCC being an AC ground).
     """
     net = match_network() if net is None else net
+    shunts = net.get("shunts") or {}
+    rsho, rdchoke, lchoke = (shunts.get(k) for k in ("rsho_ohm", "rdchoke_ohm", "lchoke_h"))
     rows = freqs if freqs is not None else [
         ("f0", F0_HZ), ("2 f0", 2.0 * F0_HZ), ("3 f0", 3.0 * F0_HZ),
         ("band low", BAND_LO_HZ), ("band high", BAND_HI_HZ)]
@@ -686,9 +807,17 @@ def match_impedances(net=None, freqs=None):
     for label, f in rows:
         w = 2.0 * math.pi * f
         z_c = 1.0 / (1j * w * net["cp_f"])
-        z_rfout = 1j * w * net["ls_h"] + (RL_OHM * z_c) / (RL_OHM + z_c)
-        z_coll = z_rfout + 1.0 / (1j * w * net["cblock_f"])
-        out.append((label, f, z_rfout, z_coll))
+        z_cb = 1.0 / (1j * w * net["cblock_f"])
+        z_ext = 1j * w * net["ls_h"] + (RL_OHM * z_c) / (RL_OHM + z_c)
+        z_rfout = z_ext if rsho is None else 1.0 / (1.0 / z_ext + 1.0 / rsho)
+        z_series = z_rfout + z_cb
+        y_coll = 1.0 / z_series
+        if rdchoke is not None:
+            y_coll += 1.0 / rdchoke
+        if lchoke is not None:
+            y_coll += 1.0 / (1j * w * lchoke)
+        z_coll = 1.0 / y_coll
+        out.append(ImpedanceRow(label, f, z_ext, z_rfout, z_ext + z_cb, z_coll))
     return out
 
 
@@ -732,39 +861,60 @@ def _eng(x):
     return f"{x:.12e}"
 
 
+def _ic_formula_md(boundary, shunts):
+    """The output array's KCL balance, naming only the branches the DUT has."""
+    rdchoke = "" if shunts["rdchoke_ohm"] is None else " + (v(VCC)-v(COLL))/Rdchoke"
+    rsho = "" if shunts["rsho_ohm"] is None else " - v(RFOUT)/Rsho"
+    return f"(i(Lchoke){rdchoke} - {boundary}{rsho})"
+
+
+def bare_pad_ohms(rsho_ohm):
+    """What the die's ``RFOUT`` pad sees on the bare bench: the load resistor with
+    the board's ``Rsho`` across it. Both are flat, so it holds at f0 and harmonics."""
+    return RL_OHM * rsho_ohm / (RL_OHM + rsho_ohm)
+
+
+def _bare_pad_md(rsho_ohm):
+    if rsho_ohm is None:
+        return ""
+    return (f" That {RL_OHM:g} ohm is the load resistor, where power is measured. The "
+            f"board's `Rsho` ({rsho_ohm:g} ohm) is across it (DR 0009), so the die's "
+            f"`RFOUT` pad sees **{bare_pad_ohms(rsho_ohm):.2f} ohm** at f0, 2 f0 and 3 f0.")
+
+
 def psat_bench(variant="bare", text=None):
     """Every fact the deck and the record must agree on, for one psat variant.
 
     ``psat_record.py`` reads the bench name, the load and harmonic-termination prose
-    and the extraction node names from here. That is the point: the two variants
-    put the load power and the chip-boundary current on DIFFERENT nodes, and both
-    moves fail silently if the reducer keeps its own copy. `i(vlsense)` is `Cblock`'s
-    current in the bare deck (nothing else sits on `out`) and the *load* current in the
-    matched one, so a reducer that kept using it for per-device `I_C` would print a
-    wrong `Ic pk mA` column with no error raised; and `v(out) * i(vlsense)` is a power
-    only while the two are the same node, which the matched deck's network breaks.
+    and the extraction nodes from here. `i(vlsense)` measures the load current
+    in both variants. The matched bench also needs `i(vbsense)` at the input
+    of the L-section. Adding the current through the board Rsho to either
+    variant's boundary current gives the current through Cblock.
     ``tj_rise_v`` is the same trace for both variants (one DUT, one representative
     device): the one each `.save` line names and `stress()` looks up, derived by
     `tj_rise_v()` from the netlist rather than typed here or in the reducer.
     """
     name = psat_bench_name(variant)
+    shunts = shunt_branches(text)
     if variant == "bare":
         return {
             "variant": "bare",
             "name": name,
             "suffix": "",
-            # The load branch is the only other element on `out`, so one 0 V source
-            # serves as both the load sense and the chip-boundary sense.
+            # The bare external load is directly at the chip boundary.
             "p_out_v": "v(out)", "p_out_i": "i(vlsense)",
             "ic_sense_i": "i(vlsense)",
             "ic_sense_md": "i(load)",
+            "rdchoke_ohm": shunts["rdchoke_ohm"],
+            "rsho_ohm": shunts["rsho_ohm"],
+            "ic_formula_md": _ic_formula_md("i(load)", shunts),
             "tj_rise_v": tj_rise_v(text),
             "network": None,
             "load_md": f"Load: {RL_OHM:g} ohm resistive.",
             "terminations_md": (
                 f"**Harmonic terminations: ideal {RL_OHM:g} ohm at 2 f0 and 3 f0 "
                 "(the default, labelled; a flat resistor).** Results under other "
-                "terminations are not comparable."),
+                "terminations are not comparable." + _bare_pad_md(shunts["rsho_ohm"])),
         }
     net = match_network(text=text)
     return {
@@ -773,6 +923,9 @@ def psat_bench(variant="bare", text=None):
         "suffix": "-match",
         "ic_sense_i": "i(vbsense)",
         "ic_sense_md": "i(RFOUT boundary)",
+        "rdchoke_ohm": shunts["rdchoke_ohm"],
+        "rsho_ohm": shunts["rsho_ohm"],
+        "ic_formula_md": _ic_formula_md("i(RFOUT boundary)", shunts),
         "tj_rise_v": tj_rise_v(text),
         **match_load_facts(net),
     }
@@ -785,6 +938,12 @@ def match_load_facts(net):
     harmonics. No netlist is read, so a record derived from an earlier run can
     state that run's own conditions from the ``output_network`` it recorded.
     """
+    # A network recorded without `shunts` is replayed with no branch at the
+    # collector at all, although the DUT it was derived for had an `Lchoke`.
+    historical = "" if "shunts" in net else (
+        " This network was recorded without the DUT's shunt branches, so these two "
+        "figures are a historical approximation that **excludes the on-chip `Lchoke`** "
+        "branch at the collector.")
     return {
         # P_out and the harmonics come from the 50 ohm resistor's OWN V and I (the spec's
         # "DFT of the load voltage/current"); `I_C` comes from the chip boundary.
@@ -802,15 +961,15 @@ def match_load_facts(net):
             f"{z_md(net, '2 f0')} at 2 f0 and {z_md(net, '3 f0')} at 3 f0. Per "
             "`spec/target-spec.md` (\"Harmonic terminations\"), a bench that changes "
             "them says so and its P_out or PAE **is not compared** with a run under "
-            "other terminations."),
+            "other terminations." + historical),
     }
 
 
 def z_md(net, label):
     """Format the collector impedance for a labelled frequency in the match network."""
-    for lab, _f, _z_rfout, z_coll in match_impedances(net):
-        if lab == label:
-            return f"{z_coll.real:.2f} {z_coll.imag:+.2f}j ohm"
+    for row in match_impedances(net):
+        if row.label == label:
+            return f"{row.z_coll.real:.2f} {row.z_coll.imag:+.2f}j ohm"
     raise ValueError(f"no impedance row labelled {label!r}")
 
 
@@ -824,9 +983,15 @@ def psat_deck(variant="bare"):
                 "  klt sim corners.supply_v (`alter vamp=`), f0 = 2.44175 GHz (band centre).",
                 f"Load: {RL_OHM:g} ohm resistive at f0 and, being a flat resistor, at 2 f0 and 3 f0",
                 "  (the DEFAULT harmonic terminations: ideal 50 ohm, labelled so).",
+                f"  That is the load-resistor plane, where power is measured. With the board's Rsho",
+                f"  across it, the die's RFOUT pad sees {bare_pad_ohms(b['rsho_ohm']):.2f} ohm at f0, 2 f0 and 3 f0.",
                 "Output network: Lchoke IDEAL (no inductor model); Cblock and Cin are PDK cap_cmim",
-                "  and Rb a PDK rppd (decision record 0008), nominal figures at the cell's corner.",
+                "  and Rb a PDK rppd (decision record 0008), nominal figures at the cell's corner;",
+                "  the board resistors Rin/Rshm/Rsho/Rdchoke are ideal and dissipate power (DR 0009).",
                 "P_DC = full supply Vcc power, bias reference included (Iref is an ideal source from Vcc).",
+                "Per-device I_C closes KCL at COLL and RFOUT as (i(Lchoke) + (v(VCC)-v(COLL))/Rdchoke -",
+                "  i(Vlsense) - v(RFOUT)/Rsho) / N_UNITS: Rdchoke (issue #172) is the fourth branch on",
+                "  COLL and the board shunt Rsho takes part of Cblock's current at RFOUT.",
                 "Load current is measured through the 0 V source Vlsense (into the load);",
                 "supply current through Vcc (delivered = -i(vcc)); input current is -i(bs).",
             ],
@@ -858,9 +1023,10 @@ Rl outl 0 {RL_OHM:g}
             f"  `alter vcc=` per unit, the deck's own Vcc line is the {VCC_NOM_V:g} V nominal.",
             "",
             "CHIP BOUNDARY IS RFOUT (node `out`; design/README.md). On the chip side:",
-            "  the DUT only (Lchoke ideal; Cblock, Cin PDK cap_cmim; Rb PDK rppd, DR 0008).",
-            "  Off chip: Vbsense, Lmatch, Cmatch,",
-            f"  Vlsense and the {RL_OHM:g} ohm load below -- all IDEAL and LOSSLESS (no Q, no",
+            "  the HBTs, Cblock, Cin and Rb (PDK devices, DR 0008). The DUT subcircuit",
+            "  also contains the board choke, bias source and lossy resistors Rin/Rshm/Rsho/Rdchoke",
+            "  (DRs 0007 and 0009). The input plane is before Rin. The L-section, Vbsense,",
+            f"  Vlsense and the {RL_OHM:g} ohm load are off chip. Lmatch and Cmatch are IDEAL and LOSSLESS (no Q, no",
             "  self-resonance, no inductor model). This bench evidences the spec's FALLBACK",
             "  Output-port cell (`50 ohm, off-chip output match (stated boundary)`) and its",
             "  convention that an off-chip network's loss is NOT counted as the chip's.",
@@ -891,18 +1057,23 @@ Rl outl 0 {RL_OHM:g}
             f"{1e9 * (net['ls_h'] - net['ls_plain_h']):.6f} nH absorbing Cblock",
             f"  Cblock is {net['cblock_x_ohm']:.4f} ohm reactive at f0 -- "
             f"{100 * abs(net['cblock_x_ohm']) / net['ropt_ohm']:.0f}% of Ropt, so it is",
-            "        absorbed in closed form rather than neglected; that is why the",
-            "        COLLECTOR, not RFOUT, sees a real Ropt. That impedance includes",
-            "        the series Cblock but not the DUT's shunt Lchoke at COLL; the",
-            "        numerical case for leaving Lchoke alone, at the original design",
+            "        absorbed in closed form rather than neglected. Ropt is the DESIGN",
+            "        TARGET: the external network in series with Cblock. It is NOT the",
+            "        load the collector sees. That one also has Rsho in parallel at RFOUT",
+            "        and Rdchoke || Lchoke in parallel at COLL, tabulated below as COLL;",
+            "        the numerical case for leaving Lchoke alone, at the original design",
             "        point, is issue #116.",
             "",
             "HARMONIC TERMINATIONS ARE NO LONGER THE LABELLED IDEAL-50-OHM DEFAULT:",
-            f"  at RFOUT / at COLL through Cblock (arithmetic over ideal elements):",
+            "  external termination (Lmatch + Cmatch || Rl) / design target (external in series",
+            "  with Cblock, what the L-section is derived to make real Ropt) / ACTUAL collector",
+            "  load (Rsho in parallel at RFOUT, series Cblock, then Rdchoke || Lchoke in",
+            "  parallel at COLL) -- arithmetic over ideal elements:",
         ] + [
-            f"    {lab:9s} {f / 1e9:7.5f} GHz   {zr.real:8.4f} {zr.imag:+8.4f}j   "
-            f"{zc.real:8.4f} {zc.imag:+8.4f}j ohm"
-            for lab, f, zr, zc in zrows
+            f"    {r.label:9s} {r.f_hz / 1e9:7.5f} GHz   ext {r.z_external.real:8.4f} {r.z_external.imag:+8.4f}j"
+            f"   target {r.z_coll_target.real:8.4f} {r.z_coll_target.imag:+8.4f}j"
+            f"   COLL {r.z_coll.real:8.4f} {r.z_coll.imag:+8.4f}j ohm"
+            for r in zrows
         ] + [
             "  Per spec/target-spec.md (\"Harmonic terminations\"), P_out and PAE from this",
             "  bench are NOT comparable with a run under other terminations.",
@@ -911,8 +1082,9 @@ Rl outl 0 {RL_OHM:g}
             f"  P_out, H2, H3 from the load's own V and I ({b['p_out_v']}, {b['p_out_i']}) --",
             "    the spec's `DFT of the load voltage/current`. Vlsense is 0 V, so",
             "    v(outl) == v(oload) and the pair is co-located at the resistor.",
-            f"  Per-device I_C from the CHIP BOUNDARY ({b['ic_sense_i']}, through Vbsense at",
-            "    RFOUT) = Cblock's current, so KCL at COLL is (i(Lchoke) - i(Vbsense)) / "
+            f"  Per-device I_C uses the L-section branch current ({b['ic_sense_i']}, through Vbsense at",
+            "    RFOUT) = the current past Rsho, so KCL at COLL and RFOUT is (i(Lchoke) + ",
+            "    (v(VCC)-v(COLL))/Rdchoke - i(Vbsense) - v(RFOUT)/Rsho) / "
             f"{net['n_units']}.",
             "    The load branch is NOT that current here: Cmatch shunts part of it.",
             "",
@@ -929,14 +1101,14 @@ Vamp amp 0 dc 0.1
 Bs src 0 V = v(amp)*sin(2*3.14159265358979*{F0_HZ:.8g}*time)
 Rs src in {RS_OHM:g}
 Xdut in out vcc 0 sg13g2-pa
-* ---- chip boundary: everything below this line is OFF CHIP and IDEAL ----
+* ---- L-section and load branch at the RFOUT pad, in parallel with board Rsho ----
 Vbsense out onet 0
 Lmatch onet oload {_eng(net['ls_h'])}
 Cmatch oload 0 {_eng(net['cp_f'])}
 Vlsense oload outl 0
 Rl outl 0 {RL_OHM:g}
 * Saved set: the load's own V and I (v(outl)/i(vlsense)) for P_out and the harmonics, the
-* chip-boundary current (i(vbsense)) for per-device I_C, the port/supply waveforms for
+* L-section branch current (i(vbsense)) for per-device I_C, the port/supply waveforms for
 * rf_extract, and the collector/base nodes plus the self-heating temperature node of the
 * first array device (the {net['n_units']} devices share COLL/VB and are identical, so one is
 * representative; the record says so).
@@ -994,9 +1166,10 @@ def _ac_deck(title, extra_header):
         f"{len(PVT_VCC_V)} supplies = {pvt_cell_count()} cells, klt `alter vcc=`; the deck's",
         f"  own Vcc line is the {VCC_NOM_V:g} V nominal). The bias is the DUT's own mirror.",
         "Output network: Lchoke IDEAL (no inductor model); Cblock and Cin are PDK cap_cmim and",
-        "  Rb a PDK rppd (decision record 0008), nominal figures at the cell's corner.",
-        f"DC solve: `.options gmin={AC_GMIN:g}` -- convergence aid (issue #188): keeps the 125 C",
-        "  stepping singular matrix away without moving the OP or the sweep.",
+        "  Rb a PDK rppd (decision record 0008), nominal figures at the cell's corner; the",
+        "  board resistors Rin/Rshm/Rsho/Rdchoke are ideal and dissipate power (DR 0009).",
+        f"DC solve: .options gmin={AC_GMIN:g} (issue #188). Start VB and VREF of both copies",
+        "  near forward bias. The .nodeset is released before linearisation.",
     ])
     body = f"""Vcc vcc 0 dc {VCC_NOM_V}
 Vs1 s1 0 dc 0 ac 1
@@ -1008,6 +1181,7 @@ Rs2 s2 out2 {RL_OHM:g}
 X2 in2 out2 vcc 0 sg13g2-pa
 Rt2 in2 0 {RS_OHM:g}
 .options gmin={AC_GMIN:g}
+.nodeset v(x1.vb)=0.7 v(x1.vref)=0.7 v(x2.vb)=0.7 v(x2.vref)=0.7
 .save v(in1) v(out1) v(s1) v(in2) v(out2) v(s2)
 """
     return h + dut_block() + body
@@ -1048,10 +1222,34 @@ def psat_request(variant="bare"):
         # spend 27 x 72 more fleet units evidencing no judged row. Its
         # nominal-cell run remains the item-9 cold start and the termination
         # the matched record's figures are explicitly NOT compared against.
+        grid = drive_grid_dbm()
+        # `batch_hosts` packs the grid into as few `simlong` jobs as that profile's
+        # ceiling allows at this timeout: six jobs of 12 points for the 72-point grid.
         return _psat_tran_request(
-            f"{b['name']}.spice", drive_grid_dbm(), PSAT_BARE_TIMEOUT_S,
-            (PROCESS_NOM,), (TEMP_NOM_C,), (VCC_NOM_V,))
+            f"{b['name']}.spice", grid, PSAT_BARE_TIMEOUT_S,
+            (PROCESS_NOM,), (TEMP_NOM_C,), (VCC_NOM_V,),
+            hosts=batch_hosts(len(grid), PSAT_BARE_TIMEOUT_S, BATCH_SIMLONG_MAX_JOB_S),
+            image_profile=PSAT_BARE_IMAGE_PROFILE)
     return _psat_match_request(drive_grid_match_dbm())
+
+
+# The bare sweep's trial unit (operator ruling of 2026-12-24 on #202: one corner first,
+# on `simlong`, before the 72-corner sweep): the committed bare request reduced to the
+# TOP of its drive grid, as one job. Same deck, options and profile as every sweep unit,
+# so a trial that fits its per-unit timeout is that request's most-driven point fitting.
+# It names the batch backend itself: under a `batch` host default klt keeps a one-unit
+# run on the submitting host, and the figure the ruling waits on is the fleet's.
+PSAT_TRIAL_REQUEST_REL = "sim/psat-sweep/psat_sweep_trial.request.json"
+
+
+def psat_trial_request():
+    """The bare sweep's top-drive corner alone, as one fleet job."""
+    req = psat_request("bare")
+    for key, axis in req["corners"]["supply_v"].items():
+        req["corners"]["supply_v"][key] = axis[-1:]
+    req["remote"] = {"hosts": 1}
+    req["backend"] = "batch"
+    return req
 
 
 # The six port vectors `sparams.s_from_nodes` reads. Declared once, as both
@@ -1129,6 +1327,9 @@ def outputs():
         # matched deck under a sparse low-drive axis. No deck of its own and no
         # declared-matrix file -- it is not a matrix bench.
         P1DBREF_PROBE_REQUEST_REL: j(p1dbref_probe_request()),
+        # The bare sweep's trial unit (the #202 ruling's one corner first): the
+        # committed bare request at its top drive point alone. No deck of its own.
+        PSAT_TRIAL_REQUEST_REL: j(psat_trial_request()),
     }
 
 

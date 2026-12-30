@@ -494,3 +494,10 @@ def test_every_committed_ac_report_replays_from_the_checkout(report):
     assert figures
     with open(record) as fh:
         assert figures == _figures(fh.read())
+
+
+def test_a_matrix_report_describes_the_stabilised_input_it_measured():
+    stabilised, placeholder = AC._network_md(True), AC._network_md(False)
+    assert "Rin`/`Rshm`/`Rsho`/`Rdchoke" in stabilised
+    assert "not matched" not in stabilised
+    assert "not matched" in placeholder and "Rin" not in placeholder

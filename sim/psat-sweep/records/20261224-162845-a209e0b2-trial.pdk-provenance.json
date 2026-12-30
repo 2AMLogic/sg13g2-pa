@@ -1,0 +1,65 @@
+{
+  "schema": "sg13g2-pa/pdk-provenance/1",
+  "pin_file": "sim/pdk.json",
+  "pinned_release_tag": "v0.3.0",
+  "pinned_variant": "ihp-sg13g2",
+  "verified": true,
+  "identity_route": "tarball-marker",
+  "installed_release_raw": "0.3.0",
+  "pdk_dir": "/home/ubuntu/share/pdk/ihp-sg13g2",
+  "model_input_boundary": "textual .lib/.include closure from cornerHBT.lib plus the listed extra files; not a proof of completeness",
+  "model_inputs": [
+    {
+      "path": "/home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerHBT.lib",
+      "sha256": "bae3d705445de8d6b8de4aa798a0e3e5e7cab617d6495d9c56473bc5377de462"
+    },
+    {
+      "path": "/home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerCAP.lib",
+      "sha256": "4fc4a0f17ca2aef66ca38c2d2e7cead3307b69508d304ed073129565ec1c3e56"
+    },
+    {
+      "path": "/home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerRES.lib",
+      "sha256": "2c18502104146804444a567abfe7d00520752bf75426809f9d79f40198fe9c1e"
+    },
+    {
+      "path": "/home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/ngspice/osdi/r3_cmc.osdi",
+      "sha256": "4fead17bc2e9cbfe3df6f106e9dbd6f2cdcd48c002af9c56c2ca0b0712fce350"
+    },
+    {
+      "path": "/home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_hbt_mod.lib",
+      "sha256": "ae9288f885dd30fab24b07ed1e7e02e69eac9154022a0a6da576985183b0bd79"
+    },
+    {
+      "path": "/home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_hbt_mod_mismatch.lib",
+      "sha256": "1e493f25150b25b64985acd3f1e7ed2eb2e6ca4b712adf45b2de2ce2ba1a0eb2"
+    },
+    {
+      "path": "/home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_hbt_stat.lib",
+      "sha256": "80d1893eb06a3417d05400335d8e58c8309b9c80061ca96ceff8f8fd68c9a7db"
+    },
+    {
+      "path": "/home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/ngspice/models/capacitors_mod.lib",
+      "sha256": "94b569e695fd8a223a5a49a5b5a6b0d8a62408820bf0c2ed9dbcb0a8ab7d957e"
+    },
+    {
+      "path": "/home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/ngspice/models/capacitors_mod_mismatch.lib",
+      "sha256": "8ebc8369966951cfec0e91d603685f1975fbf9ceff2eef493a25357ce9ae5492"
+    },
+    {
+      "path": "/home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/ngspice/models/capacitors_stat.lib",
+      "sha256": "68d2ef41174bcfae5997b355c4fd3dbe4f2b8ec4be30ff79d474052b3be1715a"
+    },
+    {
+      "path": "/home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/ngspice/models/resistors_mod.lib",
+      "sha256": "c2329110bcb66894936e942d4cb73fc5eb9188c5230e1bebf18f60d9b00c5c7f"
+    },
+    {
+      "path": "/home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/ngspice/models/resistors_mod_mismatch.lib",
+      "sha256": "f0aa7d90b6489112ed256aaf4cb0a11b9ab17ebe0c3ce092f4f8c5ecb1fd1e15"
+    },
+    {
+      "path": "/home/ubuntu/share/pdk/ihp-sg13g2/libs.tech/ngspice/models/resistors_stat.lib",
+      "sha256": "183eb9192bf711db991b8df87e031bab2ca5e559c73393edc756fa02a2720d40"
+    }
+  ]
+}

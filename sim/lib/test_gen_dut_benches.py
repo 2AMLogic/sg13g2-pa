@@ -39,6 +39,7 @@ def test_ac_decks_carry_the_gmin_convergence_aid(build):
     """
     deck = build()
     assert f".options gmin={gdb.AC_GMIN:g}\n" in deck
+    assert ".nodeset v(x1.vb)=0.7 v(x1.vref)=0.7 v(x2.vb)=0.7 v(x2.vref)=0.7" in deck.splitlines()
     assert gdb.AC_GMIN > 1e-12
     assert gdb.AC_GMIN <= 1e-10
 
@@ -169,19 +170,28 @@ def test_match_network_refuses_an_array_too_large_to_step_down_from_50_ohm():
         gdb.match_network(text=_array(1, 2), cell=_LL_CELL)   # 266.667/2 = 133 ohm
 
 
-def test_match_network_absorbs_cblock_so_the_collector_sees_a_real_load():
-    """The point of the absorption: COLL, not RFOUT, is purely resistive at f0."""
+def test_match_network_absorbs_cblock_so_the_design_target_is_real():
+    """The point of the absorption: external + Cblock is purely resistive at f0.
+
+    That is the DESIGN TARGET, not the collector load: Rsho at RFOUT and Rdchoke ||
+    Lchoke at COLL also load the collector, so ``z_coll`` differs from it.
+    """
     net = gdb.match_network()
-    rows = {lab: (zr, zc) for lab, _f, zr, zc in gdb.match_impedances(net)}
-    z_rfout, z_coll = rows["f0"]
-    assert z_coll.real == pytest.approx(net["ropt_ohm"], rel=1e-9)
-    assert z_coll.imag == pytest.approx(0.0, abs=1e-9)
+    rows = {r.label: r for r in gdb.match_impedances(net)}
+    r0 = rows["f0"]
+    assert r0.z_coll_target.real == pytest.approx(net["ropt_ohm"], rel=1e-9)
+    assert r0.z_coll_target.imag == pytest.approx(0.0, abs=1e-9)
+    # The actual collector load is a different number (the shunt branches load it).
+    assert r0.z_coll != pytest.approx(r0.z_coll_target, rel=1e-3)
+    assert r0.z_coll.real == pytest.approx(1.878, abs=2e-3)
     # RFOUT is NOT the same number -- Cblock's reactance is still in series there.
-    assert z_rfout.imag == pytest.approx(-net["cblock_x_ohm"], rel=1e-9)
-    assert abs(z_rfout.imag) > 0.3 * net["ropt_ohm"]
+    assert r0.z_external.imag == pytest.approx(-net["cblock_x_ohm"], rel=1e-9)
+    assert abs(r0.z_external.imag) > 0.3 * net["ropt_ohm"]
+    z3 = rows["3 f0"].z_coll
+    assert z3.real == pytest.approx(5.56, abs=0.01) and z3.imag == pytest.approx(25.80, abs=0.01)
     # 2 f0 / 3 f0 are nothing like 50 ohm, which is why the record must say so.
     for lab in ("2 f0", "3 f0"):
-        assert abs(rows[lab][1] - 50.0) > 20.0
+        assert abs(rows[lab].z_coll - 50.0) > 20.0
 
 
 def test_cblock_nominal_is_the_cmim_model_figure():
@@ -202,7 +212,8 @@ def test_match_network_reads_cblock_from_the_netlist(tmp_path, monkeypatch):
     # read the same netlist, so both carry the changed value -- a hand-copied
     # `100p` in the diagram would stay behind while the DUT moved (issue #187).
     alt = tmp_path / "dut-6-tiles.spice"
-    alt.write_text(_array(14, 10, tiles=6))
+    alt.write_text(_array(14, 10, tiles=6)
+                   + "Rdchoke VCC COLL 150 m=1\nRsho RFOUT GND 1k m=1\nLchoke VCC COLL 100n m=1\n")
     monkeypatch.setattr(gdb, "NETLIST", alt)
     header, embedded = gdb.psat_deck("match").split("* ---- DUT", 1)
     assert f"Cblock {half['cblock_f'] * 1e12:g}p, ON CHIP" in header
@@ -221,6 +232,27 @@ def test_cblock_farads_refuses_a_card_without_its_geometry():
 def test_cblock_farads_refuses_anything_but_one_cblock_line(text, count):
     with pytest.raises(ValueError, match=f"found {count}"):
         gdb.cblock_farads(text)
+
+
+def test_rdchoke_ohms_reads_the_committed_netlist():
+    """`Rdchoke` (across Lchoke, issue #172) feeds the psat KCL; its value is read,
+    never hand-copied, for the same reason `cblock_farads` is."""
+    assert gdb.rdchoke_ohms() == pytest.approx(150.0, rel=1e-12)
+
+
+@pytest.mark.parametrize("line", ["Rdchoke VCC COLL 220 m=1\n", "Rdchoke COLL VCC 220 m=1\n"])
+def test_rdchoke_ohms_accepts_either_node_order(line):
+    assert gdb.rdchoke_ohms(_array(1, 10) + line) == pytest.approx(220.0, rel=1e-12)
+
+
+@pytest.mark.parametrize("text,count", [
+    (_array(1, 10), 0),
+    (_array(1, 10) + "Rdchoke VCC COLL 150 m=1\nRdchoke COLL VCC 150 m=1\n", 2),
+])
+def test_rdchoke_ohms_refuses_absent_or_duplicated_damping(text, count):
+    """A missing damping branch would silently break KCL at COLL, not error out."""
+    with pytest.raises(ValueError, match=f"found {count}"):
+        gdb.rdchoke_ohms(text)
 
 
 @pytest.mark.parametrize("text,want", [
@@ -333,7 +365,7 @@ def test_the_matched_deck_header_restates_the_topology_and_its_provenance():
     assert "NO LONGER THE LABELLED IDEAL-50-OHM DEFAULT" in header
     # The choke is described by what the arithmetic covers, not by a reactance
     # copied from the original design point (issue #187).
-    assert "series Cblock but not the DUT's shunt Lchoke" in header
+    assert "DESIGN" in header and "NOT the" in header and "Rdchoke || Lchoke" in header
     assert "issue #116" in header
     assert "+j1534" not in header and "0.12%" not in header
 
@@ -502,8 +534,36 @@ def test_batch_hosts_keeps_every_shard_inside_the_fleet_ceiling():
         if hosts > 1:
             worse = _math.ceil(units / (hosts - 1)) * timeout + gdb.BATCH_JOB_OVERHEAD_S
             assert worse > gdb.BATCH_MAX_JOB_S
-    # The bare request's 1800 s is what forces one unit per job (recommended_hosts: 72).
-    assert gdb.batch_hosts(72, 1800) == 72
+
+
+def test_the_bare_psat_request_packs_its_grid_into_six_simlong_jobs():
+    """The #202 `repack` decision: the 72 bare drive points in six jobs, the largest
+    shard inside the `simlong` ceiling and each unit inside the 2026-12-24 limit."""
+    import math as _math
+
+    req = gdb.psat_request("bare")
+    units = len(req["corners"]["supply_v"]["vamp"])
+    hosts, timeout = req["remote"]["hosts"], req["options"]["timeout_s"]
+    assert (units, hosts, timeout) == (72, 6, 480)
+    assert req["batch"]["image_profile"] == "simlong"
+    assert timeout <= gdb.PSAT_SIMLONG_MAX_UNIT_TIMEOUT_S
+    largest = _math.ceil(units / hosts)
+    assert largest == 12
+    assert largest * timeout + gdb.BATCH_JOB_OVERHEAD_S <= gdb.BATCH_SIMLONG_MAX_JOB_S
+
+
+def test_batch_hosts_judges_a_request_against_its_own_profiles_ceiling():
+    """`ceiling_s` is the selected image profile's, never always the default's."""
+    timeout = gdb.BATCH_SIMLONG_MAX_JOB_S - gdb.BATCH_JOB_OVERHEAD_S
+    # One unit at the `simlong` limit fits `simlong` exactly (the ceiling is inclusive)
+    # and is refused under the default profile, where no sharding rescues it.
+    assert gdb.batch_hosts(72, timeout, gdb.BATCH_SIMLONG_MAX_JOB_S) == 72
+    with pytest.raises(ValueError, match="no remote.hosts value fits"):
+        gdb.batch_hosts(72, timeout)
+    # The longer ceiling is consulted, not merely permissive: eight units at 1740 s
+    # each are two per default-profile job and four per `simlong` job.
+    assert gdb.batch_hosts(8, 1740) == 4
+    assert gdb.batch_hosts(8, 1740, gdb.BATCH_SIMLONG_MAX_JOB_S) == 2
 
 
 def test_batch_hosts_refuses_a_timeout_no_sharding_can_rescue():
@@ -530,7 +590,8 @@ def test_the_matched_request_carries_the_matrix_and_the_bare_one_stays_nominal()
     figures are not comparable with it (its harmonic terminations differ), so it
     stays a one-cell request and evidences no judged row."""
     bare, match = gdb.psat_request("bare"), gdb.psat_request("match")
-    assert "remote" not in bare                   # unchanged; its run carries the warning
+    assert bare["remote"]["hosts"] == gdb.batch_hosts(
+        len(gdb.drive_grid_dbm()), gdb.PSAT_BARE_TIMEOUT_S, gdb.BATCH_SIMLONG_MAX_JOB_S)
     n_units = gdb.pvt_cell_count() * len(gdb.drive_grid_match_dbm())
     assert match["remote"]["hosts"] == gdb.batch_hosts(n_units, gdb.PSAT_MATCH_TIMEOUT_S)
     # Bare: one corner per drive point, at the one nominal cell.
@@ -558,12 +619,31 @@ def test_the_matched_request_carries_the_matrix_and_the_bare_one_stays_nominal()
     assert match["options"]["timeout_s"] == gdb.PSAT_MATCH_TIMEOUT_S
 
 
+def test_the_bare_request_runs_on_simlong():
+    """The bare sweep's per-job bound only fits under `simlong`, so the request
+    must select that profile (#202).
+
+    `klt` bounds a job at `timeout_s x units + overhead` against the selected
+    image profile's ceiling and kills it there; a request that packed this many
+    units without the profile would be warned and then lose a killed job's units.
+    """
+    bare = gdb.psat_request("bare")
+    assert bare["options"]["timeout_s"] == gdb.PSAT_BARE_TIMEOUT_S
+    assert bare["batch"]["image_profile"] == "simlong" == gdb.PSAT_BARE_IMAGE_PROFILE
+    assert gdb.BATCH_SIMLONG_MAX_JOB_S > gdb.BATCH_MAX_JOB_S
+    largest = -(-len(bare["corners"]["supply_v"]["vamp"]) // bare["remote"]["hosts"])
+    bound = largest * gdb.PSAT_BARE_TIMEOUT_S + gdb.BATCH_JOB_OVERHEAD_S
+    assert gdb.BATCH_MAX_JOB_S < bound <= gdb.BATCH_SIMLONG_MAX_JOB_S
+    # The matched request, whose 300 s fits the default profile, is left on it.
+    assert "image_profile" not in gdb.psat_request("match")["batch"]
+
+
 def test_every_psat_request_is_the_same_transient_stated_once():
     """Issue #399: the bare sweep, the matched sweep and the P1dB probe are one
     per-unit transient, so the analysis and the captured waveforms are stated
     once and cannot drift apart between the bare and the matched requests. Only
-    each request's own per-unit bound differs: the bare sweep's 1800 s is what
-    forces klt's one-unit-per-job host count (it carries no `remote.hosts`)."""
+    each request's own per-unit bound differs: the bare sweep's is 480 s on
+    `simlong`, packed into six jobs (#202)."""
     bare, match, probe = (gdb.psat_request("bare"), gdb.psat_request("match"),
                           gdb.p1dbref_probe_request())
     assert bare["analysis"] == match["analysis"] == probe["analysis"]
@@ -573,9 +653,9 @@ def test_every_psat_request_is_the_same_transient_stated_once():
     # ...and that one capture is the netlist-mode waveform set, on the PDK passives
     assert capture == {"keep_artifacts": True, "waveforms": True, "capture_only": True,
                        "save_mode": "netlist", "osdi_preload": [gdb.bench_gen.OSDI_R3_CMC]}
-    assert bare["options"]["timeout_s"] == gdb.PSAT_BARE_TIMEOUT_S == 1800
+    assert bare["options"]["timeout_s"] == gdb.PSAT_BARE_TIMEOUT_S == 480
     assert match["options"]["timeout_s"] == probe["options"]["timeout_s"] == 300
-    assert "remote" not in bare
+    assert bare["remote"] == {"hosts": 6}
 
 
 def test_all_three_psat_requests_go_through_the_one_transient_builder(monkeypatch):
@@ -776,3 +856,38 @@ def test_ac_gain_request_is_built_from_ac_gain_analysis(monkeypatch):
     monkeypatch.setattr(gdb, "ac_gain_analysis", lambda: dict(sentinel))
     assert gdb.ac_gain_request()["analysis"] == sentinel
     assert gdb.ac_stability_request()["analysis"] != sentinel
+
+
+# --- shunt branches come from the measured DUT, never the live netlist -------
+
+def _without_shunts(text):
+    return "\n".join(ln for ln in text.splitlines()
+                     if not ln.startswith(("Rsho ", "Rdchoke "))) + "\n"
+
+
+@pytest.mark.parametrize("variant", ["bare", "match"])
+def test_psat_bench_of_a_deck_without_shunts_has_no_shunt_terms(variant):
+    bench = gdb.psat_bench(variant, text=_without_shunts(gdb.netlist_text()))
+    assert bench["rdchoke_ohm"] is None and bench["rsho_ohm"] is None
+    assert "Rdchoke" not in bench["ic_formula_md"]
+    assert "Rsho" not in bench["ic_formula_md"]
+
+
+def test_archived_network_replay_ignores_the_live_shunts(monkeypatch):
+    net = gdb.match_network()
+    del net["shunts"]
+    before = gdb.match_load_facts(net)
+    z = {r.label: r for r in gdb.match_impedances(net)}["3 f0"]
+    assert z.z_rfout == z.z_external
+    assert z.z_coll == pytest.approx(z.z_coll_target, rel=1e-12)
+    live = gdb.netlist_text().replace("Rsho RFOUT GND 1k", "Rsho RFOUT GND 5")
+    monkeypatch.setattr(gdb, "netlist_text", lambda: live)
+    assert gdb.match_load_facts(net) == before
+
+
+def test_recorded_shunts_reproduce_after_the_live_shunts_change(monkeypatch):
+    net = gdb.match_network()
+    before = gdb.match_load_facts(net)
+    live = gdb.netlist_text().replace("Rsho RFOUT GND 1k", "Rsho RFOUT GND 5")
+    monkeypatch.setattr(gdb, "netlist_text", lambda: live)
+    assert gdb.match_load_facts(net) == before

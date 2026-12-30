@@ -1,5 +1,5 @@
 ** klt-netlist-inputs: {"pdk_variant": "ihp-sg13g2", "rcfile": "xschemrc", "xschem_version": "3.4.7"}
-** sch_path: /home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/issue-39/design/sg13g2-pa.sch
+** sch_path: design/sg13g2-pa.sch
 .subckt sg13g2-pa RFIN RFOUT VCC GND COLL VREF
 *.ipin RFIN
 *.opin RFOUT

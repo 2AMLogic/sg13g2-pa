@@ -291,7 +291,10 @@ def test_every_generated_request_carries_the_shared_pdk_facts(rel, text):
     for entry in req["corners"]["process"]:
         assert [s["lib"] for s in entry["sections"]] == want
     if "batch" in req:
-        assert req["batch"] == {"capacity_wait_s": bg.CAPACITY_WAIT_S}
+        assert req["batch"]["capacity_wait_s"] == bg.CAPACITY_WAIT_S
+        # `image_profile` is the one bench-specific key added beside the shared wait
+        # (the bare psat sweep's `simlong`, #202); nothing else widens the skeleton.
+        assert set(req["batch"]) <= {"capacity_wait_s", "image_profile"}
 
 
 @pytest.mark.parametrize("src", _generator_sources())

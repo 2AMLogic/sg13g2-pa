@@ -17,7 +17,7 @@
         "role": "source",
         "path": "design/sg13g2-pa.sch",
         "passed": true,
-        "content_hash": "sha256:19d7bcc36da305368f26f91995a23521c319f56aa16ed2c984f7a28f58181d40"
+        "content_hash": "sha256:cba0e2cbcb5a1e41f9b2cf96427294ade887bdf8a9c09793538a76a3b0aafe6a"
       },
       {
         "check": "present",
@@ -31,7 +31,7 @@
         "role": "derived",
         "path": "design/netlist/sg13g2-pa.spice",
         "passed": true,
-        "content_hash": "sha256:d4b19390ad5f314418081ee963283c6df6f3dc90b1062804518980f0cb5d096d"
+        "content_hash": "sha256:8dce7699218c2e479445faf1f1004008d7770029a84831527d401b5d44206df1"
       },
       {
         "check": "command",
@@ -78,14 +78,14 @@
             "path": "design/netlist/sg13g2-pa.spice",
             "scope": "repo"
           },
-          "content_hash": "sha256:d4b19390ad5f314418081ee963283c6df6f3dc90b1062804518980f0cb5d096d"
+          "content_hash": "sha256:8dce7699218c2e479445faf1f1004008d7770029a84831527d401b5d44206df1"
         },
         {
           "path": {
             "path": "design/sg13g2-pa.sch",
             "scope": "repo"
           },
-          "content_hash": "sha256:19d7bcc36da305368f26f91995a23521c319f56aa16ed2c984f7a28f58181d40"
+          "content_hash": "sha256:cba0e2cbcb5a1e41f9b2cf96427294ade887bdf8a9c09793538a76a3b0aafe6a"
         },
         {
           "path": {
@@ -95,7 +95,7 @@
           "content_hash": "sha256:dd8333f0379f4d150177b3930c8198217f3ccb7d5d336c4b148b6fa3f9849a5c"
         }
       ],
-      "content_hash": "sha256:9c60c9954af2da7030b79f1d5ae3d665874f0f8a3815978b902d9a5eaa21c00f"
+      "content_hash": "sha256:635360c34d80cf18a43c8b0ffed98817a86fb4ee9c2721865b293db7fa878b9d"
     }
   }
 }
