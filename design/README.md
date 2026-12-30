@@ -39,9 +39,9 @@ which is **PROPOSED, not ratified**:
   ratified band and has not been cited here yet. Any Pout or PAE figure
   derived from this netlist is **through an ideal inductor**; figures in the
   records before decision record 0008 are through ideal passives altogether.
-- **Stabilisation and input match (issue #172): four ideal resistors, lossy
-  by design.** `Rin` (33 Ω, series between `RFIN` and the `Cin` tap node
-  `INM`) and `Rshm` (56 Ω, shunt `INM` to GND) form a **lossy resistive
+- **Stabilisation and input match (issues #172 and #185): four ideal resistors, lossy
+  by design.** `Rin` (20.5 Ω, series between `RFIN` and the `Cin` tap node
+  `INM`) and `Rshm` (45.3 Ω, shunt `INM` to GND) form a **lossy resistive
   input match** — no inductor is added (DR 0001 D-1 open), so this is an
   explicitly labelled ideal-element match whose gain cost is paid in S21, not
   a lossless match. `Rsho` (1 kΩ, shunt at `RFOUT`) damps the output port at
@@ -60,8 +60,9 @@ which is **PROPOSED, not ratified**:
   issue. No temperature or beta compensation is modelled.
 - No inductor model is used and no `sg13g2-vco` inductor number appears. The
   `consumes` question (DR 0001 D-1) stays open and flagged.
-- No breakdown, `V_CE`/`V_CB` peak, Pout or PAE claim is made by this
-  netlist; it has not been simulated.
+- At nominal bias the minimum in-band S21 is 12.660 dB with these board
+  resistors. The [input-network comparison](../sim/ac-gain/records/20261230-141308-cf6645b6-input-sweep.md)
+  reports both band-edge power budgets and links the stability sweep.
 
 ## Regenerate the netlist
 
