@@ -15,7 +15,7 @@
   ],
   "source": {
     "path": "design/netlist/sg13g2-pa.spice",
-    "content_hash": "sha256:3ae6c7ceb3f95799e5720a15d1dc8db224466842ad2b1ecb3d1b179243d2c2b0"
+    "content_hash": "sha256:caddb86d00db6f89eb957626a62af8f1e954e3f4c5c9b2ab0ac4fcfa362dc4cb"
   },
   "reference": {
     "path": "layout/pa/lvs-reference.spice",

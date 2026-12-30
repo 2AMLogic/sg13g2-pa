@@ -26,7 +26,7 @@ Lchoke VCC COLL 100n m=1
 Rdchoke VCC COLL 150 m=1
 XCblock COLL RFOUT cap_cmim w=74.5u l=74.5u m=12
 Rsho RFOUT GND 1k m=1
-Rin RFIN INM 20.5 m=1
-Rshm INM GND 45.3 m=1
+Rin RFIN INM 22 m=1
+Rshm INM GND 47 m=1
 XCin VB INM cap_cmim w=74.5u l=74.5u m=12
 .ends
