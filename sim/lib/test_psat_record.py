@@ -240,7 +240,9 @@ def test_the_matched_record_states_the_chip_boundary_and_the_ideality(tmp_path):
     md, _doc = _render(str(tmp_path), "match", model_env=models)
     assert "chip boundary is `RFOUT`" in md
     # which elements are on which side: the choke ideal, the capacitors PDK devices (DR 0008)
-    assert "`Lchoke` (ideal), `Cblock` and `Cin`" in md
+    assert "`Cblock` and `Cin` are on the die" in md
+    assert "board supplies `Lchoke` (ideal)" in md
+    assert "four stabilisation resistors are on the board" in md
     assert "`cornerCAP.lib`" in md and "`cornerRES.lib`" in md
     assert "`Vbsense`, `Lmatch`" in md
     assert "decision record 0008" in md and "`cap_cmim`, `rppd`" in md

@@ -76,7 +76,7 @@ def _network_md(stabilised):
     """What a matrix record says about the input network of the measured DUT."""
     if stabilised:
         return ("The issue-#172 stabilisation resistors `Rin`/`Rshm`/`Rsho`/`Rdchoke` are "
-                "ideal and lossy by design; the input match they give is resistive.")
+                "ideal and lossy by design. The input reference plane is upstream of the resistive match.")
     return ("The network is not matched (placeholder passives), so a poor S11 is the "
             "honest bench output.")
 
@@ -130,7 +130,7 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path, mod
       f"`corners/{rid}/`). Quiescent point: the DUT's own mirror bias at the cell's "
       "Vcc. Self-heating on (card default).")
     w(f"- DC solve: `.options gmin={gdb.AC_GMIN:g}` -- convergence aid (issue #188); "
-      "keeps the 125 C cells' stepping clean without moving the OP or the sweep.")
+      "sets the minimum junction conductance for the operating-point solve.")
     w(f"- Source and load: {_port_z()}, S-parameter reference {gdb.RS_OHM:g} ohm; "
       "two independent DUT copies (forward and reverse excitation) per cell.")
     w(commit_line(git_sha, dirty))
@@ -258,7 +258,7 @@ def main(argv):
     w("- Quiescent point: DC operating point of the DUT's own mirror bias "
       f"(`Iref`/`Rb` of `{NETLIST_REL}`).")
     w(f"- DC solve: `.options gmin={gdb.AC_GMIN:g}` -- convergence aid (issue #188); "
-      "keeps the 125 C cells' stepping clean without moving the OP or the sweep.")
+      "sets the minimum junction conductance for the operating-point solve.")
     w(f"- Source and load: {_port_z()}, S-parameter reference {gdb.RS_OHM:g} ohm; "
       "two independent DUT copies (forward and reverse excitation) in one analysis.")
     w(commit_line(git_sha, dirty))

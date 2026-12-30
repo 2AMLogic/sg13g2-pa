@@ -46,6 +46,7 @@ kpy() { uvx --from "klayout-tools==${KLT_PIN}" python "$@"; }
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 
+python3 -I layout/pa/lvs_reference.py --check > "$tmp/reference.json"
 kpy layout/pa/route.py --probes "$GDS" > "$tmp/probes.json"
 python3 -I - "$tmp/probes.json" > "$tmp/probe_args.txt" <<'PY'
 import json, sys
@@ -70,11 +71,12 @@ python3 -I layout/pa/nets.py --expect "$NETLIST" > "$tmp/expect.json"
 python3 -I layout/pa/nets.py --check "$tmp/extract.json" "$NETLIST" > "$tmp/verdict.json" || true
 
 summary="$(python3 -I - "$tmp/expect.json" "$tmp/verdict.json" "$tmp/components.json" "$tmp/extract.json" \
-    "$tmp/extract.stderr" "$tmp/status" "$REPORT" "$GDS" "$KLT_PIN" "$DECK" "$PDK" "$TOP" \
+    "$tmp/reference.json" "$tmp/extract.stderr" "$tmp/status" "$REPORT" "$GDS" "$KLT_PIN" "$DECK" "$PDK" "$TOP" \
     "${component_args[@]}" <<'PY'
 import datetime, hashlib, json, shlex, sys
-(expect_p, verdict_p, components_p, extract_p, stderr_p, status_p, report_p,
+(expect_p, verdict_p, components_p, extract_p, reference_p, stderr_p, status_p, report_p,
  gds, pin, deck, pdk, top, *component_args) = sys.argv[1:]
+projection = json.load(open(reference_p))
 expect = json.load(open(expect_p))
 verdict = json.load(open(verdict_p))
 components = json.load(open(components_p))
@@ -102,6 +104,8 @@ rec = {
         "note": "HBT recognition is not required for this check: the curated deck recognises no "
                 "npn13G2 (klayout-tools#1232), and each probe reads the metal under a terminal.",
     },
+    "assembly_netlist": projection["source"],
+    "die_reference": projection["reference"],
     "expected_groups": expect,
     "verdict": verdict,
     "components": {

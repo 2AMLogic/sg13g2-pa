@@ -78,6 +78,33 @@ def test_derivation_is_exactly_record_0007():
     assert reference.endswith("\n") and SMALL.count("\n") - reference.count("\n") == 2
 
 
+BOARD = ("Rdchoke VCC COLL 150 m=1\n"
+         "Rsho RFOUT GND 1k m=1\n"
+         "Rin RFIN INM 33 m=1\n"
+         "Rshm INM GND 56 m=1\n")
+ASSEMBLY = SMALL.replace("XCin VB RFIN", BOARD + "XCin VB INM")
+
+
+def test_board_network_projects_to_the_same_die_as_dr_0007():
+    assert lvs_reference.derive(ASSEMBLY) == lvs_reference.derive(SMALL)
+
+
+@pytest.mark.parametrize("before,after,error", [
+    ("XCin VB INM", "XCin VB RFIN", "DIE_INPUT_CONNECTION"),
+    ("XCin VB INM", "XCin INM VB", "DIE_INPUT_CONNECTION"),
+    ("XRb VB VREF", "XRb RFIN VREF", "DIE_INPUT_CONNECTION"),
+    ("Rin RFIN INM", "Rin RFIN RFIN", "OFF_CHIP_CONNECTION"),
+    ("Rshm INM GND", "Rshm RFIN GND", "OFF_CHIP_CONNECTION"),
+    ("Rsho RFOUT GND", "Rsho COLL GND", "OFF_CHIP_CONNECTION"),
+    ("Rdchoke VCC COLL", "Rdchoke VCC GND", "OFF_CHIP_CONNECTION"),
+    ("Rin RFIN INM 33 m=1\n", "", "OFF_CHIP_CARD_MISSING"),
+    ("Rshm INM GND 56 m=1\n", "Rshm INM GND 56 m=1\n" * 2, "OFF_CHIP_CARD_NOT_UNIQUE"),
+])
+def test_board_derivation_rejects_a_bypass_or_wrong_board_connection(before, after, error):
+    with pytest.raises(lvs_reference.ShapeError, match=error):
+        lvs_reference.derive(ASSEMBLY.replace(before, after))
+
+
 def test_derivation_keeps_the_netlist_untouched():
     text = SMALL
     lvs_reference.derive(text)
@@ -155,6 +182,8 @@ def test_check_passes_on_the_committed_files():
     assert done.returncode == 0, done.stderr or done.stdout
     record = json.loads(done.stdout)
     assert record["status"] == "match"
+    assert set(record["removed_cards"]) == {"Iref", "Lchoke", "Rin", "Rshm", "Rsho", "Rdchoke"}
+    assert record["die_pin_to_assembly_net"] == {"RFIN": "INM"}
     assert record["source"]["path"] == "design/netlist/sg13g2-pa.spice"
     assert record["source"]["content_hash"] == sha(NETLIST.read_bytes())
     assert record["reference"]["path"] == "layout/pa/lvs-reference.spice"

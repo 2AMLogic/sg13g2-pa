@@ -129,7 +129,9 @@ def test_expectation_on_the_committed_netlist():
     # 150 unit cells x 3 terminals, Rb's two ends, the tap, 2 x 24 plate probes and 7 labels.
     assert len(groups["COLL"]) == 140 + 12 + 1 and len(groups["VB"]) == 140 + 1 + 12 + 1
     assert len(groups["GND"]) == 150 + 1 + 1
-    assert len(groups["RFIN"]) == len(groups["RFOUT"]) == 1 + 12
+    # Assembly INM reaches the physical RFIN pad, downstream of board Rin.
+    assert set(groups["RFIN"]) == {"pin:RFIN", *(f"Cin.2#{k}" for k in range(1, 13))}
+    assert len(groups["RFOUT"]) == 1 + 12
     assert set(groups["VREF"]) == {f"XQref#{u}.{t}" for u in UNITS for t in "CB"} | {"Rb.2", "pin:VREF"}
     assert sum(len(m) for m in groups.values()) == 150 * 3 + 2 + 1 + 2 * 2 * 12 + 7
 

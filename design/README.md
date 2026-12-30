@@ -47,13 +47,10 @@ which is **PROPOSED, not ratified**:
   a lossless match. `Rsho` (1 kΩ, shunt at `RFOUT`) damps the output port at
   the bottom of the swept range, where `Cblock` leaves it a near-lossless
   reactance. `Rdchoke` (150 Ω, in parallel with `Lchoke`) damps the
-  bias-feed/collector resonance below the band. All four are **ideal
-  resistors** (no PDK resistor model, no temperature coefficient, no layout
-  parasitic); the reason each is ideal is that this issue sizes the
-  *network*, and PDK `rpoly` devices would be substituted at layout time
-  with their own model sections. The input shunt sits behind `Cin`, which
-  provides its DC block, so the mirror bias is untouched (DC operating point
-  unchanged: `V(COLL)` 0.8 V, `V(VB)` 0.778 V).
+  bias-feed/collector resonance below the band. [DR 0009](../spec/decision-records/0009-board-stabilisation.md)
+  places all four on the board for this iteration. The simulation models their
+  resistance only. Board node `INM` lands on the die pad marked `RFIN`.
+  `Cin` DC-isolates the input shunt from the mirror bias.
 - **Bias** is an ideal 1 mA reference current into a diode-connected
   `npn13G2` (`Nx=10`), mirrored 1:14 to the array through `Rb`, a PDK
   `rppd` of 0.5 x 1.675 um with its substrate on GND (1.000 kOhm nominal at
@@ -75,8 +72,11 @@ run `xschem` directly. It needs xschem and the pinned SG13G2 PDK
 ```console
 source sim/env.sh
 uvx --from "klayout-tools==0.10.9" klt netlist design/sg13g2-pa.sch \
-    -o design/netlist/sg13g2-pa.spice --rcfile design/xschemrc --block
+    -o design/netlist/sg13g2-pa.spice --rcfile design/xschemrc --block --relative-paths
 ```
+
+The generation command writes a repository-relative schematic path so the
+netlist has the same bytes in different worktrees.
 
 ## Check for drift (non-mutating)
 

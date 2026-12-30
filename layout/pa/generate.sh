@@ -22,7 +22,7 @@
 # #344): XQref as the same Nx unit cells in a row south of the array, Rb and a
 # substrate tap, and the two capacitors Cin (VB to RFIN) and Cblock (RFOUT to
 # COLL), each a 3 x 4 tiling of 74.5 um MIMs (about 100 pF nominal). It draws
-# no Lchoke or Iref (off-chip, decision record 0007). See layout/README.md.
+# the die only. DRs 0007 and 0009 specify the board components and pad mapping.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -154,12 +154,18 @@ python3 -I - "$report" "$out" "$prov_out" "$NETLIST" "$SELF" "$ROUTER" \
 import hashlib, json, os, sys
 report, gds, prov, netlist, script, router, pin, n, units, rows, cols, routing_path = sys.argv[1:]
 sha = lambda p: "sha256:" + hashlib.sha256(open(p, "rb").read()).hexdigest()
+# Bind the same board-to-die projection that is compared by the LVS runset.
+sys.path.insert(0, os.path.dirname(router))
+from lvs_reference import derive
+with open(netlist) as source:
+    die_hash = "sha256:" + hashlib.sha256(derive(source.read()).encode()).hexdigest()
 r = json.load(open(report))
 routing = json.load(open(routing_path))
 rec = {
     "schema_version": 2,
-    "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). Every unit cell of DR 0003's sizing: klt gen bjt_array places Nx PDK npn13G2 unit cells per netlist device (14 x Nx=10, one unit row per Nx and one column per device) and layout/pa/route.py routes them: collectors to COLL, bases to VB, emitters to GND, collector and ground current on TopMetal1 fingers and stacked TopMetal1 + TopMetal2 buses, pin shapes for RFIN, RFOUT, VCC, GND, COLL (GND and COLL on TopMetal2) and VREF; the bias branch XQref (the same Nx unit cells in a row south of the array, collector and base on VREF), Rb (an rppd body stretched to 1 kohm, VB to VREF, substrate on GND) and one ptap substrate tap on GND; and Cin (top plate VB, bottom plate RFIN) and Cblock (top plate COLL, bottom plate RFOUT), each 12 MIM tiles (Metal5 bottom plate, TopMetal1 top plate) of 74.5 um, 100.05 pF nominal from the cmim model parameters, not extracted, the card order of decision record 0008. No Lchoke or Iref is drawn (off-chip, decision record 0007). See layout/README.md.",
+    "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). Every unit cell of DR 0003's sizing: klt gen bjt_array places Nx PDK npn13G2 unit cells per netlist device (14 x Nx=10, one unit row per Nx and one column per device) and layout/pa/route.py routes them: collectors to COLL, bases to VB, emitters to GND, collector and ground current on TopMetal1 fingers and stacked TopMetal1 + TopMetal2 buses, pin shapes for RFIN, RFOUT, VCC, GND, COLL (GND and COLL on TopMetal2) and VREF; the bias branch XQref (the same Nx unit cells in a row south of the array, collector and base on VREF), Rb (an rppd body stretched to 1 kohm, VB to VREF, substrate on GND) and one ptap substrate tap on GND; and Cin (top plate VB, bottom plate RFIN) and Cblock (top plate COLL, bottom plate RFOUT), each 12 MIM tiles (Metal5 bottom plate, TopMetal1 top plate) of 74.5 um, 100.05 pF nominal from the cmim model parameters, not extracted, the card order of decision record 0008. The board supplies Lchoke and Iref (DR 0007) and Rin, Rshm, Rsho and Rdchoke (DR 0009). The die RFIN pad is assembly INM at the junction of Rin, Rshm and Cin. See layout/README.md.",
     "netlist": {"path": netlist, "content_hash": sha(netlist)},
+    "die_reference": {"path": "layout/pa/lvs-reference.spice", "content_hash": die_hash},
     "generator": {
         "script": script,
         "script_content_hash": sha(script),

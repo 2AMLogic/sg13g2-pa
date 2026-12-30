@@ -72,7 +72,7 @@ def stress(t, s, ex, ambient_c, bench):
     vector, so its value is read from the netlist (``bench['rdchoke_ohm']``), never
     hand-copied. ``ic_sense_i`` names the trace carrying the current leaving RFOUT
     into the external load or matching network. At RFOUT this current and the
-    on-chip shunt current together account for the current arriving through Cblock.
+    RFOUT shunt current together account for the current arriving through Cblock.
 
     ``tj_rise_v`` names the trace carrying the representative array device's
     self-heating temperature rise -- derived from the first name
@@ -780,7 +780,7 @@ def main(argv):
           "**Fallback** Output-port cell -- \"50 ohm, **off-chip** output match (stated "
           "boundary)\" -- and only its boundary convention: the chip boundary is stated below, "
           "and by that same spec row a real off-chip network's loss is **not counted as the "
-          "chip's**, so none is modelled here. The **Target** cell (50 ohm, *on-chip* output "
+          "chip's**. Load power includes the effect of any modelled board resistors. The **Target** cell (50 ohm, *on-chip* output "
           "match) stays **unevidenced** while DR 0001 D-1 is open. **This is not a pass/fail "
           f"claim** for any row: it is one cell (`{gdb.PROCESS_NOM}`, {gdb.TEMP_NOM_C:g} C, "
           f"Vcc {gdb.VCC_NOM_V:g} V), and Psat, P1dB and "
@@ -812,13 +812,13 @@ def main(argv):
         ll = net["loadline_cell"]
         w("## Output network and the chip boundary")
         w("")
-        w("**The chip boundary is `RFOUT`** (`design/README.md`: \"`RFOUT` is the off-chip "
-          "match boundary\"). On the **chip** side: the DUT only -- its output array and "
-          "`Lchoke` (ideal), `Cblock` and `Cin`, plus the ideal stabilisation resistors "
-          "`Rin`/`Rshm`/`Rsho`/`Rdchoke` (issue #172, lossy by design). **Off** chip: the "
-          f"sense source `Vbsense`, `Lmatch`, "
-          f"`Cmatch`, `Vlsense` and the {gdb.RL_OHM:g} ohm load. Every off-chip element is "
-          "ideal and lossless.")
+        w("**The chip boundary is `RFOUT`**. The HBTs, `Rb`, `Cblock` and `Cin` are on the die. "
+          "The board supplies `Lchoke` (ideal) and `Iref` (DR 0007). "
+          f"The load branch contains `Vbsense`, `Lmatch`, `Cmatch`, `Vlsense` and the "
+          f"{gdb.RL_OHM:g} ohm load. The L-section is ideal and lossless.")
+        if bench["rsho_ohm"] is not None:
+            w("In the DR 0009 assembly the four stabilisation resistors are on the board. "
+              "The source sees `Rin` before the die pad, and load power excludes dissipation in `Rsho`.")
         w("")
         w("```")
         w(f"COLL --[Cblock {1e12 * net['cblock_f']:g}p, ON CHIP]-- RFOUT |boundary| "
@@ -923,7 +923,7 @@ def main(argv):
     w("")
     if net is not None:
         w(f"The boundary sense `{bench['ic_sense_i']}` measures the current entering the "
-          "off-chip network. Adding the on-chip `Rsho` branch gives the current leaving "
+          "off-chip L-section. Adding any `Rsho` shunt current at RFOUT gives the current leaving "
           "the collector through `Cblock`. Off chip, the boundary current splits again "
           "between `Cmatch` and the load.")
         w("")

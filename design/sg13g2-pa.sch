@@ -9,7 +9,7 @@ E {}
 T {sg13g2-pa  single-stage npn13G2 array PA core, bias and ideal match boundary} -600 -700 0 0 0.6 0.6 {}
 T {Topology: DR 0003 (PROPOSED, not ratified): 14 x npn13G2 Nx=10 in parallel (140 Nx units), single common-emitter stage, no stack, 0.8 V nominal} -600 -650 0 0 0.35 0.35 {}
 T {Passives: Cin and Cblock are PDK cap_cmim (12 x 74.5 um tiles, 100 pF nominal) and Rb a PDK rppd (0.5 x 1.675 um, 1 kohm nominal), DR 0008. Lchoke is IDEAL and off-chip (DR 0007): any Pout/PAE is 'through an ideal inductor'. No inductor model is used (DR 0001 D-1 open)} -600 -620 0 0 0.35 0.35 {}
-T {Stabilisation + input match (issue #172, ideal resistors, lossy by design): Rin 33R series at RFIN, Rshm 56R shunt at INM (input damping + resistive match), Rsho 1k shunt at RFOUT (low-frequency output damping), Rdchoke 150R in parallel with Lchoke (bias-feed damping)} -600 -590 0 0 0.35 0.35 {}
+T {Stabilisation + input match (DR 0009, ideal board resistors, die RFIN pad at INM): Rin 33R series at RFIN, Rshm 56R shunt at INM (input damping + resistive match), Rsho 1k shunt at RFOUT (low-frequency output damping), Rdchoke 150R in parallel with Lchoke (bias-feed damping)} -600 -590 0 0 0.35 0.35 {}
 C {devices/ipin.sym} -600 -500 0 0 {name=p1 lab=RFIN}
 C {devices/opin.sym} -600 -460 0 0 {name=p2 lab=RFOUT}
 C {devices/iopin.sym} -600 -420 0 0 {name=p3 lab=VCC}

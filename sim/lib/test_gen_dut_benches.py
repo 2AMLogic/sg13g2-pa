@@ -39,6 +39,7 @@ def test_ac_decks_carry_the_gmin_convergence_aid(build):
     """
     deck = build()
     assert f".options gmin={gdb.AC_GMIN:g}\n" in deck
+    assert ".nodeset v(x1.vb)=0.7 v(x1.vref)=0.7 v(x2.vb)=0.7 v(x2.vref)=0.7" in deck.splitlines()
     assert gdb.AC_GMIN > 1e-12
     assert gdb.AC_GMIN <= 1e-10
 

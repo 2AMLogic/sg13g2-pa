@@ -10,13 +10,9 @@ netlist (design/netlist/sg13g2-pa.spice), which is not edited.
         the committed reference and provenance are what the committed netlist
         derives to; exit 0 match, 1 drifted
 
-Decision record 0007 fixes the derivation, and only it:
-
-  1. delete the `Lchoke` and `Iref` cards (both are off-chip);
-  2. append `COLL` and `VREF` to the `.subckt` port list, after `GND`, in that
-     order;
-  3. change nothing else.
-
+DR 0007 removes the board choke and bias source and exposes COLL and VREF.
+For a stabilised assembly DR 0009 also removes the four board resistors and
+maps the board's INM (after Rin) to the existing die pad labelled RFIN.
 The run records the source netlist's sha256 and the derived text's, so both
 are written to the provenance file and `--check` re-derives them.
 
@@ -29,6 +25,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 
 SELF = "lvs_reference.py"
@@ -40,7 +37,10 @@ PROVENANCE = "layout/pa/lvs-reference.provenance.json"
 
 PORTS = ("RFIN", "RFOUT", "VCC", "GND")
 ADDED_PORTS = ("COLL", "VREF")
-OFF_CHIP = ("Iref", "Lchoke")
+BIAS_CONNECTIONS = {"Iref": ("VCC", "VREF"), "Lchoke": ("VCC", "COLL")}
+STABILISATION = {"Rin": ("RFIN", "INM"), "Rshm": ("INM", "GND"),
+                 "Rsho": ("RFOUT", "GND"), "Rdchoke": ("VCC", "COLL")}
+STABILISATION_RECORD = "spec/decision-records/0009-board-stabilisation.md"
 STEPS = [
     "delete the Lchoke and Iref cards",
     "append COLL and VREF to the .subckt port list, after GND, in that order",
@@ -48,7 +48,7 @@ STEPS = [
 ]
 
 
-class ShapeError(Exception):
+class ShapeError(ValueError):
     """The netlist is not of the shape decision record 0007 derives from."""
 
     def __init__(self, name, message):
@@ -58,14 +58,26 @@ class ShapeError(Exception):
 
 def _derive(text):
     out, removed, subckts, after_removed = [], [], 0, False
-    for lineno, line in enumerate(text.splitlines(keepends=True), 1):
+    lines = text.splitlines(keepends=True)
+    # Recognise both the original DR 0007 assembly and the board network. Even
+    # a single remaining resistor or INM terminal requires the full new boundary.
+    cards = [line.split() for line in lines if line.strip() and not line.lstrip().startswith("*")]
+    stabilised = any(t[0] in STABILISATION or "INM" in t[1:] for t in cards)
+    off_chip = BIAS_CONNECTIONS | STABILISATION if stabilised else BIAS_CONNECTIONS
+    input_caps = 0
+    for lineno, line in enumerate(lines, 1):
         body = line.rstrip("\r\n")
         eol = line[len(body):]
         tokens = body.split()
         if not tokens or tokens[0].startswith("*"):
             out.append(line)
             continue
-        if tokens[0] in OFF_CHIP:
+        if tokens[0] in off_chip:
+            ends = tuple(tokens[1:3])
+            expected = off_chip[tokens[0]]
+            if ends != expected:
+                raise ShapeError("OFF_CHIP_CONNECTION", f"line {lineno}: {tokens[0]} connects "
+                                 f"{ends}, expected {expected}")
             removed.append(tokens[0])
             after_removed = True
             continue
@@ -85,13 +97,22 @@ def _derive(text):
                     f"{' '.join(PORTS)}",
                 )
             line = body.rstrip() + " " + " ".join(ADDED_PORTS) + eol
+        elif stabilised and tokens[0] == "XCin":
+            if tokens[1:4] != ["VB", "INM", "cap_cmim"]:
+                raise ShapeError("DIE_INPUT_CONNECTION", f"line {lineno}: expected XCin VB INM cap_cmim")
+            input_caps += 1
+            line = re.sub(r"^(\s*XCin\s+VB\s+)INM\b", r"\g<1>RFIN", line)
+        elif stabilised and {"RFIN", "INM"}.intersection(t.upper() for t in tokens[1:]):
+            raise ShapeError("DIE_INPUT_CONNECTION", f"line {lineno}: unexpected input connection: {body}")
         out.append(line)
+    if stabilised and input_caps != 1:
+        raise ShapeError("DIE_INPUT_CONNECTION", f"expected one XCin connected to INM, found {input_caps}")
     if subckts != 1:
         raise ShapeError(
             "SUBCKT_MISSING" if subckts == 0 else "SUBCKT_NOT_UNIQUE",
             f"found {subckts} .subckt lines, expected 1",
         )
-    for name in OFF_CHIP:
+    for name in off_chip:
         count = removed.count(name)
         if count != 1:
             raise ShapeError(
@@ -120,14 +141,19 @@ def _shown(path):
 
 def record(source_path, source, reference_path, reference, removed):
     """Provenance of one derivation: what was derived from what, by hash."""
+    stabilised = "Rin" in removed
+    steps = STEPS.copy()
+    if stabilised:
+        steps[0:1] = ["delete the board cards " + ", ".join(removed),
+                      "connect the Cin bottom plate (assembly INM) to the die pad RFIN"]
     return {
         "schema_version": 1,
         "kind": "lvs-reference-derivation",
-        "description": "LVS reference derived from the committed netlist per decision "
-                       "record 0007; the netlist itself is not edited. Generated by "
-                       "layout/pa/lvs_reference.py, never hand-edited.",
+        "description": "Die LVS reference derived from the assembly netlist by layout/pa/lvs_reference.py.",
         "decision_record": DECISION_RECORD,
-        "steps": STEPS,
+        **({"stabilisation_record": STABILISATION_RECORD,
+            "die_pin_to_assembly_net": {"RFIN": "INM"}} if stabilised else {}),
+        "steps": steps,
         "source": {"path": _shown(source_path), "content_hash": _digest(source)},
         "reference": {"path": _shown(reference_path), "content_hash": _digest(reference)},
         "removed_cards": removed,

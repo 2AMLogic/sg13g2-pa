@@ -23,12 +23,17 @@ own label for the net (`pin:<net>`).
   of the CAP_TILES MIM tiles (`Cin.1#1` ... `Cin.2#12`), so a plate that is
   open between tiles shows up as a split net.
 
-Every other card (Lchoke, Iref) is read and adds no probe: they are off-chip
-(decision record 0007).
+The LVS derivation checks the board connections and supplies the die net
+names before grouping probes (DRs 0007 and 0009).
 """
 import json
 import re
+from pathlib import Path
 import sys
+
+# The CLI is also invoked with python -I.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lvs_reference import derive
 
 TERMINALS = ("C", "B", "E")
 DRAWN = re.compile(r"^XQ([0-9]+|ref)$")
@@ -64,7 +69,7 @@ def parse(text):
 
 def expected_groups(text):
     """Net name -> probe names that must form exactly one extracted cluster."""
-    doc = parse(text)
+    doc = parse(derive(text))
     if not doc["devices"]:
         raise ValueError("no drawn XQ<n> npn13G2 device in the netlist")
     groups = {net: set() for net in doc["ports"]}

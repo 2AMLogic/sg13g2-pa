@@ -230,8 +230,8 @@ klayout -b -r "$PDK_ROOT/ihp-sg13g2/libs.tech/klayout/tech/drc/rule_decks/sg13g2
 
 `generate.sh` runs `route.py --check-rules` on every stream it writes, so
 `--check` covers it too. `lvs_reference.py --check` needs no PDK: it exits
-`0` when `pa/lvs-reference.spice`, the LVS reference decision record 0007
-derives from the committed netlist, and its provenance still reproduce. The
+`0` when `pa/lvs-reference.spice`, the die reference derived from the committed netlist
+under DRs 0007 and 0009, and its provenance still reproduce. The
 `klt lvs` line is the closing LVS run of T1 item 4 (the PDK's own runset,
 `reference.form: "subckt-call"`); it reads the request from the repository
 root so its paths resolve there, and `klt lvs --check
@@ -285,6 +285,12 @@ Stated for the committed stream, GDS sha256 `69cc51cc...` (2026-12-25, `klt`
   deferred (decision record 0001, D-1); no inductor model or spiral is built.
   The record states the LVS reference derivation (delete both cards, append
   `COLL` and `VREF` to the port list); the netlist is not edited.
+- **Stabilisation network on the board.** The board input reaches the die pad
+  labelled `RFIN` through `Rin`. The die pad is `INM` in the assembly.
+  The LVS derivation checks the connections of `Rin`, `Rshm`, `Rsho` and
+  `Rdchoke`, removes their board cards, and maps the bottom of `Cin` to the die
+  pad. The terminal-probe expectation uses this same die reference.
+  [DR 0009](../spec/decision-records/0009-board-stabilisation.md)
 - **One substrate tap is drawn, adequacy is not shown.** The HBTs' fourth
   (substrate) terminal is tied to `GND` through one `ptap`; no guard ring and
   no substrate-resistance estimate backs it.
@@ -296,7 +302,7 @@ Stated for the committed stream, GDS sha256 `69cc51cc...` (2026-12-25, `klt`
   net; `pa/nets.py` derives the expectation from the netlist (`Nx` units per
   device, the cards' plate order, the resistor's substrate node) and compares
   the probes' `cluster_id`s with it. Record:
-  `reports/connectivity-klt-0.10.9-20261225.json`, **508 of 508 probes
+  `reports/connectivity-klt-0.10.9-20261230.json`, **508 of 508 probes
   found, 0 problems**: `COLL` in exactly one cluster holding its 140
   collectors, `Cblock`'s 12 top-plate probes and its label; `VB` its 140
   bases, `Rb.1`, `Cin`'s 12 top-plate probes and its label; `RFIN` `Cin`'s 12

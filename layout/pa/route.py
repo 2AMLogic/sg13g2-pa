@@ -72,7 +72,7 @@ TM_RSH = {"TopMetal1": 0.018, "TopMetal2": 0.011}
 TM_SHARE = {k: round((1 / v) / sum(1 / x for x in TM_RSH.values()), 4) for k, v in TM_RSH.items()}
 INSTANCE_NAME = re.compile(r"^XQ([0-9]+|ref)$")
 PROBE_TEXT = re.compile(r"^(Rb\.[12]|TAP\.B|(Cin|Cblock)\.[12]#[0-9]+)$")
-# Capacitor terminal -> (net, plate). Netlist (DR 0008): `XCin VB RFIN`, `XCblock COLL RFOUT`. The
+# Capacitor terminal -> (die net, plate). Die RFIN is assembly INM (DR 0009). Reference: `XCin VB RFIN`, `XCblock COLL RFOUT`. The
 # PDK's LVS reader takes a cap_cmim card's nodes as mim_top, mim_btm in that order, so terminal 1 is
 # the top plate (TopMetal1, the internal side) and terminal 2 the bottom plate (Metal5, the pad side).
 CAP_PLATES = {"Cin.1": ("VB", "TopMetal1"), "Cin.2": ("RFIN", "Metal5"),

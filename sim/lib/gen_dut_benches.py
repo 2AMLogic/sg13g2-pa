@@ -874,7 +874,7 @@ def psat_bench(variant="bare", text=None):
     ``psat_record.py`` reads the bench name, the load and harmonic-termination prose
     and the extraction nodes from here. `i(vlsense)` measures the load current
     in both variants. The matched bench also needs `i(vbsense)` at the input
-    of the L-section. Adding the current through the on-chip Rsho to either
+    of the L-section. Adding the current through the board Rsho to either
     variant's boundary current gives the current through Cblock.
     ``tj_rise_v`` is the same trace for both variants (one DUT, one representative
     device): the one each `.save` line names and `stress()` looks up, derived by
@@ -965,11 +965,11 @@ def psat_deck(variant="bare"):
                 "  (the DEFAULT harmonic terminations: ideal 50 ohm, labelled so).",
                 "Output network: Lchoke IDEAL (no inductor model); Cblock and Cin are PDK cap_cmim",
                 "  and Rb a PDK rppd (decision record 0008), nominal figures at the cell's corner;",
-                "  the stabilisation resistors Rin/Rshm/Rsho/Rdchoke are ideal, lossy by design.",
+                "  the board resistors Rin/Rshm/Rsho/Rdchoke are ideal and dissipate power (DR 0009).",
                 "P_DC = full supply Vcc power, bias reference included (Iref is an ideal source from Vcc).",
                 "Per-device I_C closes KCL at COLL and RFOUT as (i(Lchoke) + (v(VCC)-v(COLL))/Rdchoke -",
                 "  i(Vlsense) - v(RFOUT)/Rsho) / N_UNITS: Rdchoke (issue #172) is the fourth branch on",
-                "  COLL and Rsho takes part of Cblock's current before the chip boundary.",
+                "  COLL and the board shunt Rsho takes part of Cblock's current at RFOUT.",
                 "Load current is measured through the 0 V source Vlsense (into the load);",
                 "supply current through Vcc (delivered = -i(vcc)); input current is -i(bs).",
             ],
@@ -1001,10 +1001,10 @@ Rl outl 0 {RL_OHM:g}
             f"  `alter vcc=` per unit, the deck's own Vcc line is the {VCC_NOM_V:g} V nominal.",
             "",
             "CHIP BOUNDARY IS RFOUT (node `out`; design/README.md). On the chip side:",
-            "  the DUT only (Lchoke ideal; Cblock, Cin PDK cap_cmim; Rb PDK rppd, DR 0008;",
-            "  plus the ideal stabilisation resistors Rin/Rshm/Rsho/Rdchoke).",
-            "  Off chip: Vbsense, Lmatch, Cmatch,",
-            f"  Vlsense and the {RL_OHM:g} ohm load below -- all IDEAL and LOSSLESS (no Q, no",
+            "  the HBTs, Cblock, Cin and Rb (PDK devices, DR 0008). The DUT subcircuit",
+            "  also contains the board choke, bias source and lossy resistors Rin/Rshm/Rsho/Rdchoke",
+            "  (DRs 0007 and 0009). The input plane is before Rin. The L-section, Vbsense,",
+            f"  Vlsense and the {RL_OHM:g} ohm load are off chip. Lmatch and Cmatch are IDEAL and LOSSLESS (no Q, no",
             "  self-resonance, no inductor model). This bench evidences the spec's FALLBACK",
             "  Output-port cell (`50 ohm, off-chip output match (stated boundary)`) and its",
             "  convention that an off-chip network's loss is NOT counted as the chip's.",
@@ -1060,7 +1060,7 @@ Rl outl 0 {RL_OHM:g}
             f"  P_out, H2, H3 from the load's own V and I ({b['p_out_v']}, {b['p_out_i']}) --",
             "    the spec's `DFT of the load voltage/current`. Vlsense is 0 V, so",
             "    v(outl) == v(oload) and the pair is co-located at the resistor.",
-            f"  Per-device I_C from the CHIP BOUNDARY ({b['ic_sense_i']}, through Vbsense at",
+            f"  Per-device I_C uses the L-section branch current ({b['ic_sense_i']}, through Vbsense at",
             "    RFOUT) = the current past Rsho, so KCL at COLL and RFOUT is (i(Lchoke) + ",
             "    (v(VCC)-v(COLL))/Rdchoke - i(Vbsense) - v(RFOUT)/Rsho) / "
             f"{net['n_units']}.",
@@ -1079,14 +1079,14 @@ Vamp amp 0 dc 0.1
 Bs src 0 V = v(amp)*sin(2*3.14159265358979*{F0_HZ:.8g}*time)
 Rs src in {RS_OHM:g}
 Xdut in out vcc 0 sg13g2-pa
-* ---- chip boundary: everything below this line is OFF CHIP and IDEAL ----
+* ---- L-section and load branch at the RFOUT pad, in parallel with board Rsho ----
 Vbsense out onet 0
 Lmatch onet oload {_eng(net['ls_h'])}
 Cmatch oload 0 {_eng(net['cp_f'])}
 Vlsense oload outl 0
 Rl outl 0 {RL_OHM:g}
 * Saved set: the load's own V and I (v(outl)/i(vlsense)) for P_out and the harmonics, the
-* chip-boundary current (i(vbsense)) for per-device I_C, the port/supply waveforms for
+* L-section branch current (i(vbsense)) for per-device I_C, the port/supply waveforms for
 * rf_extract, and the collector/base nodes plus the self-heating temperature node of the
 * first array device (the {net['n_units']} devices share COLL/VB and are identical, so one is
 * representative; the record says so).
@@ -1145,9 +1145,9 @@ def _ac_deck(title, extra_header):
         f"  own Vcc line is the {VCC_NOM_V:g} V nominal). The bias is the DUT's own mirror.",
         "Output network: Lchoke IDEAL (no inductor model); Cblock and Cin are PDK cap_cmim and",
         "  Rb a PDK rppd (decision record 0008), nominal figures at the cell's corner; the",
-        "  stabilisation resistors Rin/Rshm/Rsho/Rdchoke are ideal, lossy by design.",
-        f"DC solve: `.options gmin={AC_GMIN:g}` -- convergence aid (issue #188): keeps the 125 C",
-        "  stepping singular matrix away without moving the OP or the sweep.",
+        "  board resistors Rin/Rshm/Rsho/Rdchoke are ideal and dissipate power (DR 0009).",
+        f"DC solve: .options gmin={AC_GMIN:g} (issue #188). Start VB and VREF of both copies",
+        "  near forward bias. The .nodeset is released before linearisation.",
     ])
     body = f"""Vcc vcc 0 dc {VCC_NOM_V}
 Vs1 s1 0 dc 0 ac 1
@@ -1159,6 +1159,7 @@ Rs2 s2 out2 {RL_OHM:g}
 X2 in2 out2 vcc 0 sg13g2-pa
 Rt2 in2 0 {RS_OHM:g}
 .options gmin={AC_GMIN:g}
+.nodeset v(x1.vb)=0.7 v(x1.vref)=0.7 v(x2.vb)=0.7 v(x2.vref)=0.7
 .save v(in1) v(out1) v(s1) v(in2) v(out2) v(s2)
 """
     return h + dut_block() + body

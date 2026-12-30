@@ -190,11 +190,13 @@ deferred. No inductor model is used or needed.
 
 | Side | Elements |
 |---|---|
-| **On chip** | the DUT, including the output array, `Cblock`, `Cin` and the stabilisation resistors. `Lchoke` is in the simulated DUT but is off chip (decision record 0007) |
+| **On chip** | HBT array and mirror, `Rb`, `Cin`, `Cblock` and substrate tap |
+| **Board components in the DUT subcircuit** | `Lchoke`, `Iref` (DR 0007) and `Rin`, `Rshm`, `Rsho`, `Rdchoke` (DR 0009). `RFIN` is the board input. `INM` lands on the die pad labelled `RFIN`. Both AC and transient input measurements include the resistive match. |
 | **Off chip** | `Vbsense` (a 0 V boundary sense), `Lmatch`, `Cmatch`, `Vlsense`, the 50 ohm load -- all **ideal and lossless**: no Q, no self-resonance |
 
 By that same spec row, a real off-chip network's loss is **not counted as the chip's**,
-which is why none is modelled. The record says all of this, and makes no pass claim.
+so the study labels its measurement planes. The simulated load power and PAE include
+the effect of the lossy board resistors. The L-section itself is lossless.
 
 Element values are **derived in `lib/gen_dut_benches.py` (`match_network`), never
 tuned**: the resistance is the load-line record's own array-independent
@@ -216,7 +218,7 @@ in `psat_bench(variant)` and read from there by `psat_record.py` rather than ass
   PAE with the bare-50-ohm record's.
 - **Both extraction nodes move.** `P_out` and the harmonics come from the 50 ohm
   resistor's own V and I. The `RFOUT` boundary sense measures the current entering
-  the off-chip network. Adding the on-chip `Rsho` current gives the current through
+  the off-chip L-section. Adding the board `Rsho` current gives the current through
   `Cblock`. Subtract that sum from the currents arriving through `Lchoke` and
   `Rdchoke` and divide by the device count to get per-device collector current.
 
