@@ -9,6 +9,14 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-29
+
+- **PR #411**: chore(loom): resync installed Loom to v0.20.203
+- **PR #410**: sim: declare the smoke benches' capacity wait in their requests
+- **PR #409**: chore(loom): resync installed Loom to v0.20.200
+- **PR #407**: chore(loom): resync installed Loom to v0.20.199
+- **Issue #112** (closed): Declare the smoke benches' capacity wait in their requests: run_smoke.sh's KLT_SIM_BACKEND guard re-forks klt's backend resolution
+
 ### 2026-12-28
 
 - **PR #406**: chore(loom): resync installed Loom to v0.20.196
