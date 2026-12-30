@@ -1,0 +1,472 @@
+{
+  "schema_version": 3,
+  "netlist": {
+    "path": "sim/device-npn13g2/corners/20261230-074344-5b1e2c26/inputs/ft.spice",
+    "scope": "repo"
+  },
+  "status": "pass",
+  "corner_count": 9,
+  "passed": 9,
+  "failed": 0,
+  "errored": 0,
+  "inconclusive": 0,
+  "diagnostic_counts": {
+    "by_code": {
+      "dc_homotopy_recovery": 3
+    },
+    "by_severity": {
+      "info": 3
+    },
+    "corners_with_diagnostics": 3
+  },
+  "metrics": {
+    "sim__corner__count": 9,
+    "sim__corner__passed_count": 9,
+    "sim__corner__failed_count": 0,
+    "sim__corner__errored_count": 0,
+    "sim__corner__inconclusive_count": 0
+  },
+  "environment": {
+    "engine": "ngspice",
+    "engine_version": "47",
+    "ngspice_binary": "/usr/local/bin/ngspice",
+    "engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Sat Dec 26 16:39:28 UTC 2026\n******",
+      "binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c",
+      "probe": "ok",
+      "reason": null
+    },
+    "ngspice_init": {
+      "source": "runner",
+      "lines": null,
+      "sha256": null
+    },
+    "models_lib": {
+      "path": null,
+      "scope": "absent"
+    },
+    "models_lib_sha256": null,
+    "models_lib_sha256_scope": "client",
+    "netlist_sha256": "bc6286531d62f0f6aaca9aa860510bf9ad7fba3e79fceecd85ed4d64a1c6bb79",
+    "netlist_sha256_scope": "staged",
+    "netlist_closure": [
+      {
+        "path": "sim/device-npn13g2/corners/20261230-074344-5b1e2c26/inputs/ft.spice",
+        "scope": "repo",
+        "sha256": "bc6286531d62f0f6aaca9aa860510bf9ad7fba3e79fceecd85ed4d64a1c6bb79"
+      }
+    ],
+    "netlist_closure_scope": "staged",
+    "netlist_identity": "sha256:34340ded1537c3cbbe226334d56ac6a61a39e5ee0490034b161553a1719e6aff",
+    "corner_section_libs": [
+      {
+        "name": "cornerHBT.lib",
+        "path": null,
+        "scope": "external",
+        "sha256": "bae3d705445de8d6b8de4aa798a0e3e5e7cab617d6495d9c56473bc5377de462"
+      }
+    ],
+    "remote": {
+      "provider": "aws-batch-fleet",
+      "job_id": "klt-sim-19cd211e7ad4",
+      "image_profile": "sim",
+      "region": "us-east-1",
+      "instance_id": "i-0d99b10a251b66b13",
+      "instance_type": "c6i.4xlarge",
+      "availability_zone": "us-east-1b",
+      "ami_id": "ami-00f5f0a43cd344b55",
+      "lifecycle": "spot",
+      "spot": true,
+      "state": "done",
+      "exit_code": "0",
+      "concurrency": "1",
+      "physical_cores": "8",
+      "elapsed_seconds": 11,
+      "client_submitted_at": "2026-12-30T07:45:46.997926Z",
+      "client_launched_at": "2026-12-30T07:47:12.244830Z",
+      "client_status_terminal_at": "2026-12-30T07:47:43.782505Z",
+      "client_collected_at": "2026-12-30T07:47:44.676944Z",
+      "runner_netlist_closure": [
+        {
+          "sha256": "bc6286531d62f0f6aaca9aa860510bf9ad7fba3e79fceecd85ed4d64a1c6bb79"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
+      "runner_klt_version": "0.10.9",
+      "client_klt_version": "0.10.0",
+      "runner_compatibility": "match",
+      "runner_request_features": {
+        "required": [
+          "corners.process[].sections[]",
+          "options.ngspice_init"
+        ],
+        "missing": [],
+        "status": "supported"
+      },
+      "worker_environment": {
+        "capture": "ok",
+        "simulator": {
+          "requested_binary": "ngspice",
+          "binary_source": "PATH",
+          "selected_path": "/usr/local/bin/ngspice",
+          "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Sat Dec 26 16:39:28 UTC 2026\n******\n",
+          "version_probe": "ok",
+          "binary_sha256": "8b94cdad49b3cf0e3ff5ce20421ac44e9051e6aa4f1756d1d6144542ac3aaa3c"
+        },
+        "pdk": {
+          "variant": "ihp-sg13g2",
+          "root": "/opt/pdk",
+          "stamp_scheme": null,
+          "stamp_sha256": null,
+          "stamp_text": null,
+          "models_staged": false,
+          "stamp_scope": "executed",
+          "install": {
+            "sha256": "db6e037261ae9fa06b4c4e55f68e11ade71d1adf43c3a02e9c8be6bedd415342",
+            "version": "0.3.0",
+            "via": null,
+            "synced": null
+          },
+          "store_layout": "flat"
+        },
+        "cpu_model": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+        "omp_num_threads": null,
+        "image_manifest": null,
+        "model_inputs": null,
+        "diagnostics": [
+          "pdk stamp unreadable: FileNotFoundError"
+        ],
+        "pdk_stamp_comparison": {
+          "status": "not_comparable",
+          "reason": "worker_stamp_unavailable"
+        },
+        "ngspice_init": {
+          "source": "request",
+          "lines": [
+            "set num_threads=1",
+            "set numdgt=8"
+          ],
+          "sha256": "sha256:b288ad19099f8366fa75508b4758b74be7647c23cf5b195c2d99ce3a6c7be877"
+        },
+        "threads_per_worker": 1,
+        "engine_build_comparison": {
+          "status": "mismatch",
+          "warning": "the worker's ngspice --version banner differs from the local binary's; build options (e.g. FFT linkage) may differ, so results derived from them can differ from a local run",
+          "digest": "mismatch"
+        }
+      },
+      "runner_model_inputs": null,
+      "runner_models_lib_sha256": null,
+      "runner_corner_section_libs": [
+        {
+          "name": "cornerHBT.lib",
+          "sha256": "bae3d705445de8d6b8de4aa798a0e3e5e7cab617d6495d9c56473bc5377de462"
+        }
+      ],
+      "runner_osdi_preload": null,
+      "job_ceiling": {
+        "basis": "conservative_serial_bound",
+        "unit_count": 9,
+        "job_unit_count": 9,
+        "per_unit_timeout_s": 300,
+        "overhead_s": 120.0,
+        "job_bound_s": 2820.0,
+        "max_job_seconds": 3600.0,
+        "max_job_seconds_source": "fleet_config",
+        "exceeds_ceiling": false,
+        "check": "warn",
+        "max_units_per_job": 11,
+        "recommended_hosts": 1,
+        "image_profile": "sim"
+      },
+      "models_lib_comparison": {
+        "status": "not_comparable",
+        "reason": "no_models_lib"
+      },
+      "corner_section_libs_comparison": {
+        "status": "match"
+      }
+    },
+    "engine_host": "worker",
+    "client_ngspice_binary": "/home/ubuntu/.local/bin/ngspice",
+    "client_engine_build": {
+      "version_banner": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Fri Nov 13 23:19:32 UTC 2026\n******",
+      "binary_sha256": "39ca1adb826660324c3626f72bd946ec40704f0f3fc8e243c623f76e24b3eee2",
+      "probe": "ok",
+      "reason": null
+    },
+    "backend": {
+      "resolved": "batch",
+      "source": "env",
+      "requested": "batch"
+    }
+  },
+  "coverage": {
+    "corners_simulated": 9,
+    "measurements_declared": 0,
+    "measurements_with_limits": 0,
+    "unrecognized_limit_keys": [],
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "corner:[0,\"hbt_typ/novdd/-40C\"]/waveform_capture",
+      "corner:[1,\"hbt_typ/novdd/27C\"]/waveform_capture",
+      "corner:[2,\"hbt_typ/novdd/125C\"]/waveform_capture",
+      "corner:[3,\"hbt_bcs/novdd/-40C\"]/waveform_capture",
+      "corner:[4,\"hbt_bcs/novdd/27C\"]/waveform_capture",
+      "corner:[5,\"hbt_bcs/novdd/125C\"]/waveform_capture",
+      "corner:[6,\"hbt_wcs/novdd/-40C\"]/waveform_capture",
+      "corner:[7,\"hbt_wcs/novdd/27C\"]/waveform_capture",
+      "corner:[8,\"hbt_wcs/novdd/125C\"]/waveform_capture"
+    ],
+    "skipped": [],
+    "inapplicable": [],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": [],
+    "capture_only": true
+  },
+  "provenance": {
+    "klt_version": "0.10.0",
+    "klt_git_commit": "9152898a2cde84ba0ec2d95b1053ba3274053108",
+    "klt_reinstall_spec": "klayout-tools==0.10.0",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "ihp-sg13g2",
+      "source": "PDK_ROOT environment variable",
+      "version": "fetched:0.3.0",
+      "install": {
+        "sha256": "b3943b5757f106b62bf54d3477f76e4ea6deed9ff3e9772dab598e03b9f4b863",
+        "version": "0.3.0",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T07:18:05Z"
+      },
+      "store_layout": "flat"
+    },
+    "deck": null,
+    "input": {
+      "content_hash": "sha256:bc6286531d62f0f6aaca9aa860510bf9ad7fba3e79fceecd85ed4d64a1c6bb79",
+      "role": "netlist"
+    }
+  },
+  "measurements": [],
+  "corners": [
+    {
+      "corner_id": "hbt_typ/novdd/-40C",
+      "process": "hbt_typ",
+      "supply_v": {},
+      "temperature_c": -40,
+      "status": "pass",
+      "runtime_s": 0.18,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_typ_novdd_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_typ_novdd_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_typ_novdd_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_typ_novdd_n40C/corner.cir",
+        "raw_bytes": 24949
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "hbt_typ/novdd/27C",
+      "process": "hbt_typ",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.229,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_typ_novdd_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_typ_novdd_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_typ_novdd_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_typ_novdd_27C/corner.cir",
+        "raw_bytes": 24971
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "hbt_typ/novdd/125C",
+      "process": "hbt_typ",
+      "supply_v": {},
+      "temperature_c": 125,
+      "status": "pass",
+      "runtime_s": 0.224,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_typ_novdd_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_typ_novdd_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_typ_novdd_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_typ_novdd_125C/corner.cir",
+        "raw_bytes": 24979
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "hbt_bcs/novdd/-40C",
+      "process": "hbt_bcs",
+      "supply_v": {},
+      "temperature_c": -40,
+      "status": "pass",
+      "runtime_s": 0.22,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_bcs_novdd_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_bcs_novdd_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_bcs_novdd_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_bcs_novdd_n40C/corner.cir",
+        "raw_bytes": 24953
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "hbt_bcs/novdd/27C",
+      "process": "hbt_bcs",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.224,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_bcs_novdd_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_bcs_novdd_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_bcs_novdd_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_bcs_novdd_27C/corner.cir",
+        "raw_bytes": 24976
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "hbt_bcs/novdd/125C",
+      "process": "hbt_bcs",
+      "supply_v": {},
+      "temperature_c": 125,
+      "status": "pass",
+      "runtime_s": 0.221,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_bcs_novdd_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_bcs_novdd_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_bcs_novdd_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_bcs_novdd_125C/corner.cir",
+        "raw_bytes": 24991
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "hbt_wcs/novdd/-40C",
+      "process": "hbt_wcs",
+      "supply_v": {},
+      "temperature_c": -40,
+      "status": "pass",
+      "runtime_s": 0.179,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_wcs_novdd_n40C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_wcs_novdd_n40C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_wcs_novdd_n40C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_wcs_novdd_n40C/corner.cir",
+        "raw_bytes": 24941
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "hbt_wcs/novdd/27C",
+      "process": "hbt_wcs",
+      "supply_v": {},
+      "temperature_c": 27,
+      "status": "pass",
+      "runtime_s": 0.221,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_wcs_novdd_27C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_wcs_novdd_27C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_wcs_novdd_27C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_wcs_novdd_27C/corner.cir",
+        "raw_bytes": 24953
+      },
+      "monte_carlo": null
+    },
+    {
+      "corner_id": "hbt_wcs/novdd/125C",
+      "process": "hbt_wcs",
+      "supply_v": {},
+      "temperature_c": 125,
+      "status": "pass",
+      "runtime_s": 0.066,
+      "engine_exit_code": 0,
+      "engine_killed_by_signal": null,
+      "measurements": [],
+      "diagnostics": [
+        {
+          "severity": "info",
+          "code": "dc_homotopy_recovery",
+          "recovered_via": "dynamic_gmin_stepping",
+          "message": "DC operating point recovered via dynamic gmin stepping"
+        }
+      ],
+      "artifacts": {
+        "log": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_wcs_novdd_125C/ngspice.log",
+        "raw": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_wcs_novdd_125C/waveform.raw",
+        "waveform": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_wcs_novdd_125C/waveform.raw.json",
+        "deck": "/home/ubuntu/GitHub/sg13g2-pa/.loom/worktrees/pr-211/sim/device-npn13g2/corners/20261230-074344-5b1e2c26/ft/hbt_wcs_novdd_125C/corner.cir",
+        "raw_bytes": 24969
+      },
+      "monte_carlo": null
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "batch_ngspice_init_unverified",
+      "severity": "warning",
+      "feature": "options.ngspice_init",
+      "simulator_application": "unverified",
+      "jobs": [
+        {
+          "job_id": "klt-sim-19cd211e7ad4",
+          "fleet_index": null,
+          "request_identity": "digest_reported"
+        }
+      ],
+      "message": "Worker reports do not confirm that ngspice applied options.ngspice_init. Jobs marked digest_reported reported the requested init contents. For jobs marked unverified, the request identity is also unknown."
+    }
+  ]
+}

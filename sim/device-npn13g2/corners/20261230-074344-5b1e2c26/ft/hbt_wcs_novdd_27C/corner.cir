@@ -1,0 +1,14 @@
+* klt sim -- generated corner deck, do not edit
+.lib /opt/pdk/ihp-sg13g2/libs.tech/ngspice/models/cornerHBT.lib hbt_wcs
+.include /var/tmp/eda-job-klt-sim-19cd211e7ad4/inputs/netlist.cir
+.temp 27
+.control
+set filetype=ascii
+ac lin 3 20e9 50e9
+write /var/tmp/eda-job-klt-sim-19cd211e7ad4/outputs/artifacts/hbt_wcs_novdd_27C/waveform.raw
+if length(frequency) > 0
+display frequency
+end
+quit
+.endc
+.end
