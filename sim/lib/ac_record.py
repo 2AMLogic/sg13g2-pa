@@ -72,7 +72,17 @@ def _stabilised(deck):
     return bool(dut) and bool(re.search(r"^\s*rdchoke\s", dut[1], re.I | re.M))
 
 
-def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path, models):
+def _network_md(stabilised):
+    """What a matrix record says about the input network of the measured DUT."""
+    if stabilised:
+        return ("The issue-#172 stabilisation resistors `Rin`/`Rshm`/`Rsho`/`Rdchoke` are "
+                "ideal and lossy by design; the input match they give is resistive.")
+    return ("The network is not matched (placeholder passives), so a poor S11 is the "
+            "honest bench output.")
+
+
+def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path, models,
+                   stabilised=False):
     """The PVT-matrix record (issue #173): one row per declared cell, graded
     against the RATIFIED rows, labelled provisional while the Supply row is
     DRAFT. Full per-frequency sweeps stay in the klt artifacts."""
@@ -106,8 +116,7 @@ def _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path, mod
       "below is a pass claim; each is a per-cell finding.")
     w("")
     w("**Simulated** (ngspice). The DUT's `Lchoke` is **ideal** (lossless, no "
-      f"self-resonance, no inductor model). {models} The network "
-      "is not matched (placeholder passives), so a poor S11 is the honest bench output.")
+      f"self-resonance, no inductor model). {models} " + _network_md(stabilised))
     w("")
     w("## Conditions")
     w("")
@@ -221,7 +230,8 @@ def main(argv):
     models = model_summary(rep, deck)
     stabilised = _stabilised(deck)
     if len(rep.get("corners", [])) != 1:
-        return _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path, models)
+        return _render_matrix(kind, rid, git_sha, dirty, klt_v, ng_v, rep, report_path, models,
+                              stabilised)
     corner = rep["corners"][0]
     if corner.get("status") != "pass":
         print(f"ac_record.py: corner status {corner.get('status')!r}", file=sys.stderr)

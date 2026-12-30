@@ -190,7 +190,7 @@ deferred. No inductor model is used or needed.
 
 | Side | Elements |
 |---|---|
-| **On chip** | the DUT, including the output array, `Lchoke`, `Cblock`, `Cin` and the four stabilisation resistors |
+| **On chip** | the DUT, including the output array, `Cblock`, `Cin` and the stabilisation resistors. `Lchoke` is in the simulated DUT but is off chip (decision record 0007) |
 | **Off chip** | `Vbsense` (a 0 V boundary sense), `Lmatch`, `Cmatch`, `Vlsense`, the 50 ohm load -- all **ideal and lossless**: no Q, no self-resonance |
 
 By that same spec row, a real off-chip network's loss is **not counted as the chip's**,

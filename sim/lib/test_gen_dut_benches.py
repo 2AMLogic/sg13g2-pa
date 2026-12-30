@@ -855,3 +855,38 @@ def test_ac_gain_request_is_built_from_ac_gain_analysis(monkeypatch):
     monkeypatch.setattr(gdb, "ac_gain_analysis", lambda: dict(sentinel))
     assert gdb.ac_gain_request()["analysis"] == sentinel
     assert gdb.ac_stability_request()["analysis"] != sentinel
+
+
+# --- shunt branches come from the measured DUT, never the live netlist -------
+
+def _without_shunts(text):
+    return "\n".join(ln for ln in text.splitlines()
+                     if not ln.startswith(("Rsho ", "Rdchoke "))) + "\n"
+
+
+@pytest.mark.parametrize("variant", ["bare", "match"])
+def test_psat_bench_of_a_deck_without_shunts_has_no_shunt_terms(variant):
+    bench = gdb.psat_bench(variant, text=_without_shunts(gdb.netlist_text()))
+    assert bench["rdchoke_ohm"] is None and bench["rsho_ohm"] is None
+    assert "Rdchoke" not in bench["ic_formula_md"]
+    assert "Rsho" not in bench["ic_formula_md"]
+
+
+def test_archived_network_replay_ignores_the_live_shunts(monkeypatch):
+    net = gdb.match_network()
+    del net["shunts"]
+    before = gdb.match_load_facts(net)
+    z = {r.label: r for r in gdb.match_impedances(net)}["3 f0"]
+    assert z.z_rfout == z.z_external
+    assert z.z_coll == pytest.approx(z.z_coll_target, rel=1e-12)
+    live = gdb.netlist_text().replace("Rsho RFOUT GND 1k", "Rsho RFOUT GND 5")
+    monkeypatch.setattr(gdb, "netlist_text", lambda: live)
+    assert gdb.match_load_facts(net) == before
+
+
+def test_recorded_shunts_reproduce_after_the_live_shunts_change(monkeypatch):
+    net = gdb.match_network()
+    before = gdb.match_load_facts(net)
+    live = gdb.netlist_text().replace("Rsho RFOUT GND 1k", "Rsho RFOUT GND 5")
+    monkeypatch.setattr(gdb, "netlist_text", lambda: live)
+    assert gdb.match_load_facts(net) == before

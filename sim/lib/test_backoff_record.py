@@ -322,10 +322,10 @@ def test_conditions_are_the_recorded_ones_across_a_live_dut_change(tmp_path, mon
         (tmp_path / "before" / "29991231-000000-ffffff-match.json").read_text())["dut"]["netlist_sha256"]
     rc2, md2, _ = _run(tmp_path / "after", source)
     assert rc == rc2 == 0 and md2 == md
-    # The collector figure is the recorded network's with the DUT's shunt branches
-    # (Rsho at RFOUT, Rdchoke || Lchoke at COLL; issue #172), not the bare
-    # external-plus-`Cblock` target (0.49 +15.19j ohm).
-    assert "2.20 +14.81j ohm at 2 f0" in md2
+    # The source network predates the #172 shunts, so the replay states the load
+    # that run had, with no `Rsho`/`Rdchoke` borrowed from the live netlist.
+    assert "0.49 +15.19j ohm at 2 f0" in md2
+    assert "0.22 +27.15j ohm at 3 f0" in md2
 
 
 def test_at_psat_ranges_are_rendered_when_no_cell_reaches_back_off(tmp_path):

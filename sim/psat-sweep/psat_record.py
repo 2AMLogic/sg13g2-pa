@@ -85,8 +85,9 @@ def stress(t, s, ex, ambient_c, bench):
     m = (t >= t0 * (1 - 1e-9)) & (t <= t1 * (1 + 1e-9))
     vc = s["v(xdut.coll)"][m]
     vb = s["v(xdut.vb)"][m]
-    i_rdchoke = (s["v(vcc)"][m] - s["v(xdut.coll)"][m]) / bench["rdchoke_ohm"]
-    i_rsho = s["v(out)"][m] / bench["rsho_ohm"]
+    i_rdchoke = 0.0 if bench["rdchoke_ohm"] is None else (
+        s["v(vcc)"][m] - s["v(xdut.coll)"][m]) / bench["rdchoke_ohm"]
+    i_rsho = 0.0 if bench["rsho_ohm"] is None else s["v(out)"][m] / bench["rsho_ohm"]
     ic = (s["i(l.xdut.lchoke)"][m] + i_rdchoke - s[bench["ic_sense_i"]][m] - i_rsho) / N_UNITS
     tj_rise = s[bench["tj_rise_v"]][m]
     vcb = vc - vb

@@ -666,6 +666,21 @@ def lchoke_henries(text=None):
     return _spice_value(hits[0])
 
 
+def shunt_branches(text=None):
+    """The shunt branches present in ``text``'s DUT: ``{key: value or None}``.
+
+    ``text`` is the netlist or the deck a run measured. ``None`` means the DUT
+    has no such element (a pre-#172 deck has neither ``Rsho`` nor ``Rdchoke``).
+    A card of that name that the strict reader cannot read, or two of them,
+    still raises.
+    """
+    text = netlist_text() if text is None else text
+    readers = (("rsho_ohm", "Rsho", rsho_ohms), ("rdchoke_ohm", "Rdchoke", rdchoke_ohms),
+               ("lchoke_h", "Lchoke", lchoke_henries))
+    return {key: read(text) if re.search(rf"^{name}\s", text, re.I | re.M) else None
+            for key, name, read in readers}
+
+
 def loadline_cell(doc=None):
     """The load-line study's nominal cell, from the committed record.
 
@@ -734,6 +749,7 @@ def match_network(text=None, cell=None):
         "ls_plain_h": q * ropt / w0,
         "cblock_f": cblock,
         "cblock_x_ohm": -1.0 / (w0 * cblock),
+        "shunts": shunt_branches(text),
         # The analytic ceiling this load line goes with: the cell's per-Nx fundamental
         # power times the array. Hand arithmetic over the record, not a simulated result.
         "pout_ceiling_w": pout["pout_per_nx_w"] * nx_total,
@@ -769,6 +785,12 @@ def match_impedances(net=None, freqs=None):
     - ``z_external``: the off-chip termination alone (Lmatch + Cmatch || Rl), looking
       into the chip boundary from RFOUT's far side.
     - ``z_rfout``: that termination with the DUT's ``Rsho`` shunt in parallel at RFOUT.
+
+    The shunt branches are ``net["shunts"]``, read from the DUT the network was
+    derived for; the live netlist is never consulted for a network passed in. A
+    network without that key was recorded before the shunts were modelled (every
+    such matrix record measured a DUT with neither ``Rsho`` nor ``Rdchoke``) and
+    is replayed as it was computed then, with no shunt branch.
     - ``z_coll_target``: ``z_external`` in series with ``Cblock`` -- the design target
       the L-section is derived to make real ``ropt_ohm`` at f0. NOT the collector load.
     - ``z_coll``: the load actually presented to the collector: ``z_rfout`` in series
@@ -776,7 +798,8 @@ def match_impedances(net=None, freqs=None):
       and ``Lchoke``, both across VCC-COLL, VCC being an AC ground).
     """
     net = match_network() if net is None else net
-    rsho, rdchoke, lchoke = rsho_ohms(), rdchoke_ohms(), lchoke_henries()
+    shunts = net.get("shunts") or {}
+    rsho, rdchoke, lchoke = (shunts.get(k) for k in ("rsho_ohm", "rdchoke_ohm", "lchoke_h"))
     rows = freqs if freqs is not None else [
         ("f0", F0_HZ), ("2 f0", 2.0 * F0_HZ), ("3 f0", 3.0 * F0_HZ),
         ("band low", BAND_LO_HZ), ("band high", BAND_HI_HZ)]
@@ -786,9 +809,14 @@ def match_impedances(net=None, freqs=None):
         z_c = 1.0 / (1j * w * net["cp_f"])
         z_cb = 1.0 / (1j * w * net["cblock_f"])
         z_ext = 1j * w * net["ls_h"] + (RL_OHM * z_c) / (RL_OHM + z_c)
-        z_rfout = 1.0 / (1.0 / z_ext + 1.0 / rsho)
+        z_rfout = z_ext if rsho is None else 1.0 / (1.0 / z_ext + 1.0 / rsho)
         z_series = z_rfout + z_cb
-        z_coll = 1.0 / (1.0 / z_series + 1.0 / rdchoke + 1.0 / (1j * w * lchoke))
+        y_coll = 1.0 / z_series
+        if rdchoke is not None:
+            y_coll += 1.0 / rdchoke
+        if lchoke is not None:
+            y_coll += 1.0 / (1j * w * lchoke)
+        z_coll = 1.0 / y_coll
         out.append(ImpedanceRow(label, f, z_ext, z_rfout, z_ext + z_cb, z_coll))
     return out
 
@@ -833,6 +861,13 @@ def _eng(x):
     return f"{x:.12e}"
 
 
+def _ic_formula_md(boundary, shunts):
+    """The output array's KCL balance, naming only the branches the DUT has."""
+    rdchoke = "" if shunts["rdchoke_ohm"] is None else " + (v(VCC)-v(COLL))/Rdchoke"
+    rsho = "" if shunts["rsho_ohm"] is None else " - v(RFOUT)/Rsho"
+    return f"(i(Lchoke){rdchoke} - {boundary}{rsho})"
+
+
 def psat_bench(variant="bare", text=None):
     """Every fact the deck and the record must agree on, for one psat variant.
 
@@ -846,6 +881,7 @@ def psat_bench(variant="bare", text=None):
     `tj_rise_v()` from the netlist rather than typed here or in the reducer.
     """
     name = psat_bench_name(variant)
+    shunts = shunt_branches(text)
     if variant == "bare":
         return {
             "variant": "bare",
@@ -855,9 +891,9 @@ def psat_bench(variant="bare", text=None):
             "p_out_v": "v(out)", "p_out_i": "i(vlsense)",
             "ic_sense_i": "i(vlsense)",
             "ic_sense_md": "i(load)",
-            "rdchoke_ohm": rdchoke_ohms(),
-            "rsho_ohm": rsho_ohms(),
-            "ic_formula_md": "(i(Lchoke) + (v(VCC)-v(COLL))/Rdchoke - i(load) - v(RFOUT)/Rsho)",
+            "rdchoke_ohm": shunts["rdchoke_ohm"],
+            "rsho_ohm": shunts["rsho_ohm"],
+            "ic_formula_md": _ic_formula_md("i(load)", shunts),
             "tj_rise_v": tj_rise_v(text),
             "network": None,
             "load_md": f"Load: {RL_OHM:g} ohm resistive.",
@@ -873,9 +909,9 @@ def psat_bench(variant="bare", text=None):
         "suffix": "-match",
         "ic_sense_i": "i(vbsense)",
         "ic_sense_md": "i(RFOUT boundary)",
-        "rdchoke_ohm": rdchoke_ohms(),
-        "rsho_ohm": rsho_ohms(),
-        "ic_formula_md": "(i(Lchoke) + (v(VCC)-v(COLL))/Rdchoke - i(RFOUT boundary) - v(RFOUT)/Rsho)",
+        "rdchoke_ohm": shunts["rdchoke_ohm"],
+        "rsho_ohm": shunts["rsho_ohm"],
+        "ic_formula_md": _ic_formula_md("i(RFOUT boundary)", shunts),
         "tj_rise_v": tj_rise_v(text),
         **match_load_facts(net),
     }
