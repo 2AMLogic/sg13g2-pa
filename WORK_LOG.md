@@ -9,6 +9,16 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-30
+
+- **Issue #185** (closed): Design iteration: recover in-band S21 above 15 dB at the nominal cell (input network loss vs the >15 dB gain row)
+- **PR #413**: perf: recover nominal PA gain with a lower-loss board input
+- **Issue #202** (closed): Repack and collect the corrected bare Psat stress record for PR #186
+- **Issue #172** (closed): Design iteration: small-signal stabilisation and input match at the nominal cell (mu > 1, S11 < -8 dB Fallback toward the -10 dB Target)
+- **PR #186**: design+evidence: stabilise the nominal cell with a lossy input network (mu>1, S11 -14.5 dB) and land both psat benches
+- **Issue #87** (closed): Simplify the npn13G2 device bench: read currents from the captured sweep, drop 108 probe elements and 216 .meas cards
+- **PR #211**: sim: read npn13G2 device bench currents from captured sweeps instead of CCVS probes
+
 ### 2026-12-29
 
 - **PR #411**: chore(loom): resync installed Loom to v0.20.203
