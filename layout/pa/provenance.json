@@ -3,7 +3,7 @@
   "description": "Provenance of layout/pa/sg13g2_pa.gds (T1 item 2). Every unit cell of DR 0003's sizing: klt gen bjt_array places Nx PDK npn13G2 unit cells per netlist device (14 x Nx=10, one unit row per Nx and one column per device) and layout/pa/route.py routes them: collectors to COLL, bases to VB, emitters to GND, collector and ground current on TopMetal1 fingers and stacked TopMetal1 + TopMetal2 buses, pin shapes for RFIN, RFOUT, VCC, GND, COLL (GND and COLL on TopMetal2) and VREF; the bias branch XQref (the same Nx unit cells in a row south of the array, collector and base on VREF), Rb (an rppd body stretched to 1 kohm, VB to VREF, substrate on GND) and one ptap substrate tap on GND; and Cin (top plate VB, bottom plate RFIN) and Cblock (top plate COLL, bottom plate RFOUT), each 12 MIM tiles (Metal5 bottom plate, TopMetal1 top plate) of 74.5 um, 100.05 pF nominal from the cmim model parameters, not extracted, the card order of decision record 0008. The board supplies Lchoke and Iref (DR 0007) and Rin, Rshm, Rsho and Rdchoke (DR 0009). The die RFIN pad is assembly INM at the junction of Rin, Rshm and Cin. See layout/README.md.",
   "netlist": {
     "path": "design/netlist/sg13g2-pa.spice",
-    "content_hash": "sha256:8dce7699218c2e479445faf1f1004008d7770029a84831527d401b5d44206df1"
+    "content_hash": "sha256:caddb86d00db6f89eb957626a62af8f1e954e3f4c5c9b2ab0ac4fcfa362dc4cb"
   },
   "die_reference": {
     "path": "layout/pa/lvs-reference.spice",

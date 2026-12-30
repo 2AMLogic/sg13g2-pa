@@ -7,10 +7,15 @@ layout verification of that assembly. The spec rows retain their existing status
 
 | Board component | Assembly connections | Die connection |
 |---|---|---|
-| `Rin`, 33 Ω | Board input `RFIN` to `INM` | The downstream node `INM` lands on the pad marked `RFIN` |
-| `Rshm`, 56 Ω | `INM` to `GND` | Across the die input and ground pads |
+| `Rin`, 22 Ω | Board input `RFIN` to `INM` | The downstream node `INM` lands on the pad marked `RFIN` |
+| `Rshm`, 47 Ω | `INM` to `GND` | Across the die input and ground pads |
 | `Rsho`, 1 kΩ | `RFOUT` to `GND` | Across the die output and ground pads |
 | `Rdchoke`, 150 Ω | `VCC` to `COLL` | Across the board choke at the collector feed |
+
+The original #172 assembly used 33 Ω and 56 Ω at the input. Issue #185
+changed the values at those two board positions after comparing nominal
+gain, input reflection, stability and resistor
+tolerance. Both input resistors need 1 % parts. [Resistor comparison](../../sim/ac-gain/records/20261230-141308-cf6645b6-input-sweep.md)
 
 These are ideal resistors in the electrical model. Each connection is available
 at an existing labelled metal port. Here “pad” means the block's pin landing.
@@ -22,7 +27,7 @@ be modelled. DR 0007 specifies the board choke and bias source.
 The die LVS reference removes these four cards as well as `Lchoke` and `Iref`,
 exposes `COLL` and `VREF`, and connects the bottom plate of `XCin` to die port
 `RFIN`. On the assembly side only `Rin` reaches the source-side `RFIN`.
-Connecting the source directly to the die pad would bypass the 33 Ω resistor.
+Connecting the source directly to the die pad would bypass the series resistor.
 All twelve capacitor tiles must reach the pad. The die geometry is the same as
 before this board change. LVS and the metal probes check the die, while the
 assembly netlist supplies the board connections above.
