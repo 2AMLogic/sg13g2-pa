@@ -28,6 +28,7 @@ them, so it cannot fall behind the constants that produced its labels.
 """
 import hashlib
 import json
+import re
 import math
 import os
 import sys
@@ -529,8 +530,9 @@ def render_matrix(variant, rid, git_sha, dirty, klt_v, ng_v, bench, net, rep,
     w(f"- {bench['load_md']} {bench['terminations_md']}")
     if net is not None:
         w("")
-        w("Calculated from ideal elements. The actual collector load includes `Rsho` "
-          "at RFOUT and the parallel `Rdchoke` and `Lchoke` branches at COLL.")
+        w("Calculated from ideal elements. The actual collector load includes whichever "
+          "of the `Rsho` shunt at RFOUT and the `Rdchoke` and `Lchoke` branches at COLL "
+          "the measured DUT has.")
         w("")
         o.extend(_match_table(net))
         w("")
@@ -719,7 +721,23 @@ def main(argv):
     rep = json.load(open(report_path))
     run_dir = Path(report_path).resolve().parent
     deck = measured_deck(path, reported_digest(rep), run_dir)
-    bench = gdb.psat_bench(variant, text=deck.read_text() if deck else None)
+    # The KCL branches, the array size and the load prose all come from the DUT,
+    # so an unverified deck must never fall back to the current checkout.
+    if deck is None:
+        print(f"psat_record: cannot verify the deck this report measured (its hashes are "
+              f"missing, disagree, or match no {path.name} snapshot or archive)", file=sys.stderr)
+        return 2
+    deck_text = deck.read_text()
+    if gdb.output_array(deck_text) != (N_UNITS, NX):
+        print(f"psat_record: {deck}: output array {gdb.output_array(deck_text)} differs from "
+              f"the current netlist's {(N_UNITS, NX)}", file=sys.stderr)
+        return 2
+    bench = gdb.psat_bench(variant, text=deck_text)
+    stab = [n for n in ("Rin", "Rshm", "Rsho", "Rdchoke")
+            if re.search(rf"^{n}\s", deck_text, re.I | re.M)]
+    stab_md = ("" if not stab else
+               "The issue-#172 stabilisation resistors " + "/".join(f"`{n}`" for n in stab)
+               + " are ideal and lossy by design. ")
     net = bench["network"]
     points, failures = extract_corners(rep, bench)
     # Group by PVT cell. One cell -> the nominal-cell record this bench has
@@ -763,8 +781,7 @@ def main(argv):
     if net is None:
         w("**Simulated** (ngspice transient), nominal cell only. `Lchoke` of the DUT is **ideal** "
           f"(lossless, no self-resonance; no inductor model is used). {models} "
-          "The issue-#172 stabilisation resistors `Rin`/`Rshm`/`Rsho`/`Rdchoke` are ideal and "
-          "lossy by design. P_out, PAE and the harmonics below are not quotable as an on-chip output-network "
+          f"{stab_md}P_out, PAE and the harmonics below are not quotable as an on-chip output-network "
           "result (spec: Output port / match, Inductor / passive models). Not a pass/fail claim; this "
           "record shows the bench runs cold. Topology DR 0003 is PROPOSED, Supply is DRAFT.")
     else:
@@ -816,7 +833,7 @@ def main(argv):
           "The board supplies `Lchoke` (ideal) and `Iref` (DR 0007). "
           f"The load branch contains `Vbsense`, `Lmatch`, `Cmatch`, `Vlsense` and the "
           f"{gdb.RL_OHM:g} ohm load. The L-section is ideal and lossless.")
-        if bench["rsho_ohm"] is not None:
+        if len(stab) == 4:
             w("In the DR 0009 assembly the four stabilisation resistors are on the board. "
               "The source sees `Rin` before the die pad, and load power excludes dissipation in `Rsho`.")
         w("")
@@ -863,9 +880,9 @@ def main(argv):
         w("")
         w("`External termination` is the off-chip network alone; `Design target` is that "
           "network in series with `Cblock` (the Ropt the L-section is derived for); "
-          "`Into the network at RFOUT` adds the DUT's `Rsho` shunt; and `Seen by COLL` is "
-          "the **actual load** -- that, through `Cblock`, in parallel with `Rdchoke` and "
-          "`Lchoke` at `COLL`.")
+          "`Into the network at RFOUT` adds the `Rsho` shunt, if present; and `Seen by COLL` is "
+          "the **actual load** -- that, through `Cblock`, in parallel with whichever of "
+          "`Rdchoke` and `Lchoke` the measured DUT has at `COLL`.")
         w("")
         o.extend(_match_table(net))
         w("")

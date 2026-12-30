@@ -5,6 +5,8 @@
 *   klt sim corners.supply_v (`alter vamp=`), f0 = 2.44175 GHz (band centre).
 * Load: 50 ohm resistive at f0 and, being a flat resistor, at 2 f0 and 3 f0
 *   (the DEFAULT harmonic terminations: ideal 50 ohm, labelled so).
+*   That is the load-resistor plane, where power is measured. With the board's Rsho
+*   across it, the die's RFOUT pad sees 47.62 ohm at f0, 2 f0 and 3 f0.
 * Output network: Lchoke IDEAL (no inductor model); Cblock and Cin are PDK cap_cmim
 *   and Rb a PDK rppd (decision record 0008), nominal figures at the cell's corner;
 *   the board resistors Rin/Rshm/Rsho/Rdchoke are ideal and dissipate power (DR 0009).

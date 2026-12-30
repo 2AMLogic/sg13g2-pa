@@ -94,8 +94,26 @@ def _waveform(path, *, v_out=V_OUT_A, v_outl=V_OUTL_A, v_in=0.1,
     return traces
 
 
+def _snapshot(tmp_path, variant, edit):
+    """A run whose measured deck is the committed one passed through ``edit``."""
+    name = gdb.psat_bench_name(variant) + ".spice"
+    inputs = Path(tmp_path) / "inputs"
+    inputs.mkdir()
+    (inputs / name).write_text(edit((Path(REPO) / "sim/psat-sweep" / name).read_text()))
+
+
 def _run_psat(report, rep_path, out_json, variant="match", rid="rid"):
-    """Write ``report`` to ``rep_path`` and run psat_record.main; returns (rc, stdout)."""
+    """Write ``report`` to ``rep_path`` and run psat_record.main; returns (rc, stdout).
+
+    A report that names no deck hash is given the committed deck's, as klt would."""
+    env = report.setdefault("environment", {})
+    if (variant in gdb.PSAT_VARIANTS and "netlist_sha256" not in env
+            and "provenance" not in report):
+        name = gdb.psat_bench_name(variant) + ".spice"
+        deck = os.path.join(os.path.dirname(rep_path), "inputs", name)
+        if not os.path.exists(deck):
+            deck = os.path.join(REPO, "sim/psat-sweep", name)
+        env["netlist_sha256"] = sha(deck)
     with open(rep_path, "w") as fh:
         json.dump(report, fh)
     buf = io.StringIO()
@@ -127,6 +145,29 @@ def _render(tmp_path, variant, remote="n/a", model_env=None, **wave):
     # these tests read.
     assert rc == 0
     return md, json.load(open(out_json))
+
+
+@pytest.mark.parametrize("hashes", ["absent", "disagree", "unknown"])
+def test_an_unverified_deck_is_refused_rather_than_read_from_the_checkout(tmp_path, hashes):
+    """The KCL branches come from the measured deck; without it there is no I_C."""
+    wav = str(tmp_path / "waveform.raw.json")
+    _waveform(wav)
+    good = sha(os.path.join(REPO, "sim/psat-sweep/psat_sweep.spice"))
+    env, extra = {"netlist_sha256": "0" * 64}, {}
+    if hashes == "absent":
+        env, extra = {}, {"provenance": {}}
+    elif hashes == "disagree":
+        extra = {"provenance": {"input": {"content_hash": "sha256:" + good}}}
+    report = {"environment": env, "corners": [], **extra}
+    out_json = tmp_path / "rec.json"
+    rc, md = _run_psat(report, str(tmp_path / "report.json"), str(out_json), "bare")
+    assert rc == 2 and md == "" and not out_json.exists()
+
+
+def test_the_bare_record_states_both_termination_planes(tmp_path):
+    md, _doc = _render(str(tmp_path), "bare")
+    assert "ideal 50 ohm at 2 f0 and 3 f0" in md
+    assert "`RFOUT` pad sees **47.62 ohm**" in md
 
 
 # --- the node that carries per-device I_C (AC 10) --------------------------
@@ -190,6 +231,8 @@ def test_the_bare_records_load_and_terminations_line_has_not_moved(tmp_path):
     `20261107-125209-93cf5ae.md` is append-only evidence and is never re-rendered, so
     this compares against its committed line rather than retyping the sentence.
     """
+    # That run's DUT had neither board shunt.
+    _snapshot(tmp_path, "bare", lambda text: re.sub(r"(?m)^(Rsho|Rdchoke) .*\n", "", text))
     md, _doc = _render(str(tmp_path), "bare")
     committed = [ln for ln in open(COMMITTED_BARE).read().splitlines()
                  if ln.startswith("- Load:")]
@@ -397,6 +440,7 @@ def test_tj_peak_is_read_from_the_benchs_thermal_trace_after_a_rename(tmp_path, 
     that fails while `stress()` keeps a literal instance name of its own."""
     monkeypatch.setattr(gdb, "NETLIST", _renamed_dut(tmp_path))
     assert gdb.psat_bench(variant)["tj_rise_v"] == RENAMED_TJ_KEY
+    _snapshot(tmp_path, variant, lambda text: text.replace("XQ1 COLL VB", "XQoutA COLL VB", 1))
     _md, doc = _render(tmp_path, variant, tj_key=RENAMED_TJ_KEY, tj_rise=RENAMED_TJ_RISE)
     # The waveform really has only the new thermal key, not both.
     wav = json.load(open(os.path.join(str(tmp_path), "waveform.raw.json")))

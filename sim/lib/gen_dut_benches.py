@@ -868,6 +868,20 @@ def _ic_formula_md(boundary, shunts):
     return f"(i(Lchoke){rdchoke} - {boundary}{rsho})"
 
 
+def bare_pad_ohms(rsho_ohm):
+    """What the die's ``RFOUT`` pad sees on the bare bench: the load resistor with
+    the board's ``Rsho`` across it. Both are flat, so it holds at f0 and harmonics."""
+    return RL_OHM * rsho_ohm / (RL_OHM + rsho_ohm)
+
+
+def _bare_pad_md(rsho_ohm):
+    if rsho_ohm is None:
+        return ""
+    return (f" That {RL_OHM:g} ohm is the load resistor, where power is measured. The "
+            f"board's `Rsho` ({rsho_ohm:g} ohm) is across it (DR 0009), so the die's "
+            f"`RFOUT` pad sees **{bare_pad_ohms(rsho_ohm):.2f} ohm** at f0, 2 f0 and 3 f0.")
+
+
 def psat_bench(variant="bare", text=None):
     """Every fact the deck and the record must agree on, for one psat variant.
 
@@ -900,7 +914,7 @@ def psat_bench(variant="bare", text=None):
             "terminations_md": (
                 f"**Harmonic terminations: ideal {RL_OHM:g} ohm at 2 f0 and 3 f0 "
                 "(the default, labelled; a flat resistor).** Results under other "
-                "terminations are not comparable."),
+                "terminations are not comparable." + _bare_pad_md(shunts["rsho_ohm"])),
         }
     net = match_network(text=text)
     return {
@@ -924,6 +938,12 @@ def match_load_facts(net):
     harmonics. No netlist is read, so a record derived from an earlier run can
     state that run's own conditions from the ``output_network`` it recorded.
     """
+    # A network recorded without `shunts` is replayed with no branch at the
+    # collector at all, although the DUT it was derived for had an `Lchoke`.
+    historical = "" if "shunts" in net else (
+        " This network was recorded without the DUT's shunt branches, so these two "
+        "figures are a historical approximation that **excludes the on-chip `Lchoke`** "
+        "branch at the collector.")
     return {
         # P_out and the harmonics come from the 50 ohm resistor's OWN V and I (the spec's
         # "DFT of the load voltage/current"); `I_C` comes from the chip boundary.
@@ -941,7 +961,7 @@ def match_load_facts(net):
             f"{z_md(net, '2 f0')} at 2 f0 and {z_md(net, '3 f0')} at 3 f0. Per "
             "`spec/target-spec.md` (\"Harmonic terminations\"), a bench that changes "
             "them says so and its P_out or PAE **is not compared** with a run under "
-            "other terminations."),
+            "other terminations." + historical),
     }
 
 
@@ -963,6 +983,8 @@ def psat_deck(variant="bare"):
                 "  klt sim corners.supply_v (`alter vamp=`), f0 = 2.44175 GHz (band centre).",
                 f"Load: {RL_OHM:g} ohm resistive at f0 and, being a flat resistor, at 2 f0 and 3 f0",
                 "  (the DEFAULT harmonic terminations: ideal 50 ohm, labelled so).",
+                f"  That is the load-resistor plane, where power is measured. With the board's Rsho",
+                f"  across it, the die's RFOUT pad sees {bare_pad_ohms(b['rsho_ohm']):.2f} ohm at f0, 2 f0 and 3 f0.",
                 "Output network: Lchoke IDEAL (no inductor model); Cblock and Cin are PDK cap_cmim",
                 "  and Rb a PDK rppd (decision record 0008), nominal figures at the cell's corner;",
                 "  the board resistors Rin/Rshm/Rsho/Rdchoke are ideal and dissipate power (DR 0009).",
