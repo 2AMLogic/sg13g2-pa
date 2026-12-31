@@ -67,20 +67,21 @@ component_args=(
 )
 klt "${component_args[@]}" > "$tmp/components.json"
 
-python3 -I layout/pa/nets.py --expect "$NETLIST" > "$tmp/expect.json"
-python3 -I layout/pa/nets.py --check "$tmp/extract.json" "$NETLIST" > "$tmp/verdict.json" || true
-
-summary="$(python3 -I - "$tmp/expect.json" "$tmp/verdict.json" "$tmp/components.json" "$tmp/extract.json" \
+summary="$(python3 -I - "$NETLIST" "$tmp/components.json" "$tmp/extract.json" \
     "$tmp/reference.json" "$tmp/extract.stderr" "$tmp/status" "$REPORT" "$GDS" "$KLT_PIN" "$DECK" "$PDK" "$TOP" \
     "${component_args[@]}" <<'PY'
 import datetime, hashlib, json, shlex, sys
-(expect_p, verdict_p, components_p, extract_p, reference_p, stderr_p, status_p, report_p,
+from pathlib import Path
+# python -I leaves the script's directory off sys.path; the cwd is the repo root.
+sys.path.insert(0, str(Path("layout/pa").resolve()))
+from nets import check, expected_groups
+(netlist_p, components_p, extract_p, reference_p, stderr_p, status_p, report_p,
  gds, pin, deck, pdk, top, *component_args) = sys.argv[1:]
 projection = json.load(open(reference_p))
-expect = json.load(open(expect_p))
-verdict = json.load(open(verdict_p))
 components = json.load(open(components_p))
 extract = json.load(open(extract_p))
+expect = expected_groups(Path(netlist_p).read_text())
+verdict = check(extract["probes"], expect)
 labels = sorted(label for c in components["components"] for label in c["labels"])
 islands = components["component_count"] == len(expect) and labels == sorted(expect)
 status = "match" if verdict["status"] == "match" and islands else "mismatch"
