@@ -702,6 +702,17 @@ def loadline_cell(doc=None):
     return hits[0]
 
 
+def l_section(ropt_ohm, cblock_f):
+    """``(q, cp_f, ls_h)`` of the off-chip L-section at F0_HZ into RL_OHM.
+
+    ``ls_h`` also cancels the series reactance of ``cblock_f``. The arithmetic only:
+    ``match_network`` documents the topology and guards the range of ``ropt_ohm``.
+    """
+    w0 = 2.0 * math.pi * F0_HZ
+    q = math.sqrt(RL_OHM / ropt_ohm - 1.0)
+    return q, q / (w0 * RL_OHM), (q * ropt_ohm + 1.0 / (w0 * cblock_f)) / w0
+
+
 def match_network(text=None, cell=None):
     """The ideal off-chip L-section, derived (never tuned, never hardcoded).
 
@@ -738,14 +749,14 @@ def match_network(text=None, cell=None):
             f"{nx_total} total Nx needs a different matching topology.")
     cblock = cblock_farads(text)
     w0 = 2.0 * math.pi * F0_HZ
-    q = math.sqrt(RL_OHM / ropt - 1.0)
+    q, cp_f, ls_h = l_section(ropt, cblock)
     return {
         "n_units": n_units, "nx": nx, "nx_total": nx_total,
         "r_per_nx_ohm": r_per_nx,
         "ropt_ohm": ropt,
         "q": q,
-        "cp_f": q / (w0 * RL_OHM),
-        "ls_h": (q * ropt + 1.0 / (w0 * cblock)) / w0,
+        "cp_f": cp_f,
+        "ls_h": ls_h,
         "ls_plain_h": q * ropt / w0,
         "cblock_f": cblock,
         "cblock_x_ohm": -1.0 / (w0 * cblock),
