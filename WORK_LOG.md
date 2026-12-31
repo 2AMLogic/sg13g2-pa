@@ -9,8 +9,19 @@ triage role. Newest first.
 
 ## Entries
 
+### 2026-12-31
+
+- **PR #422**: Update the PA roadmap with verified simulation and layout evidence
+- **PR #419**: refactor: derive connectivity probe groups once per layout report
+- **PR #418**: Share the Psat L-section calculation between generation and back-off replay
+- **Issue #420** (closed): Close out stale ROADMAP.md items: #172 and #42 are closed, and the cited klt 0.10.9 DRC already carries the klayout-tools#5435 fix
+- **Issue #414** (closed): Derive connectivity probe groups once per layout report
+- **Issue #415** (closed): Share the Psat L-section calculation between generation and back-off replay
+
 ### 2026-12-30
 
+- **PR #417**: refactor: keep only the klt pin in layout/toolchain.json
+- **Issue #396** (closed): Keep only the active klt pin in layout/toolchain.json
 - **Issue #185** (closed): Design iteration: recover in-band S21 above 15 dB at the nominal cell (input network loss vs the >15 dB gain row)
 - **PR #413**: perf: recover nominal PA gain with a lower-loss board input
 - **Issue #202** (closed): Repack and collect the corrected bare Psat stress record for PR #186
