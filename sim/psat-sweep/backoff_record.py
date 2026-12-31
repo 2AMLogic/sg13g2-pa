@@ -131,10 +131,8 @@ def recorded_bench(source):
     """
     net = source.get("output_network")
     try:
-        w0 = 2.0 * math.pi * gdb.F0_HZ
-        q = math.sqrt(gdb.RL_OHM / net["ropt_ohm"] - 1.0)
-        pairs = ((net["q"], q), (net["cp_f"], q / (w0 * gdb.RL_OHM)),
-                 (net["ls_h"], (q * net["ropt_ohm"] + 1.0 / (w0 * net["cblock_f"])) / w0))
+        q, cp_f, ls_h = gdb.l_section(net["ropt_ohm"], net["cblock_f"])
+        pairs = ((net["q"], q), (net["cp_f"], cp_f), (net["ls_h"], ls_h))
         consistent = all(math.isclose(a, b, rel_tol=1e-9) for a, b in pairs)
     except (KeyError, TypeError, ZeroDivisionError) as exc:
         raise ValueError(f"source record has no usable output_network: {exc!r}") from exc
