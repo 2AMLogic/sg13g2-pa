@@ -182,6 +182,19 @@ def test_probe_conditions_and_bracket_limit_follow_the_bench(tmp_path, monkeypat
     assert "within the 0.6 dB interpolation limit" in md
 
 
+def test_the_probe_measures_the_pair_the_sweep_interpolates():
+    """With compression crossing 1 dB twice, both reductions use the first pair."""
+    pin = [-43.0, -42.9, -42.8, -42.4, -42.0, -41.6, -41.2]
+    comp = [0.0, 0.0, 0.0, 0.9, 1.1, 0.8, 1.3]
+    points = [{"p_in_w": 1e-3 * 10 ** (p / 10.0),
+               "p_out_w": 1e-3 * 10 ** ((p + G_REF_DB - c) / 10.0)}
+              for p, c in zip(pin, comp)]
+    red = PR.rx.reduce_sweep(points)
+    br = PR._matrix_bracket({"points": points}, red["gain_linear_db"])
+    assert (br["bracket_low_pin_dbm"], br["bracket_high_pin_dbm"]) == pytest.approx((-42.4, -42.0))
+    assert red["p1db_in_dbm"] == pytest.approx(-42.2)
+
+
 def test_a_coarse_bracket_step_is_flagged(tmp_path, monkeypatch):
     """A violation reports the same limit the bracket was checked against."""
     monkeypatch.setattr(PR, "P1DB_BRACKET_LIMIT_DB", 0.35)

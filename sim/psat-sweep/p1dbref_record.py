@@ -109,9 +109,9 @@ def _matrix_reference(cell_entry):
 def _matrix_bracket(cell_entry, g_ref_db):
     """The committed 1 dB crossing: bracketing pair, measured step, local slope.
 
-    Replays `reduce_sweep`'s crossing test on the matrix record's own points:
-    compression against the record's reference crosses 1 dB between two consecutive
-    points; the pair's measured P_in step is the bracket the row's 0.5 dB limit
+    Runs `reduce_sweep`'s crossing search (`rx.first_p1db_crossing`) on the matrix
+    record's own points, with compression taken against the record's reference; the
+    pair's measured P_in step is the bracket the row's 0.5 dB limit
     judges, and the pair's compression slope ``s`` (dB/dB) is what turns a reference
     error into a P1dB_out bias.
     """
@@ -120,14 +120,14 @@ def _matrix_bracket(cell_entry, g_ref_db):
     pts = sorted(cell_entry["points"], key=lambda q: q["p_in_w"])
     pin = [rx.dbm(q["p_in_w"]) for q in pts]
     comp = [g_ref_db - _gain_db(q) for q in pts]
-    for k in range(1, len(pts)):
-        if comp[k] >= 1.0 > comp[k - 1]:
-            step = pin[k] - pin[k - 1]
-            s = (comp[k] - comp[k - 1]) / step if step > 0 else None
-            return {"bracket_low_pin_dbm": pin[k - 1], "bracket_high_pin_dbm": pin[k],
-                    "step_db": step, "slope_db_per_db": s,
-                    "step_ok": step <= P1DB_BRACKET_LIMIT_DB + 1e-9}
-    return None
+    k = rx.first_p1db_crossing(comp)
+    if k is None:
+        return None
+    step = pin[k] - pin[k - 1]
+    s = (comp[k] - comp[k - 1]) / step if step > 0 else None
+    return {"bracket_low_pin_dbm": pin[k - 1], "bracket_high_pin_dbm": pin[k],
+            "step_db": step, "slope_db_per_db": s,
+            "step_ok": step <= P1DB_BRACKET_LIMIT_DB + 1e-9}
 
 
 def fmt(v, spec):

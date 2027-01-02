@@ -236,6 +236,20 @@ def test_sweep_psat_and_p1db():
     assert r["psat_at_sweep_end"]
 
 
+@pytest.mark.parametrize("comp, upper", [
+    ([0.0, 0.5, 1.0, 1.5], 2),             # exactly 1 dB belongs to the upper point
+    ([0.0, 0.9, 1.1, 0.8, 1.2], 2),        # the first of two crossings
+    ([1.2, 0.9, 1.3], 2),                  # starting above 1 dB is not a crossing
+    ([0.0, 0.5, 0.999], None),
+    ([1.0, 1.5], None),
+    ([0.0], None),
+    ([], None),
+])
+def test_first_p1db_crossing(comp, upper):
+    assert rx.first_p1db_crossing(comp) == upper
+    assert rx.first_p1db_crossing(np.array(comp)) == upper
+
+
 def test_sweep_p1db_not_reached_is_not_extrapolated():
     pin = np.arange(-20, -5, 0.5)
     r = rx.reduce_sweep(compressing_sweep(pin))
