@@ -334,6 +334,21 @@ def _backoff_figures(pts, pin, pout, i_sat, psat_dbm):
     return out
 
 
+def first_p1db_crossing(comp):
+    """Upper index of the first adjacent pair that crosses 1 dB compression.
+
+    ``comp``: compression in dB, ordered by drive. Returns the first ``k`` with
+    ``comp[k] >= 1.0 > comp[k - 1]``, or ``None`` when no pair crosses. This is
+    the one definition of the crossing pair: :func:`reduce_sweep` interpolates
+    P1dB inside it, and the reference probe (``psat-sweep/p1dbref_record.py``)
+    measures the slope of the same pair to bound that figure's bias.
+    """
+    for k in range(1, len(comp)):
+        if comp[k] >= 1.0 > comp[k - 1]:
+            return k
+    return None
+
+
 def reduce_sweep(points, linear_points=3, linear_spread_db=0.1):
     """Psat and P1dB from a drive sweep.
 
@@ -378,16 +393,15 @@ def reduce_sweep(points, linear_points=3, linear_spread_db=0.1):
         "p1db_in_dbm": None,
         "p1db_out_dbm": None,
     }
-    for k in range(1, len(pts)):
-        if comp[k] >= 1.0 > comp[k - 1]:
-            step = pin[k] - pin[k - 1]
-            if step > STEP_P1DB_DB + 1e-9:
-                raise ExtractError("SWEEP_STEP_TOO_COARSE",
-                                   f"drive step {step:.3f} dB across 1 dB compression exceeds {STEP_P1DB_DB} dB")
-            frac = (1.0 - comp[k - 1]) / (comp[k] - comp[k - 1])
-            p1_in = pin[k - 1] + frac * step
-            res.update(p1db_status="reached", p1db_in_dbm=float(p1_in),
-                       p1db_out_dbm=float(p1_in + g_lin - 1.0))
-            break
+    k = first_p1db_crossing(comp)
+    if k is not None:
+        step = pin[k] - pin[k - 1]
+        if step > STEP_P1DB_DB + 1e-9:
+            raise ExtractError("SWEEP_STEP_TOO_COARSE",
+                               f"drive step {step:.3f} dB across 1 dB compression exceeds {STEP_P1DB_DB} dB")
+        frac = (1.0 - comp[k - 1]) / (comp[k] - comp[k - 1])
+        p1_in = pin[k - 1] + frac * step
+        res.update(p1db_status="reached", p1db_in_dbm=float(p1_in),
+                   p1db_out_dbm=float(p1_in + g_lin - 1.0))
     res.update(_backoff_figures(pts, pin, pout, i_sat, res["psat_dbm"]))
     return res
